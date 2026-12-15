@@ -1,0 +1,123 @@
+<div align="center">
+  <img src="assets/app-icon.png" width="112" alt="Rust Movie icon" />
+  <h1>Rust Movie</h1>
+  <p>Open-source cross-platform movie streaming desktop app for macOS and Windows, built with Rust and Tauri v2.</p>
+
+  <a href="https://github.com/kienit2407/rust-movie/blob/main/LICENSE"><img src="https://img.shields.io/github/license/kienit2407/rust-movie?label=license&color=blue" alt="License: GPL-3.0" /></a>
+  <a href="https://github.com/kienit2407/rust-movie/actions/workflows/ci.yml"><img src="https://github.com/kienit2407/rust-movie/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/kienit2407/rust-movie/releases"><img src="https://img.shields.io/github/v/release/kienit2407/rust-movie" alt="Release" /></a>
+  <img src="https://img.shields.io/badge/Rust-stable-orange?logo=rust" alt="Rust" />
+  <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2" />
+</div>
+
+---
+
+## Screenshots
+
+| Home | Top 10 & Rails |
+| --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Top 10](docs/screenshots/home-rows.png) |
+| Native Sidebar, Framed Cinema Hero & 3D Category Cards | Top 10 Ranked Posters & 16:9 Country Rails |
+
+| Detail | Theater Player |
+| --- | --- |
+| ![Detail](docs/screenshots/detail.png) | ![Watch](docs/screenshots/watch.png) |
+| Movie Detail — Server & Episode Selector | Theater HLS Player & Shortcuts |
+
+## Key Features
+
+- **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; frameless custom window chrome on Windows; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
+- **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
+- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, quality/speed selectors, auto-next countdown, PiP, fullscreen, desktop OSD keyboard shortcuts, and automatic resume playback.
+- **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization.
+- **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
+
+## Download & Installation
+
+Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/rust-movie/releases).
+
+**macOS (Apple Silicon `aarch64` & Intel `x86_64`)**
+
+1. Download the `.dmg` for your architecture.
+2. Open it and drag **Rust Movie** to Applications.
+
+> **Gatekeeper note:** open-source builds are not notarized. On first launch, right-click → **Open**, or run:
+>
+> ```sh
+> xattr -cr "/Applications/Rust Movie.app"
+> ```
+>
+> Alternatively: System Settings → Privacy & Security → **Open Anyway**.
+
+**Windows (x64)**
+
+1. Download the `.exe` (NSIS) or `.msi` installer.
+2. Run the installer.
+
+> **SmartScreen note:** Windows may warn about an unrecognized app. Click **More info → Run anyway**.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `⌘K` / `Ctrl+K` | Open Command Palette |
+| `⌘[` / `⌘]` or `Alt+←` / `Alt+→` | Back / Forward navigation |
+| `⌘,` / `Ctrl+,` | Open Settings |
+| `Space` / `K` | Play / Pause |
+| `←` / `→` | Seek back / forward |
+| `↑` / `↓` | Volume up / down |
+| `M` | Mute |
+| `F` | Fullscreen |
+| `P` | Picture-in-Picture |
+| `N` | Next episode |
+
+## Build from Source
+
+Prerequisites:
+
+- [Rust](https://rustup.rs/) (stable)
+- Node.js 22+
+- macOS: Xcode Command Line Tools · Windows: WebView2 Runtime + Visual Studio Build Tools
+
+```sh
+git clone https://github.com/kienit2407/rust-movie.git
+cd rust-movie
+npm install
+npm run tauri dev      # run in development
+npm run tauri build    # build release installers
+cargo test             # Rust tests
+npm test               # frontend tests
+```
+
+## Optional Supabase Configuration
+
+The app runs fully offline in Guest mode. To enable cloud features:
+
+1. Copy `.env.example` to `.env` and fill in your Supabase URL and anon key.
+2. In your Supabase project, add `http://127.0.0.1:43821/auth/callback` to **Authentication → URL Configuration → Redirect URLs** (required for Google OAuth).
+
+## Project Structure
+
+```
+rust-movie/
+├── src-tauri/            # Rust core: KKPhim client, SQLite, OAuth listener
+├── src/                  # Frontend (Tauri v2 webview UI)
+├── macos/                # macOS-specific resources
+├── windows/              # Windows-specific resources
+└── .github/workflows/    # CI & release workflows
+```
+
+## Feedback & Contributing
+
+Contributions, issues, and feature requests are welcome.
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to contribute
+- [SECURITY.md](SECURITY.md) — reporting vulnerabilities
+- [GitHub Issues](https://github.com/kienit2407/rust-movie/issues) — bugs & feature requests
+- Email: [trungkien24072005@gmail.com](mailto:trungkien24072005@gmail.com)
+
+## License
+
+Licensed under the GNU General Public License v3.0 (`GPL-3.0-or-later`) — see [LICENSE](LICENSE).
+
+Rust Movie uses the public KKPhim catalog API; no media files are hosted by this repository.

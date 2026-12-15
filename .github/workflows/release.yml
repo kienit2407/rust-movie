@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing tag to (re)release, e.g. v1.0.0 (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            config: macos/tauri.macos.conf.json
+          - label: macOS Intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+            config: macos/tauri.macos.conf.json
+          - label: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            config: windows/tauri.windows.conf.json
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Supabase env vars and code-signing secrets are optional:
+      # when unset, Rust Movie builds cleanly in Guest / Local SQLite mode.
+      - name: Build & release (${{ matrix.label }})
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: ${{ github.event.inputs.release_tag || github.ref_name }}
+          releaseName: Rust Movie ${{ github.event.inputs.release_tag || github.ref_name }}
+          releaseBody: |
+            ## Rust Movie ${{ github.event.inputs.release_tag || github.ref_name }}
+
+            Native desktop installers for macOS (Apple Silicon & Intel) and Windows x64 — open-source under GNU GPL-3.0.
+
+            ### Downloads
+            - **macOS (Apple Silicon — M1/M2/M3/M4)**: `.dmg` (`aarch64`)
+            - **macOS (Intel)**: `.dmg` (`x64`)
+            - **Windows (x64)**: `.exe` (NSIS installer) or `.msi`
+
+            ### Opening unsigned open-source builds
+            - **macOS**: Drag **Rust Movie** to Applications, then run `xattr -cr "/Applications/Rust Movie.app"` or open **System Settings → Privacy & Security → Open Anyway**.
+            - **Windows**: Click **More info → Run anyway** in Windows SmartScreen.
+
+            SHA256 checksums for every installer are attached to this release.
+          releaseDraft: false
+          prerelease: false
+          args: --target ${{ matrix.target }} --config ${{ matrix.config }}
+
+      - name: Upload SHA256 checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="${TAG#refs/tags/}"
+          CHECKSUM_FILE="sha256sums-${{ matrix.target }}.txt"
+          : > "$CHECKSUM_FILE"
+          while IFS= read -r -d '' f; do
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum "$f" >> "$CHECKSUM_FILE"
+            else
+              shasum -a 256 "$f" >> "$CHECKSUM_FILE"
+            fi
+          done < <(find "src-tauri/target/${{ matrix.target }}/release/bundle" -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.app.tar.gz' \) -print0 2>/dev/null)
+          if [ ! -s "$CHECKSUM_FILE" ]; then
+            echo "No installer artifacts found for ${{ matrix.target }}"
+            exit 0
+          fi
+          gh release upload "$TAG" "$CHECKSUM_FILE" --clobber

@@ -1,0 +1,648 @@
+// Typed wrapper around every Rust Tauri command, with a pure web/Playwright
+// fallback: KKPhim is fetched directly from https://phimapi.com and the local
+// store is backed by localStorage.
+
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
+
+import type {
+  AppSettings,
+  HlsVariant,
+  LocalFavorite,
+  LocalSearchHistoryItem,
+  LocalWatchHistory,
+  FilterQuery,
+  MovieDetail,
+  MovieListResponse,
+  MovieSummary,
+  Pagination,
+  PlatformInfo,
+  StorageStats,
+  TaxonomyItem,
+} from "../types/movie";
+
+export const FEEDBACK_EMAIL = "trungkien24072005@gmail.com";
+export const FEEDBACK_MAILTO =
+  "mailto:trungkien24072005@gmail.com?subject=Rust%20Movie%20-%20%C4%90%C3%B3ng%20g%C3%B3p%20%C3%BD%20ki%E1%BA%BFn";
+
+const KKPHIM_API = "https://phimapi.com";
+const KKPHIM_IMG_FALLBACK = "https://phimimg.com";
+
+const LS_FAVORITES = "rust_movie_favorites";
+const LS_HISTORY = "rust_movie_history";
+const LS_SEARCH = "rust_movie_search";
+const LS_SETTINGS = "rust_movie_settings";
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+// ---------------------------------------------------------------------------
+// KKPhim web fallback helpers
+// ---------------------------------------------------------------------------
+
+function normalizeImageUrl(url: string | null | undefined, domain?: string): string {
+  const trimmed = (url ?? "").trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+  const base = (domain || KKPHIM_IMG_FALLBACK).replace(/\/+$/, "");
+  return `${base}/${trimmed.replace(/^\/+/, "")}`;
+}
+
+interface RawTaxonomy {
+  id?: string;
+  _id?: string;
+  name?: string;
+  slug?: string;
+}
+
+interface RawMovie {
+  _id?: string;
+  id?: string;
+  name?: string;
+  slug?: string;
+  origin_name?: string;
+  originName?: string;
+  content?: string;
+  poster_url?: string;
+  posterUrl?: string;
+  thumb_url?: string;
+  thumbUrl?: string;
+  year?: number | string | null;
+  quality?: string;
+  lang?: string;
+  episode_current?: string;
+  episodeCurrent?: string;
+  episode_total?: string;
+  episodeTotal?: string;
+  time?: string;
+  movie_type?: string;
+  movieType?: string;
+  status?: string;
+  trailer_url?: string;
+  trailerUrl?: string;
+  view?: number | string;
+  actor?: string[] | string;
+  director?: string[] | string;
+  category?: RawTaxonomy[] | string[];
+  country?: RawTaxonomy[] | string[];
+  tmdb_rating?: number | string | null;
+  tmdbRating?: number | string | null;
+  imdb_id?: string | null;
+  episodes?: RawEpisodeServer[];
+}
+
+interface RawEpisodeItem {
+  name?: string;
+  slug?: string;
+  file?: string;
+  filename?: string;
+  link_embed?: string;
+  linkEmbed?: string;
+  link_m3u8?: string;
+  linkM3u8?: string;
+}
+
+interface RawEpisodeServer {
+  server_name?: string;
+  serverName?: string;
+  server_data?: RawEpisodeItem[];
+  serverData?: RawEpisodeItem[];
+}
+
+interface RawPagination {
+  topPage?: number;
+  pageLimit?: number;
+  totalPages?: number;
+  totalItems?: number;
+  currentPage?: number;
+  page?: number;
+}
+
+interface RawListResponse {
+  appTitle?: string;
+  titlePage?: string;
+  items?: RawMovie[];
+  pagination?: RawPagination;
+  data?: {
+    items?: RawMovie[];
+    params?: { pagination?: RawPagination };
+  };
+  status?: boolean;
+  msg?: string;
+}
+
+function asNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toTaxonomyItems(raw: RawTaxonomy[] | string[] | undefined): TaxonomyItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry) => {
+    if (typeof entry === "string") {
+      return { id: "", name: entry, slug: "" };
+    }
+    return {
+      id: entry.id ?? entry._id ?? "",
+      name: entry.name ?? "",
+      slug: entry.slug ?? "",
+    };
+  });
+}
+
+function toSummary(raw: RawMovie): MovieSummary {
+  return {
+    id: raw._id ?? raw.id ?? raw.slug ?? "",
+    name: raw.name ?? "",
+    slug: raw.slug ?? "",
+    originName: raw.origin_name ?? raw.originName ?? "",
+    posterUrl: normalizeImageUrl(raw.poster_url ?? raw.posterUrl),
+    thumbUrl: normalizeImageUrl(raw.thumb_url ?? raw.thumbUrl),
+    year: asNumber(raw.year),
+    quality: raw.quality ?? "",
+    lang: raw.lang ?? "",
+    episodeCurrent: raw.episode_current ?? raw.episodeCurrent ?? "",
+    time: raw.time ?? "",
+    movieType: raw.movie_type ?? raw.movieType ?? "",
+    tmdbRating: asNumber(raw.tmdb_rating ?? raw.tmdbRating),
+    category: toTaxonomyItems(raw.category),
+    country: toTaxonomyItems(raw.country),
+  };
+}
+
+function toDetail(raw: RawMovie, topLevelEpisodes?: RawEpisodeServer[]): MovieDetail {
+  const base = toSummary(raw);
+  const episodes: RawEpisodeServer[] = topLevelEpisodes ?? raw.episodes ?? [];
+  const rawTrailer = raw.trailer_url ?? raw.trailerUrl ?? "";
+  return {
+    ...base,
+    content: (raw.content ?? "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim(),
+    status: raw.status ?? "",
+    trailerUrl: rawTrailer.startsWith("http") ? rawTrailer : "",
+    episodeTotal: raw.episode_total ?? raw.episodeTotal ?? "",
+    view: asNumber(raw.view) ?? 0,
+    actor: Array.isArray(raw.actor) ? raw.actor : raw.actor ? [raw.actor] : [],
+    director: Array.isArray(raw.director) ? raw.director : raw.director ? [raw.director] : [],
+    imdbId: raw.imdb_id ?? null,
+    episodes: episodes.map((server) => ({
+      serverName: server.server_name ?? server.serverName ?? "",
+      serverData: (server.server_data ?? server.serverData ?? []).map((item) => ({
+        name: item.name ?? "",
+        slug: item.slug ?? "",
+        filename: item.file ?? item.filename ?? "",
+        linkEmbed: item.link_embed ?? item.linkEmbed ?? "",
+        linkM3u8: item.link_m3u8 ?? item.linkM3u8 ?? "",
+      })),
+    })),
+  };
+}
+
+function toPagination(raw: RawPagination | undefined): Pagination {
+  const totalItems = raw?.totalItems ?? 0;
+  const perPage = raw?.pageLimit ?? 24;
+  const computedPages = perPage > 0 ? Math.ceil(totalItems / perPage) : 1;
+  return {
+    totalItems,
+    totalItemsPerPage: perPage,
+    currentPage: raw?.currentPage ?? raw?.page ?? raw?.topPage ?? 1,
+    totalPages: raw?.totalPages || computedPages || 1,
+  };
+}
+
+/** Accepts both v3 (top-level items/pagination) and v1 (data.items/data.params.pagination). */
+function toListResponse(raw: RawListResponse, titlePage: string): MovieListResponse {
+  const items = raw.items ?? raw.data?.items ?? [];
+  const pagination = raw.pagination ?? raw.data?.params?.pagination;
+  return {
+    titlePage: raw.titlePage ?? raw.appTitle ?? titlePage,
+    items: items.map(toSummary),
+    pagination: toPagination(pagination),
+  };
+}
+
+function parseFilterInput(query?: FilterQuery | string): FilterQuery {
+  if (!query) return {};
+  if (typeof query !== "string") return query;
+  const sp = new URLSearchParams(query);
+  const out: FilterQuery = {};
+  const page = Number(sp.get("page"));
+  if (Number.isFinite(page) && page > 0) out.page = page;
+  const limit = Number(sp.get("limit"));
+  if (Number.isFinite(limit) && limit > 0) out.limit = limit;
+  const sf = sp.get("sort_field") ?? sp.get("sortField");
+  if (sf) out.sortField = sf;
+  const st = sp.get("sort_type") ?? sp.get("sortType");
+  if (st) out.sortType = st;
+  const sl = sp.get("sort_lang") ?? sp.get("sortLang");
+  if (sl) out.sortLang = sl;
+  const country = sp.get("country");
+  if (country) out.country = country;
+  const category = sp.get("category");
+  if (category) out.category = category;
+  const year = sp.get("year");
+  if (year) out.year = year;
+  return out;
+}
+
+function filterToQueryString(query?: FilterQuery | string): string {
+  const q = parseFilterInput(query);
+  const sp = new URLSearchParams();
+  sp.set("page", String(q.page ?? 1));
+  sp.set("limit", String(q.limit ?? 24));
+  if (q.sortField) sp.set("sort_field", q.sortField);
+  if (q.sortType) sp.set("sort_type", q.sortType);
+  if (q.sortLang) sp.set("sort_lang", q.sortLang);
+  if (q.country) sp.set("country", q.country);
+  if (q.category) sp.set("category", q.category);
+  if (q.year) sp.set("year", q.year);
+  return sp.toString();
+}
+
+async function kkphimFetch(path: string): Promise<RawListResponse> {
+  const response = await fetch(`${KKPHIM_API}${path}`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`KKPhim request failed (${response.status}) for ${path}`);
+  }
+  return (await response.json()) as RawListResponse;
+}
+
+// ---------------------------------------------------------------------------
+// localStorage helpers (web fallback)
+// ---------------------------------------------------------------------------
+
+function readLocal<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal<T>(key: string, value: T): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+function defaultSettings(): AppSettings {
+  return {
+    language: "vi",
+    autoNextEpisode: true,
+    defaultQuality: "hd",
+    playbackSpeed: 1,
+    volume: 1,
+    savedAccounts: [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Movie / catalog commands
+// ---------------------------------------------------------------------------
+
+export function getLatestMovies(page: number, limit: number): Promise<MovieListResponse> {
+  if (!isTauriRuntime()) {
+    return kkphimFetch(`/danh-sach/phim-moi-cap-nhat?page=${page}`).then((raw) =>
+      toListResponse(raw, "Phim mới cập nhật"),
+    );
+  }
+  return invoke<MovieListResponse>("get_latest_movies", { page, limit });
+}
+
+export function getMovieDetail(slug: string): Promise<MovieDetail> {
+  if (!isTauriRuntime()) {
+    return fetch(`${KKPHIM_API}/phim/${encodeURIComponent(slug)}`, {
+      headers: { Accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`KKPhim detail failed (${response.status})`);
+        const raw = (await response.json()) as {
+          movie?: RawMovie;
+          episodes?: RawEpisodeServer[];
+        };
+        if (!raw.movie) throw new Error(`KKPhim detail missing movie for ${slug}`);
+        return toDetail(raw.movie, raw.episodes);
+      });
+  }
+  return invoke<MovieDetail>("get_movie_detail", { slug });
+}
+
+export function getGenres(): Promise<TaxonomyItem[]> {
+  if (!isTauriRuntime()) {
+    return fetch(`${KKPHIM_API}/the-loai`, { headers: { Accept: "application/json" } })
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const data = (await res.json()) as RawTaxonomy[] | { items?: RawTaxonomy[] };
+        const arr = Array.isArray(data) ? data : (data.items ?? []);
+        return arr.map((item) => ({
+          id: item._id ?? item.id ?? "",
+          name: item.name ?? "",
+          slug: item.slug ?? "",
+        }));
+      });
+  }
+  return invoke<TaxonomyItem[]>("get_genres");
+}
+
+export function getCountries(): Promise<TaxonomyItem[]> {
+  if (!isTauriRuntime()) {
+    return fetch(`${KKPHIM_API}/quoc-gia`, { headers: { Accept: "application/json" } })
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const data = (await res.json()) as RawTaxonomy[] | { items?: RawTaxonomy[] };
+        const arr = Array.isArray(data) ? data : (data.items ?? []);
+        return arr.map((item) => ({
+          id: item._id ?? item.id ?? "",
+          name: item.name ?? "",
+          slug: item.slug ?? "",
+        }));
+      });
+  }
+  return invoke<TaxonomyItem[]>("get_countries");
+}
+
+const FILTER_PATH_MAP: Record<string, string> = {
+  genre: "v1/api/the-loai",
+  country: "v1/api/quoc-gia",
+  list: "v1/api/danh-sach",
+  year: "v1/api/nam",
+};
+
+export function getMoviesByFilter(
+  filterType: string,
+  slug: string,
+  query?: FilterQuery | string,
+): Promise<MovieListResponse> {
+  if (!isTauriRuntime()) {
+    const prefix = FILTER_PATH_MAP[filterType] ?? "v1/api/danh-sach";
+    const qs = filterToQueryString(query);
+    return kkphimFetch(`/${prefix}/${encodeURIComponent(slug)}?${qs}`).then((raw) =>
+      toListResponse(raw, slug),
+    );
+  }
+  return invoke<MovieListResponse>("get_movies_by_filter", {
+    filterType,
+    slug,
+    query: parseFilterInput(query),
+  });
+}
+
+export function searchMovies(
+  keyword: string,
+  query?: FilterQuery | string,
+): Promise<MovieListResponse> {
+  if (!isTauriRuntime()) {
+    const qs = filterToQueryString(query);
+    return kkphimFetch(
+      `/v1/api/tim-kiem?keyword=${encodeURIComponent(keyword)}&${qs}`,
+    ).then((raw) => toListResponse(raw, `Tìm kiếm: ${keyword}`));
+  }
+  return invoke<MovieListResponse>("search_movies", {
+    keyword,
+    query: parseFilterInput(query),
+  });
+}
+
+// HLS master-playlist parsing lives in Rust; there is no web fallback.
+export function parseHlsVariants(m3u8Url: string): Promise<HlsVariant[]> {
+  return invoke<HlsVariant[]>("parse_hls_variants", { m3u8Url });
+}
+
+export function clearApiCache(): Promise<void> {
+  if (!isTauriRuntime()) return Promise.resolve();
+  return invoke<void>("clear_api_cache");
+}
+
+// ---------------------------------------------------------------------------
+// Local store commands (SQLite in Tauri, localStorage in web)
+// ---------------------------------------------------------------------------
+
+export function listFavorites(): Promise<LocalFavorite[]> {
+  if (!isTauriRuntime()) {
+    return Promise.resolve(readLocal<LocalFavorite[]>(LS_FAVORITES, []));
+  }
+  return invoke<LocalFavorite[]>("list_favorites");
+}
+
+export async function toggleFavorite(favorite: LocalFavorite): Promise<LocalFavorite[]> {
+  if (!isTauriRuntime()) {
+    const current = readLocal<LocalFavorite[]>(LS_FAVORITES, []);
+    const exists = current.some((item) => item.slug === favorite.slug);
+    const next = exists
+      ? current.filter((item) => item.slug !== favorite.slug)
+      : [favorite, ...current];
+    writeLocal(LS_FAVORITES, next);
+    return next;
+  }
+  await invoke<boolean>("toggle_favorite", { favorite });
+  return invoke<LocalFavorite[]>("list_favorites");
+}
+
+export async function removeFavorites(slugs: string[]): Promise<LocalFavorite[]> {
+  if (!isTauriRuntime()) {
+    const next = readLocal<LocalFavorite[]>(LS_FAVORITES, []).filter(
+      (item) => !slugs.includes(item.slug),
+    );
+    writeLocal(LS_FAVORITES, next);
+    return next;
+  }
+  await invoke<number>("remove_favorites", { slugs });
+  return invoke<LocalFavorite[]>("list_favorites");
+}
+
+export function listWatchHistory(limit: number | null): Promise<LocalWatchHistory[]> {
+  if (!isTauriRuntime()) {
+    const all = readLocal<LocalWatchHistory[]>(LS_HISTORY, []);
+    return Promise.resolve(limit && limit > 0 ? all.slice(0, limit) : all);
+  }
+  return invoke<LocalWatchHistory[]>("list_watch_history", { limit });
+}
+
+export async function upsertWatchHistory(entry: LocalWatchHistory): Promise<LocalWatchHistory[]> {
+  if (!isTauriRuntime()) {
+    const current = readLocal<LocalWatchHistory[]>(LS_HISTORY, []).filter(
+      (item) => item.slug !== entry.slug,
+    );
+    const next = [entry, ...current];
+    writeLocal(LS_HISTORY, next);
+    return next;
+  }
+  await invoke<void>("upsert_watch_history", { entry });
+  return invoke<LocalWatchHistory[]>("list_watch_history", { limit: 100 });
+}
+
+export async function removeWatchHistory(slug: string): Promise<LocalWatchHistory[]> {
+  if (!isTauriRuntime()) {
+    const next = readLocal<LocalWatchHistory[]>(LS_HISTORY, []).filter(
+      (item) => item.slug !== slug,
+    );
+    writeLocal(LS_HISTORY, next);
+    return next;
+  }
+  await invoke<void>("remove_watch_history", { slug });
+  return invoke<LocalWatchHistory[]>("list_watch_history", { limit: 100 });
+}
+
+export function clearWatchHistory(): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeLocal(LS_HISTORY, []);
+    return Promise.resolve();
+  }
+  return invoke<void>("clear_watch_history");
+}
+
+export function listSearchHistory(limit: number | null): Promise<LocalSearchHistoryItem[]> {
+  if (!isTauriRuntime()) {
+    const all = readLocal<LocalSearchHistoryItem[]>(LS_SEARCH, []);
+    return Promise.resolve(limit && limit > 0 ? all.slice(0, limit) : all);
+  }
+  return invoke<LocalSearchHistoryItem[]>("list_search_history", { limit });
+}
+
+export async function addSearchHistory(keyword: string): Promise<LocalSearchHistoryItem[]> {
+  if (!isTauriRuntime()) {
+    const current = readLocal<LocalSearchHistoryItem[]>(LS_SEARCH, []).filter(
+      (item) => item.keyword !== keyword,
+    );
+    const next = [{ keyword, searchedAt: Date.now() }, ...current];
+    writeLocal(LS_SEARCH, next);
+    return next;
+  }
+  await invoke<void>("add_search_history", { keyword });
+  return invoke<LocalSearchHistoryItem[]>("list_search_history", { limit: 30 });
+}
+
+export async function removeSearchHistory(keyword: string): Promise<LocalSearchHistoryItem[]> {
+  if (!isTauriRuntime()) {
+    const next = readLocal<LocalSearchHistoryItem[]>(LS_SEARCH, []).filter(
+      (item) => item.keyword !== keyword,
+    );
+    writeLocal(LS_SEARCH, next);
+    return next;
+  }
+  await invoke<void>("remove_search_history", { keyword });
+  return invoke<LocalSearchHistoryItem[]>("list_search_history", { limit: 30 });
+}
+
+export function clearSearchHistory(): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeLocal(LS_SEARCH, []);
+    return Promise.resolve();
+  }
+  return invoke<void>("clear_search_history");
+}
+
+// ---------------------------------------------------------------------------
+// Settings / storage / platform
+// ---------------------------------------------------------------------------
+
+export function getSettings(): Promise<AppSettings> {
+  if (!isTauriRuntime()) {
+    return Promise.resolve(readLocal<AppSettings>(LS_SETTINGS, defaultSettings()));
+  }
+  return invoke<AppSettings>("get_settings");
+}
+
+export function saveSettings(settings: AppSettings): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeLocal(LS_SETTINGS, settings);
+    return Promise.resolve();
+  }
+  return invoke<void>("save_settings", { settings });
+}
+
+export function getStorageStats(): Promise<StorageStats> {
+  if (!isTauriRuntime()) {
+    const favorites = readLocal<LocalFavorite[]>(LS_FAVORITES, []);
+    const history = readLocal<LocalWatchHistory[]>(LS_HISTORY, []);
+    const search = readLocal<LocalSearchHistoryItem[]>(LS_SEARCH, []);
+    const bytes =
+      (window.localStorage.getItem(LS_FAVORITES) ?? "").length +
+      (window.localStorage.getItem(LS_HISTORY) ?? "").length +
+      (window.localStorage.getItem(LS_SEARCH) ?? "").length +
+      (window.localStorage.getItem(LS_SETTINGS) ?? "").length;
+    return Promise.resolve({
+      dbSizeBytes: bytes,
+      memoryCacheEntries: 0,
+      favoritesCount: favorites.length,
+      historyCount: history.length,
+      searchHistoryCount: search.length,
+    });
+  }
+  return invoke<StorageStats>("get_storage_stats");
+}
+
+export function startOAuthListener(): Promise<void> {
+  if (!isTauriRuntime()) return Promise.resolve();
+  return invoke<void>("start_oauth_listener");
+}
+
+export function getPlatformInfo(): Promise<PlatformInfo> {
+  if (!isTauriRuntime()) {
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    let os = "macos";
+    if (/Windows/i.test(ua)) os = "windows";
+    else if (/Linux|X11/i.test(ua)) os = "linux";
+    else if (/Mac/i.test(ua)) os = "macos";
+    return Promise.resolve({ os, arch: "", version: "" });
+  }
+  return invoke<PlatformInfo>("get_platform_info");
+}
+
+// ---------------------------------------------------------------------------
+// External links & window controls
+// ---------------------------------------------------------------------------
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (isTauriRuntime()) {
+    await openUrl(url);
+    return;
+  }
+  if (url.startsWith("mailto:")) {
+    window.location.href = url;
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export async function windowMinimize(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await getCurrentWindow().minimize();
+}
+
+export async function windowToggleMaximize(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const win = getCurrentWindow();
+  if (await win.isMaximized()) {
+    await win.unmaximize();
+  } else {
+    await win.maximize();
+  }
+}
+
+export async function windowClose(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await getCurrentWindow().close();
+}
+
+export async function windowIsMaximized(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return getCurrentWindow().isMaximized();
+}
+
+export async function windowToggleFullscreen(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const win = getCurrentWindow();
+  if (await win.isFullscreen()) {
+    await win.setFullscreen(false);
+  } else {
+    await win.setFullscreen(true);
+  }
+}

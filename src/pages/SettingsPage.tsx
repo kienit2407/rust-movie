@@ -1,0 +1,357 @@
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Database,
+  ExternalLink,
+  Github,
+  Globe,
+  History,
+  LogIn,
+  LogOut,
+  Mail,
+  MonitorPlay,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { SUPPORTED_LOCALES, useI18n } from '../i18n';
+import { clearApiCache, getStorageStats, openExternalUrl, FEEDBACK_MAILTO } from '../services/tauriApi';
+import type { StorageStats } from '../types/movie';
+import { formatBytes } from '../utils/format';
+
+const QUALITY_OPTIONS = ['auto', '1080p', '720p', '480p'] as const;
+const SPEED_OPTIONS = ['0.75x', '1x', '1.25x', '1.5x'] as const;
+
+function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[var(--bg-surface)]">
+      <header className="flex items-center gap-2 border-b border-white/10 px-6 py-4">
+        <span className="text-[var(--accent)]">{icon}</span>
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
+      </header>
+      <div className="px-6 py-5">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, hint, control }: { label: string; hint: string; control: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-6 py-3.5 first:pt-0 last:pb-0">
+      <div>
+        <p className="text-sm font-medium text-[var(--text-primary)]">{label}</p>
+        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{hint}</p>
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 rounded-full transition ${checked ? 'bg-[var(--accent)]' : 'bg-white/10'}`}
+    >
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${checked ? 'left-[22px]' : 'left-0.5'}`}
+      />
+    </button>
+  );
+}
+
+function Select({
+  id,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  options: readonly string[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <select
+      id={id}
+      name={id}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="rounded-lg border border-white/15 bg-[var(--bg-elevated)] px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
+    >
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export default function SettingsPage() {
+  const {
+    user,
+    signInWithGoogle,
+    signOut,
+    settings,
+    updateSettings,
+    favorites,
+    watchHistory,
+    clearWatchHistory,
+    clearSearchHistory,
+    platform,
+    showToast,
+  } = useApp();
+  const { t, setLocale } = useI18n();
+
+  const [stats, setStats] = useState<StorageStats | null>(null);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getStorageStats().then((s) => {
+      if (active) setStats(s);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleClearWatchHistory() {
+    if (!confirmClearHistory) {
+      setConfirmClearHistory(true);
+      return;
+    }
+    await clearWatchHistory();
+    setConfirmClearHistory(false);
+    showToast('Đã xóa lịch sử xem');
+  }
+
+  return (
+    <div className="pt-6 max-w-[980px] mx-auto px-8 pb-16 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t("desktopSettings")}</h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("desktopSettingsSubtitle")}</p>
+      </div>
+
+      {/* Section 1 — Ngôn ngữ */}
+      <Section title={t("desktopLanguage")} icon={<Globe className="h-4 w-4" />}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {SUPPORTED_LOCALES.map((l) => {
+            const active = l.code === settings.language;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => {
+                  setLocale(l.code);
+                  void updateSettings({ language: l.code });
+                }}
+                className={`rounded-xl border px-3 py-2.5 text-sm transition ${
+                  active
+                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] text-[var(--text-primary)] bg-white/5'
+                    : 'border-white/10 text-[var(--text-secondary)] hover:border-white/25 hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="flex items-center justify-center gap-1.5">
+                  {active && <Check className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                  {l.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      {/* Section 2 — Trình phát video */}
+      <Section title={t("desktopPlayback")} icon={<MonitorPlay className="h-4 w-4" />}>
+        <div className="divide-y divide-white/5">
+          <Row
+            label="Tự động chuyển tập"
+            hint="Tự sang tập kế tiếp khi xem xong."
+            control={
+              <Toggle
+                checked={Boolean(settings.autoNextEpisode)}
+                onChange={(v) => void updateSettings({ autoNextEpisode: v })}
+              />
+            }
+          />
+          <Row
+            label="Chất lượng mặc định"
+            hint="Độ phân giải ưu tiên khi phát."
+            control={
+              <Select
+                id="default-quality"
+                value={settings.defaultQuality ?? 'auto'}
+                options={QUALITY_OPTIONS}
+                onChange={(v) => void updateSettings({ defaultQuality: v })}
+              />
+            }
+          />
+          <Row
+            label="Tốc độ phát mặc định"
+            hint="Tốc độ áp dụng cho mọi phim."
+            control={
+              <Select
+                id="playback-speed"
+                value={`${settings.playbackSpeed}x`}
+                options={SPEED_OPTIONS}
+                onChange={(v) => void updateSettings({ playbackSpeed: parseFloat(v) })}
+              />
+            }
+          />
+        </div>
+      </Section>
+
+      {/* Section 3 — Bộ nhớ & Cache */}
+      <Section title={t("desktopStorage")} icon={<Database className="h-4 w-4" />}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {stats ? formatBytes(stats.dbSizeBytes) : '—'}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">SQLite DB</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+              {stats ? stats.memoryCacheEntries.toLocaleString('vi-VN') : '—'}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Mục trong memory cache</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favorites.length}</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Phim yêu thích</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{watchHistory.length}</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Lượt đã xem</p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              void clearApiCache();
+              showToast('Đã xóa cache API');
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+          >
+            <Trash2 className="h-4 w-4" />
+            Xóa cache API
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void clearSearchHistory();
+              showToast('Đã xóa lịch sử tìm kiếm');
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+          >
+            <Search className="h-4 w-4" />
+            Xóa lịch sử tìm kiếm
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleClearWatchHistory()}
+            onBlur={() => setConfirmClearHistory(false)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition ${
+              confirmClearHistory
+                ? 'border-red-500/50 bg-red-500/10 text-red-400'
+                : 'border-white/15 text-[var(--text-primary)] hover:border-red-500/50'
+            }`}
+          >
+            {confirmClearHistory ? <AlertTriangle className="h-4 w-4" /> : <History className="h-4 w-4" />}
+            {confirmClearHistory ? 'Xác nhận xóa?' : 'Xóa lịch sử xem'}
+          </button>
+        </div>
+      </Section>
+
+      {/* Section 4 — Tài khoản */}
+      <Section title={t("desktopAccount")} icon={<LogIn className="h-4 w-4" />}>
+        <div className="divide-y divide-white/5">
+          <Row
+            label="Trạng thái"
+            hint={user ? 'Đã đăng nhập bằng Google.' : 'Chưa đăng nhập — dữ liệu lưu cục bộ.'}
+            control={
+              <span className="text-sm text-[var(--text-primary)]">{user ? user.email : 'Khách'}</span>
+            }
+          />
+          <Row
+            label="Đổi tài khoản"
+            hint="Thêm hoặc chuyển sang tài khoản Google khác."
+            control={
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle(true)}
+                className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+              >
+                {t("desktopSwitchAccount")}
+              </button>
+            }
+          />
+          {user && (
+            <Row
+              label="Đăng xuất"
+              hint="Đăng xuất khỏi tài khoản Google trên thiết bị này."
+              control={
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              }
+            />
+          )}
+        </div>
+      </Section>
+
+      {/* Section 5 — Đóng góp ý kiến & Thông tin ứng dụng */}
+      <section className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] p-6">
+        <div className="flex items-start gap-4">
+          <img src="/app-icon.png" alt="Rust Movie" className="h-12 w-12 rounded-xl" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">Rust Movie v1.0.0</h2>
+              <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                GNU GPL-3.0 · Open Source
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              {[platform.os, platform.arch].filter(Boolean).join(" · ")}
+            </p>
+            <p className="mt-3 text-sm text-[var(--text-secondary)]">
+              Gặp lỗi hay có ý tưởng? Gửi đánh giá trực tiếp đến{' '}
+              <span className="font-medium text-[var(--text-primary)]">trungkien24072005@gmail.com</span>.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void openExternalUrl('https://github.com/kienit2407/rust-movie')}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+              >
+                <Github className="h-4 w-4" />
+                GitHub Repo
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void openExternalUrl(FEEDBACK_MAILTO)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110"
+              >
+                <Mail className="h-4 w-4" />
+                {t("desktopFeedbackButton")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
