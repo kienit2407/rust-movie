@@ -11,9 +11,11 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Analytics } from "@vercel/analytics/react";
 
 import { I18nProvider } from "./i18n";
 import { AppProvider } from "./context/AppContext";
+import { isTauriRuntime } from "./services/tauriApi";
 
 import { AppHeader } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
@@ -127,6 +129,7 @@ export default function App() {
         <MotionConfig reducedMotion="user">
           <HashRouter>
             <AppShell />
+            {!isTauriRuntime() && <Analytics />}
           </HashRouter>
         </MotionConfig>
       </AppProvider>
