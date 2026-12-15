@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rust Movie, trình xem phim gọn nhẹ bằng Rust và Tauri v2</title>
+  <meta name="description" content="Ứng dụng xem phim mã nguồn mở viết bằng Rust và Tauri v2 (7.3 MB), hỗ trợ macOS, Windows và trình duyệt web tại trungkinwork.cv." />
+  <meta property="og:title" content="Rust Movie" />
+  <meta property="og:description" content="Trình xem phim mã nguồn mở 7.3 MB viết bằng Rust cho macOS, Windows và Web." />
+  <meta property="og:image" content="https://kienit2407.github.io/rust-movie/assets/desktop-hero.jpg" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+
+  <!-- Fontshare (Cabinet Grotesk & Satoshi) + Be Vietnam Pro + JetBrains Mono -->
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #0B0807;
+      --bg-2: #120D0B;
+      --ink: #F6EFE9;
+      --ink-2: #C9BCB3;
+      --muted: #8F8079;
+      --line: rgba(255, 236, 225, 0.09);
+      --line-2: rgba(255, 236, 225, 0.17);
+      --surface: rgba(255, 240, 230, 0.035);
+      --surface-2: rgba(255, 240, 230, 0.065);
+      --amber: #FFB347;
+      --copper: #E56B38;
+      --crimson: #C93B2B;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --max: 1180px;
+      --gutter: clamp(18px, 4vw, 40px);
+    }
+
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    html.lenis, html.lenis body {
+      height: auto;
+    }
+
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+
+    body {
+      font-family: 'Be Vietnam Pro', 'Satoshi', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.6;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 var(--gutter);
+    }
+
+    /* ── Live WebGL Warped Mesh + Film Grain (ytm-rs atmosphere) ── */
+    .hero-bg {
+      position: absolute;
+      inset: 0 0 auto 0;
+      width: 100%;
+      height: min(1120px, 132vh);
+      z-index: 0;
+      pointer-events: none;
+      mask-image: linear-gradient(#000 54%, transparent);
+      -webkit-mask-image: linear-gradient(#000 54%, transparent);
+    }
+
+    .hero-grain {
+      position: absolute;
+      inset: 0 0 auto 0;
+      width: 100%;
+      height: min(1120px, 132vh);
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      mask-image: linear-gradient(#000 42%, transparent);
+      -webkit-mask-image: linear-gradient(#000 42%, transparent);
+    }
+
+    main, .site-footer {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ── Fixed Glass Nav ────────────────────────────────────── */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid transparent;
+      transition: background 0.3s var(--ease), border-color 0.3s var(--ease);
+    }
+
+    .nav.is-scrolled {
+      background: rgba(11, 8, 7, 0.66);
+      backdrop-filter: blur(18px) saturate(1.4);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      border-bottom-color: var(--line);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.015em;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--line-2);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+
+    .nav-links a {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      transition: border-color 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .nav-ghost:hover {
+      border-color: var(--line-2);
+      color: var(--ink);
+    }
+
+    .nav-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #FFFFFF;
+      color: #120806;
+      transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+      white-space: nowrap;
+    }
+
+    .nav-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(229, 107, 56, 0.35);
+    }
+
+    /* ── Hero ───────────────────────────────────────────────── */
+    .hero {
+      padding: clamp(104px, 13vh, 140px) 0 clamp(44px, 7vh, 72px);
+      text-align: center;
+    }
+
+    .release-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 240, 230, 0.06);
+      border: 1px solid var(--line-2);
+      backdrop-filter: blur(12px);
+      font-size: 12.5px;
+      color: var(--ink-2);
+      margin-bottom: 24px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .release-chip:hover {
+      border-color: rgba(255, 179, 71, 0.45);
+      background: rgba(255, 240, 230, 0.1);
+    }
+
+    .release-chip strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .release-chip .sep {
+      color: var(--line-2);
+    }
+
+    .hero-title {
+      max-width: 920px;
+      margin: 0 auto 20px;
+      font-size: clamp(38px, 6.2vw, 76px);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+    }
+
+    .hero-sub {
+      max-width: 620px;
+      margin: 0 auto 30px;
+      font-size: clamp(15px, 1.3vw, 17px);
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .btn-white {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: #120806;
+      font-size: 14.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 36px rgba(229, 107, 56, 0.36);
+      transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    }
+
+    .btn-white:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 44px rgba(229, 107, 56, 0.5);
+    }
+
+    .btn-glass {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      background: rgba(255, 240, 230, 0.06);
+      border: 1px solid var(--line-2);
+      backdrop-filter: blur(14px);
+      color: var(--ink);
+      font-size: 14.5px;
+      font-weight: 500;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.25s var(--ease);
+    }
+
+    .btn-glass:hover {
+      background: rgba(255, 240, 230, 0.11);
+      border-color: rgba(255, 236, 225, 0.32);
+      transform: translateY(-2px);
+    }
+
+    .os-note {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .os-note a {
+      color: var(--ink-2);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ── 3D Perspective Stage + Giant RUST MOVIE Wordmark ───── */
+    .stage-wrap {
+      position: relative;
+      margin-top: clamp(34px, 5.5vh, 64px);
+      padding-top: clamp(24px, 4.5vw, 56px);
+      perspective: 1300px;
+    }
+
+    .backdrop-word {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Cabinet Grotesk', sans-serif;
+      font-weight: 800;
+      font-size: clamp(68px, 15.2vw, 220px);
+      line-height: 0.88;
+      letter-spacing: -0.05em;
+      white-space: nowrap;
+      color: rgba(246, 239, 233, 0.08);
+      pointer-events: none;
+      user-select: none;
+      will-change: transform;
+    }
+
+    .device-stage {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: center top;
+      will-change: transform;
+    }
+
+    .desktop-shell {
+      width: min(100%, 960px);
+      border-radius: 18px;
+      background: #140E0C;
+      border: 1px solid var(--line-2);
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.82),
+        0 0 110px -30px rgba(229, 107, 56, 0.42);
+      overflow: hidden;
+    }
+
+    .desktop-bar {
+      height: 30px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1B1310;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .traffic {
+      display: flex;
+      gap: 7px;
+    }
+
+    .traffic i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .traffic i:nth-child(1) { background: #FF5F56; }
+    .traffic i:nth-child(2) { background: #FFBD2E; }
+    .traffic i:nth-child(3) { background: #27C93F; }
+
+    .desktop-bar span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .desktop-shell img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .mobile-shell {
+      width: clamp(144px, 18.5vw, 214px);
+      margin-left: clamp(-78px, -6.5vw, -44px);
+      margin-bottom: -16px;
+      padding: 7px;
+      border-radius: 28px;
+      background: #1B1412;
+      border: 1px solid var(--line-2);
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.88), 0 0 48px -18px rgba(229, 107, 56, 0.35);
+      will-change: transform;
+    }
+
+    .mobile-pill {
+      width: 44px;
+      height: 11px;
+      border-radius: 999px;
+      background: #0A0706;
+      margin: 2px auto 6px;
+    }
+
+    .mobile-shell img {
+      width: 100%;
+      aspect-ratio: 9 / 19.2;
+      border-radius: 21px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* ── Stats Strip (ytm-rs hairline grid) ─────────────────── */
+    .stats {
+      margin-top: clamp(56px, 8vh, 92px);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      text-align: left;
+    }
+
+    .stat {
+      padding: 28px 22px 28px 0;
+      border-right: 1px solid var(--line);
+    }
+
+    .stat:not(:first-child) {
+      padding-left: 26px;
+    }
+
+    .stat:last-child {
+      border-right: 0;
+    }
+
+    .stat-num {
+      font-family: 'Cabinet Grotesk', 'Be Vietnam Pro', sans-serif;
+      font-size: clamp(32px, 3.6vw, 48px);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .stat-label {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* ── Generic Section ────────────────────────────────────── */
+    .section {
+      padding: clamp(72px, 9vw, 124px) 0;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 12px;
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin-bottom: clamp(34px, 5vw, 52px);
+    }
+
+    .section-title {
+      font-size: clamp(28px, 3.8vw, 46px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 14px;
+    }
+
+    .section-desc {
+      font-size: 15.5px;
+      color: var(--ink-2);
+    }
+
+    /* ── Interactive 4-Screen Tour ──────────────────────────── */
+    .tour-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.35fr);
+      gap: clamp(28px, 4vw, 56px);
+      align-items: start;
+    }
+
+    .tour-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--line);
+    }
+
+    .tour-item {
+      text-align: left;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 14px;
+      align-items: start;
+      transition: opacity 0.25s ease;
+    }
+
+    .tour-item:not(.active) {
+      opacity: 0.54;
+    }
+
+    .tour-item:hover {
+      opacity: 1;
+    }
+
+    .tour-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 3px;
+    }
+
+    .tour-item.active .tour-num {
+      color: var(--amber);
+    }
+
+    .tour-item h3 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    .tour-item p {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+
+    .tour-viewer {
+      position: sticky;
+      top: 90px;
+      border-radius: 22px;
+      background: var(--bg-2);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 90px -42px rgba(229, 107, 56, 0.35);
+      overflow: hidden;
+      aspect-ratio: 16 / 10.4;
+    }
+
+    .tour-slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity 0.45s var(--ease), transform 0.65s var(--ease);
+      pointer-events: none;
+    }
+
+    .tour-slide.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .tour-slide.contain-mobile {
+      object-fit: contain;
+      background: #0F0A09;
+      padding: 18px;
+    }
+
+    .tour-caption {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(11, 8, 7, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line-2);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    /* ── Technical Specs (ytm-rs // topic deep-dive style) ──── */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .spec-card {
+      padding: 26px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255, 240, 230, 0.045), rgba(255, 240, 230, 0.012));
+      border: 1px solid var(--line);
+      transition: border-color 0.25s ease, transform 0.3s var(--ease);
+    }
+
+    .spec-card:hover {
+      border-color: var(--line-2);
+      transform: translateY(-2px);
+    }
+
+    .spec-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+      margin-bottom: 12px;
+    }
+
+    .spec-card h3 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+
+    .spec-card p {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+
+    /* ── Download Section (ytm-rs spotlight card) ───────────── */
+    .dl-shell {
+      max-width: 920px;
+      margin: 0 auto;
+      border-radius: 30px;
+      padding: clamp(28px, 4.5vw, 52px);
+      background:
+        radial-gradient(120% 75% at 50% 0%, rgba(229, 107, 56, 0.22), transparent 62%),
+        linear-gradient(180deg, #170F0D, #0E0908);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.7);
+    }
+
+    .dl-top {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .dl-top .section-title {
+      margin-bottom: 10px;
+    }
+
+    .dl-platforms {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .dl-card {
+      padding: 20px 22px;
+      border-radius: 18px;
+      background: rgba(255, 240, 230, 0.04);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      transition: border-color 0.2s ease, transform 0.25s var(--ease);
+    }
+
+    .dl-card.is-yours {
+      background: #FFFFFF;
+      color: #120806;
+      border-color: transparent;
+      box-shadow: 0 18px 46px rgba(229, 107, 56, 0.34);
+    }
+
+    .dl-card.is-yours .dl-sub {
+      color: #54453E;
+    }
+
+    .dl-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .dl-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .dl-badge {
+      display: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #120806;
+      color: #FFFFFF;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dl-card.is-yours .dl-badge {
+      display: inline-block;
+    }
+
+    .dl-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .dl-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--line-2);
+      background: rgba(255, 240, 230, 0.06);
+      color: var(--ink);
+      transition: transform 0.2s var(--ease), background 0.2s ease;
+    }
+
+    .dl-btn:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 240, 230, 0.12);
+    }
+
+    .dl-card.is-yours .dl-btn {
+      background: rgba(18, 8, 6, 0.08);
+      border-color: rgba(18, 8, 6, 0.16);
+      color: #120806;
+    }
+
+    .dl-card.is-yours .dl-btn.primary {
+      background: #120806;
+      color: #FFFFFF;
+      border-color: transparent;
+    }
+
+    .dl-btn.primary {
+      background: var(--ink);
+      color: #120806;
+      border-color: transparent;
+    }
+
+    .terminal-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: #080605;
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--ink-2);
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-2);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink);
+      transition: background 0.2s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--surface-2);
+    }
+
+    .dl-footnote {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .dl-footnote a {
+      color: var(--ink-2);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ── FAQ (ytm-rs native details accordion) ──────────────── */
+    .faq-wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .faq-list {
+      border-top: 1px solid var(--line);
+    }
+
+    .faq-list details {
+      border-bottom: 1px solid var(--line);
+      padding: 20px 0;
+    }
+
+    .faq-list summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .faq-list summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-list summary::after {
+      content: "+";
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      color: var(--amber);
+      transition: transform 0.25s var(--ease);
+    }
+
+    .faq-list details[open] summary::after {
+      transform: rotate(45deg);
+    }
+
+    .faq-list details p {
+      margin-top: 12px;
+      font-size: 14.5px;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+
+    /* ── Editorial Footer with Giant RUST MOVIE Wordmark ────── */
+    .site-footer {
+      border-top: 1px solid var(--line);
+      padding-top: 60px;
+      overflow: hidden;
+    }
+
+    .footer-top {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(120px, 0.7fr));
+      gap: 36px;
+      padding-bottom: 48px;
+    }
+
+    .footer-brand p {
+      margin-top: 12px;
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 320px;
+    }
+
+    .footer-col h4 {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .footer-col ul {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+
+    .footer-col a {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      transition: color 0.2s ease;
+    }
+
+    .footer-col a:hover {
+      color: var(--ink);
+    }
+
+    .footer-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 0 6px;
+      border-top: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .footer-wordmark {
+      font-family: 'Cabinet Grotesk', sans-serif;
+      font-weight: 800;
+      font-size: clamp(56px, 15.8vw, 224px);
+      line-height: 0.82;
+      letter-spacing: -0.055em;
+      text-align: center;
+      color: rgba(246, 239, 233, 0.055);
+      user-select: none;
+      pointer-events: none;
+      margin-top: 12px;
+      margin-bottom: -0.1em;
+      white-space: nowrap;
+    }
+
+    /* ── Scroll Reveal ──────────────────────────────────────── */
+    .rise {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.8s var(--ease), transform 0.85s var(--ease);
+    }
+
+    .rise.in {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 960px) {
+      .tour-grid,
+      .spec-grid {
+        grid-template-columns: 1fr;
+      }
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .stat:nth-child(2) {
+        border-right: 0;
+      }
+      .stat:nth-child(3),
+      .stat:nth-child(4) {
+        border-top: 1px solid var(--line);
+        padding-left: 0;
+      }
+      .stat:nth-child(4) {
+        padding-left: 26px;
+      }
+      .tour-viewer {
+        position: relative;
+        top: 0;
+      }
+      .footer-top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .nav-links,
+      .nav-ghost {
+        display: none;
+      }
+      .mobile-shell {
+        display: none;
+      }
+      .dl-platforms {
+        grid-template-columns: 1fr;
+      }
+      .footer-top {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rise {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .tour-slide {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Live WebGL Warped Cinema Mesh + Film Grain -->
+  <canvas class="hero-bg" id="heroMesh" aria-hidden="true"></canvas>
+  <div class="hero-grain" aria-hidden="true"></div>
+
+  <!-- Fixed Glass Nav -->
+  <header class="nav" id="siteNav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="./assets/app-icon.png" alt="Biểu tượng Rust Movie" />
+        <span>Rust Movie</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#tour">Giao diện</a>
+        <a href="#engine">Kiến trúc</a>
+        <a href="#download">Tải về</a>
+        <a href="#faq">Hỏi đáp</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-ghost" href="https://github.com/kienit2407/rust-movie" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-primary" href="#download">Tải về</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <a class="release-chip" href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">
+          <strong id="heroVersion">v1.0.3</strong>
+          <span class="sep">|</span>
+          <span>macOS, Windows và Web</span>
+          <span class="sep">|</span>
+          <span>Xem ghi chú phát hành</span>
+        </a>
+
+        <h1 class="hero-title">
+          Trình xem phim viết bằng Rust, gọn 7.3 MB cho máy tính và web.
+        </h1>
+
+        <p class="hero-sub">
+          Rust Movie dùng Tauri v2 thay cho Electron, lưu bộ đệm cục bộ bằng SQLite và đồng bộ lịch sử xem, phim yêu thích cùng bình luận theo thời gian thực qua Supabase.
+        </p>
+
+        <div class="hero-ctas">
+          <a id="primaryDownloadBtn" class="btn-white" href="#download">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="primaryDownloadText">Tải Rust Movie</span>
+          </a>
+          <a class="btn-glass" href="https://trungkinwork.cv" target="_blank" rel="noopener">
+            Mở ngay bản Web
+          </a>
+        </div>
+
+        <p class="os-note" id="osHint">
+          Có sẵn cho macOS Apple Silicon, macOS Intel và Windows 64-bit. <a href="#download">Xem tất cả gói cài đặt</a>.
+        </p>
+
+        <!-- 3D Scroll-Flattening Stage + Giant RUST MOVIE Wordmark -->
+        <div class="stage-wrap">
+          <div class="backdrop-word" id="backdropWord" aria-hidden="true">RUST MOVIE</div>
+          <div class="device-stage" id="deviceStage">
+            <div class="desktop-shell">
+              <div class="desktop-bar">
+                <div class="traffic"><i></i><i></i><i></i></div>
+                <span>Rust Movie Desktop</span>
+                <span style="width:44px"></span>
+              </div>
+              <img src="./assets/desktop-hero.jpg" alt="Trang chủ Rust Movie trên máy tính" fetchpriority="high" />
+            </div>
+
+            <div class="mobile-shell" id="mobileShell">
+              <div class="mobile-pill"></div>
+              <img src="./assets/mobile-preview.jpg" alt="Giao diện Rust Movie trên điện thoại" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats Strip -->
+        <div class="stats rise">
+          <div class="stat">
+            <div class="stat-num">7.3 MB</div>
+            <div class="stat-label">Bộ cài macOS DMG bằng Tauri v2</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">12</div>
+            <div class="stat-label">Ngôn ngữ giao diện, gồm tiếng Việt và Anh</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">SQLite</div>
+            <div class="stat-label">Cache và lịch sử xem lưu ngay trên máy</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">0</div>
+            <div class="stat-label">Quảng cáo, theo dõi hay đóng gói Electron</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 4-Screen Tour -->
+    <section id="tour" class="section">
+      <div class="container">
+        <div class="section-head rise">
+          <div class="eyebrow">// GIAO DIỆN THỰC TẾ</div>
+          <h2 class="section-title">Chọn từng màn hình để xem cách ứng dụng vận hành.</h2>
+          <p class="section-desc">
+            Cùng một mã nguồn cho bản cài máy tính và bản web đang chạy tại trungkinwork.cv.
+          </p>
+        </div>
+
+        <div class="tour-grid rise">
+          <div class="tour-list" role="tablist" aria-label="Các màn hình của Rust Movie">
+            <button type="button" class="tour-item active" role="tab" aria-selected="true" data-slide="0">
+              <span class="tour-num">01</span>
+              <div>
+                <h3>Màn hình chính Liquid Glass</h3>
+                <p>Thanh điều hướng kính mờ nổi, banner toàn màn hình, hàng phim xem tiếp và tìm nhanh bằng Command+K.</p>
+              </div>
+            </button>
+
+            <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="1">
+              <span class="tour-num">02</span>
+              <div>
+                <h3>Trình phát HLS và tự chuyển tập</h3>
+                <p>Hỗ trợ đổi server phát, tua bằng phím mũi tên, lưu tiến độ từng giây và mở toàn màn hình trên iOS Safari.</p>
+              </div>
+            </button>
+
+            <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="2">
+              <span class="tour-num">03</span>
+              <div>
+                <h3>Chi tiết phim và bình luận Threads</h3>
+                <p>Danh sách tập rõ ràng, điểm đánh giá, diễn viên và bình luận phân nhánh cập nhật theo thời gian thực.</p>
+              </div>
+            </button>
+
+            <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="3">
+              <span class="tour-num">04</span>
+              <div>
+                <h3>Trải nghiệm di động trên trình duyệt</h3>
+                <p>Thanh điều hướng đáy nổi kiểu ứng dụng gốc, lưới 3 cột gọn mắt và không cần cài thêm trên iOS hay Android.</p>
+              </div>
+            </button>
+          </div>
+
+          <div class="tour-viewer" aria-live="polite">
+            <img class="tour-slide active" src="./assets/desktop-hero.jpg" alt="Trang chủ Rust Movie trên máy tính" />
+            <img class="tour-slide" src="./screenshots/watch.png" alt="Trình phát HLS Rust Movie" loading="lazy" />
+            <img class="tour-slide" src="./screenshots/detail.png" alt="Trang chi tiết phim Rust Movie" loading="lazy" />
+            <img class="tour-slide contain-mobile" src="./assets/mobile-preview.jpg" alt="Giao diện di động Rust Movie" loading="lazy" />
+            <span class="tour-caption" id="tourCaption">Trang chủ máy tính (1440 x 900)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture & Specs -->
+    <section id="engine" class="section" style="padding-top: 20px;">
+      <div class="container">
+        <div class="section-head rise">
+          <div class="eyebrow">// KIẾN TRÚC BÊN DƯỚI</div>
+          <h2 class="section-title">Cấu trúc gọn, kiểm chứng được trong mã nguồn.</h2>
+        </div>
+
+        <div class="spec-grid rise">
+          <article class="spec-card">
+            <div class="spec-tag">// runtime</div>
+            <h3>Rust và Tauri v2</h3>
+            <p>Dùng WebView sẵn có của hệ điều hành (WKWebView trên macOS, WebView2 trên Windows) nên không đóng gói thêm Chromium.</p>
+          </article>
+
+          <article class="spec-card">
+            <div class="spec-tag">// storage</div>
+            <h3>SQLite tích hợp</h3>
+            <p>Lưu bộ đệm danh mục và lịch sử xem cục bộ trong nhị phân Rust, giúp mở trang tức thì kể cả khi mạng chậm.</p>
+          </article>
+
+          <article class="spec-card">
+            <div class="spec-tag">// sync</div>
+            <h3>Supabase Auth và Realtime</h3>
+            <p>Đăng nhập Google một chạm để đồng bộ lịch sử xem, phim yêu thích, bình luận và thông báo tập mới qua WebSocket.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="dl-shell rise">
+          <div class="dl-top">
+            <div class="eyebrow">// TẢI XUỐNG MIỄN PHÍ</div>
+            <h2 class="section-title">Chọn bản cài cho thiết bị của bạn.</h2>
+            <p class="section-desc">
+              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.3</strong>, lấy trực tiếp từ GitHub Releases.
+            </p>
+          </div>
+
+          <div class="dl-platforms">
+            <div class="dl-card" id="card-mac-arm">
+              <div>
+                <div class="dl-card-head">
+                  <span class="dl-title">macOS Apple Silicon</span>
+                  <span class="dl-badge">Phù hợp máy này</span>
+                </div>
+                <div class="dl-sub">Chip M1, M2, M3, M4 (aarch64, macOS 11+)</div>
+              </div>
+              <div class="dl-btns">
+                <a id="dl-mac-arm-dmg" class="dl-btn primary" href="https://github.com/kienit2407/rust-movie/releases/latest">Tải .dmg</a>
+                <a id="dl-mac-arm-zip" class="dl-btn" href="https://github.com/kienit2407/rust-movie/releases/latest">Portable .zip</a>
+              </div>
+            </div>
+
+            <div class="dl-card" id="card-mac-x64">
+              <div>
+                <div class="dl-card-head">
+                  <span class="dl-title">macOS Intel</span>
+                  <span class="dl-badge">Phù hợp máy này</span>
+                </div>
+                <div class="dl-sub">Máy Mac dùng chip Intel (x86_64, macOS 11+)</div>
+              </div>
+              <div class="dl-btns">
+                <a id="dl-mac-x64-dmg" class="dl-btn primary" href="https://github.com/kienit2407/rust-movie/releases/latest">Tải .dmg</a>
+                <a id="dl-mac-x64-zip" class="dl-btn" href="https://github.com/kienit2407/rust-movie/releases/latest">Portable .zip</a>
+              </div>
+            </div>
+
+            <div class="dl-card" id="card-win">
+              <div>
+                <div class="dl-card-head">
+                  <span class="dl-title">Windows 64-bit</span>
+                  <span class="dl-badge">Phù hợp máy này</span>
+                </div>
+                <div class="dl-sub">Windows 10 và Windows 11 (x64)</div>
+              </div>
+              <div class="dl-btns">
+                <a id="dl-win-exe" class="dl-btn primary" href="https://github.com/kienit2407/rust-movie/releases/latest">Tải .exe</a>
+                <a id="dl-win-msi" class="dl-btn" href="https://github.com/kienit2407/rust-movie/releases/latest">Gói .msi</a>
+              </div>
+            </div>
+
+            <div class="dl-card" id="card-web">
+              <div>
+                <div class="dl-card-head">
+                  <span class="dl-title">Web App</span>
+                  <span class="dl-badge">Gợi ý cho di động</span>
+                </div>
+                <div class="dl-sub">Chạy trực tiếp trên iOS, Android và trình duyệt</div>
+              </div>
+              <div class="dl-btns">
+                <a class="dl-btn primary" href="https://trungkinwork.cv" target="_blank" rel="noopener">Mở trungkinwork.cv</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="terminal-box">
+            <code class="mono" id="xattrCmd">xattr -cr "/Applications/Rust Movie.app"</code>
+            <button type="button" class="copy-btn" id="copyCmdBtn">Sao chép</button>
+          </div>
+
+          <p class="dl-footnote">
+            Trên macOS 15+, kéo vào Applications rồi chạy lệnh trên (hoặc vào System Settings, Privacy and Security, Open Anyway). Xem thêm <a href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">tất cả bản phát hành và SHA256SUMS.txt</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section" style="padding-top: 12px;">
+      <div class="container faq-wrap rise">
+        <div class="section-head">
+          <div class="eyebrow">// CÂU HỎI THƯỜNG GẶP</div>
+          <h2 class="section-title">Giải đáp nhanh trước khi cài.</h2>
+        </div>
+
+        <div class="faq-list">
+          <details open>
+            <summary>Tại sao macOS và Windows hiện cảnh báo khi mở lần đầu?</summary>
+            <p>Rust Movie là dự án mã nguồn mở miễn phí, chưa mua chứng chỉ ký trả phí hằng năm của Apple và Microsoft. Trên macOS bạn mở bằng lệnh xattr ở trên hoặc chọn Open Anyway trong Privacy and Security. Trên Windows SmartScreen, chọn More info rồi bấm Run anyway.</p>
+          </details>
+          <details>
+            <summary>Tôi có cần tạo tài khoản mới để đồng bộ lịch sử xem không?</summary>
+            <p>Không bắt buộc. Bạn vẫn xem phim và lưu lịch sử cục bộ bằng SQLite bình thường. Nếu muốn đồng bộ tiến độ xem và phim yêu thích giữa máy tính với điện thoại, bạn chỉ cần đăng nhập bằng tài khoản Google.</p>
+          </details>
+          <details>
+            <summary>Có bản cài riêng cho iPhone hoặc Android không?</summary>
+            <p>Trên điện thoại, bạn mở thẳng địa chỉ trungkinwork.cv bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình cho iOS và Android.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Editorial Footer with Giant RUST MOVIE Wordmark -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="./assets/app-icon.png" alt="Rust Movie" />
+            <span>Rust Movie</span>
+          </a>
+          <p>Trình xem phim đa nền tảng viết bằng Rust, Tauri v2 và React. Mã nguồn mở theo giấy phép GNU GPL-3.0.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Sản phẩm</h4>
+          <ul>
+            <li><a href="#tour">Giao diện thực tế</a></li>
+            <li><a href="#engine">Kiến trúc</a></li>
+            <li><a href="#download">Tải bản Desktop</a></li>
+            <li><a href="https://trungkinwork.cv" target="_blank" rel="noopener">Mở Web App</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Mã nguồn</h4>
+          <ul>
+            <li><a href="https://github.com/kienit2407/rust-movie" target="_blank" rel="noopener">GitHub</a></li>
+            <li><a href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">Releases</a></li>
+            <li><a href="https://github.com/kienit2407/rust-movie/issues" target="_blank" rel="noopener">Báo lỗi</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Liên hệ</h4>
+          <ul>
+            <li><a href="mailto:trungkien24072005@gmail.com">Gửi email góp ý</a></li>
+            <li><a href="https://github.com/kienit2407" target="_blank" rel="noopener">kienit2407</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Giấy phép GNU GPL-3.0</span>
+        <span>Rust Movie Desktop và Web</span>
+      </div>
+    </div>
+
+    <div class="footer-wordmark" aria-hidden="true">RUST MOVIE</div>
+  </footer>
+
+  <!-- Lenis smooth scroll -->
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+  <script>
+    (() => {
+      const REPO = 'kienit2407/rust-movie';
+      const FALLBACK_TAG = 'v1.0.3';
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // 1. Live WebGL Warped Cinema Mesh (inspired by ytm-rs low-res GPU bilinear blur)
+      (function initHeroMesh() {
+        const canvas = document.getElementById('heroMesh');
+        if (!canvas) return;
+        const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
+        if (!gl) {
+          canvas.style.background = 'radial-gradient(ellipse 85% 65% at 50% 10%, rgba(229,107,56,0.34), rgba(11,8,7,0) 70%)';
+          return;
+        }
+
+        // Paint warm molten cinema art texture offscreen
+        const art = document.createElement('canvas');
+        art.width = 512;
+        art.height = 512;
+        const ctx = art.getContext('2d');
+        ctx.fillStyle = '#190907';
+        ctx.fillRect(0, 0, 512, 512);
+        const blobs = [
+          [140, 120, 240, '#C93B2B', 0.85],
+          [380, 140, 230, '#E56B38', 0.80],
+          [260, 280, 260, '#FF9E44', 0.55],
+          [90, 390, 210, '#5D1C14', 0.85],
+          [420, 380, 220, '#8A2A1C', 0.75],
+          [256, 80, 180, '#FFD2A6', 0.35],
+        ];
+        blobs.forEach(([x, y, r, color, alpha]) => {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, color);
+          g.addColorStop(1, 'rgba(25,9,7,0)');
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 512, 512);
+        });
+
+        const vs = `
+          attribute vec2 aPos;
+          varying vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.0, 1.0);
+          }
+        `;
+        const fs = `
+          precision mediump float;
+          varying vec2 vUv;
+          uniform sampler2D uTex;
+          uniform float uTime;
+          mat2 rot(float a) {
+            float c = cos(a), s = sin(a);
+            return mat2(c, -s, s, c);
+          }
+          void main() {
+            vec2 p = vUv - 0.5;
+            vec2 uv1 = rot(uTime * 0.07) * p * 0.85 + 0.5 + vec2(sin(uTime * 0.09) * 0.08, cos(uTime * 0.07) * 0.06);
+            vec2 uv2 = rot(-uTime * 0.05) * p * 1.15 + 0.5 + vec2(cos(uTime * 0.06) * 0.1, sin(uTime * 0.08) * 0.08);
+            vec2 uv3 = p * 0.65 + 0.5 + vec2(sin(uTime * 0.05 + p.y * 2.0) * 0.06, 0.0);
+            vec3 c1 = texture2D(uTex, uv1).rgb;
+            vec3 c2 = texture2D(uTex, uv2).rgb;
+            vec3 c3 = texture2D(uTex, uv3).rgb;
+            vec3 col = mix(mix(c1, c2, 0.5), c3, 0.35);
+            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(luma), col, 1.25);
+            float vig = 1.0 - smoothstep(0.2, 0.92, length(p * vec2(1.15, 1.05)));
+            col *= (0.42 + 0.58 * vig);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+
+        const compile = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          return s;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+
+        const uTime = gl.getUniformLocation(prog, 'uTime');
+        const resize = () => {
+          const rect = canvas.getBoundingClientRect();
+          canvas.width = Math.max(64, Math.round(rect.width * 0.18));
+          canvas.height = Math.max(64, Math.round(rect.height * 0.18));
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        };
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+
+        let start = performance.now();
+        const draw = (now) => {
+          const t = reducedMotion ? 0 : (now - start) * 0.001;
+          gl.uniform1f(uTime, t);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          if (!reducedMotion) requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
+      })();
+
+      // 2. Lenis Smooth Scroll + 3D Scroll-Flattening Frame + Giant Wordmark Drift
+      let lenis = null;
+      if (!reducedMotion && typeof window.Lenis === 'function') {
+        lenis = new window.Lenis({
+          lerp: 0.10,
+          wheelMultiplier: 1,
+          smoothWheel: true,
+        });
+
+        document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+          anchor.addEventListener('click', (e) => {
+            const id = anchor.getAttribute('href');
+            if (!id || id === '#') return;
+            const target = document.querySelector(id);
+            if (!target) return;
+            e.preventDefault();
+            lenis.scrollTo(target, { offset: -68, duration: 1.25 });
+          });
+        });
+      }
+
+      const nav = document.getElementById('siteNav');
+      const backdropWord = document.getElementById('backdropWord');
+      const deviceStage = document.getElementById('deviceStage');
+      const mobileShell = document.getElementById('mobileShell');
+
+      function updateScroll(scrollY) {
+        nav.classList.toggle('is-scrolled', scrollY > 24);
+        if (reducedMotion) return;
+
+        const p = Math.min(1, Math.max(0, scrollY / 560));
+        if (backdropWord) {
+          backdropWord.style.transform = `translate3d(calc(-50% - ${p * 48}px), ${p * 24}px, 0)`;
+        }
+        if (deviceStage) {
+          const tilt = (1 - p) * 10;
+          const scale = 0.96 + p * 0.04;
+          deviceStage.style.transform = `rotateX(${tilt}deg) scale(${scale})`;
+        }
+        if (mobileShell) {
+          mobileShell.style.transform = `translate3d(0, ${-p * 22}px, 0)`;
+        }
+      }
+
+      function tick(time) {
+        if (lenis) lenis.raf(time);
+        updateScroll(window.scrollY || document.documentElement.scrollTop);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      // 3. Scroll Reveal
+      const rises = document.querySelectorAll('.rise');
+      if ('IntersectionObserver' in window && !reducedMotion) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        rises.forEach((el) => io.observe(el));
+      } else {
+        rises.forEach((el) => el.classList.add('in'));
+      }
+
+      // 4. Interactive 4-Screen Tour
+      const captions = [
+        'Trang chủ máy tính (1440 x 900)',
+        'Trình phát HLS kèm phím tắt và đổi server',
+        'Trang chi tiết phim và bình luận phân nhánh',
+        'Giao diện di động trên trình duyệt (390 x 844)',
+      ];
+      const tourItems = document.querySelectorAll('.tour-item');
+      const tourSlides = document.querySelectorAll('.tour-slide');
+      const tourCaption = document.getElementById('tourCaption');
+
+      function setSlide(index) {
+        tourItems.forEach((btn, i) => {
+          const active = i === index;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        tourSlides.forEach((img, i) => img.classList.toggle('active', i === index));
+        if (tourCaption) tourCaption.textContent = captions[index] || '';
+      }
+
+      tourItems.forEach((btn) => {
+        const idx = Number(btn.dataset.slide || 0);
+        btn.addEventListener('click', () => setSlide(idx));
+        btn.addEventListener('mouseenter', () => {
+          if (window.innerWidth > 960) setSlide(idx);
+        });
+      });
+
+      // 5. Copy Terminal Command
+      const copyBtn = document.getElementById('copyCmdBtn');
+      copyBtn?.addEventListener('click', async () => {
+        const cmd = document.getElementById('xattrCmd')?.textContent || '';
+        try {
+          await navigator.clipboard.writeText(cmd);
+          copyBtn.textContent = 'Đã chép';
+          setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1800);
+        } catch {
+          copyBtn.textContent = 'Bôi đen để chép';
+        }
+      });
+
+      // 6. Auto-detect OS + Sync Latest GitHub Release
+      function detectPlatform() {
+        const ua = navigator.userAgent || '';
+        const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
+        if (/iphone|ipad|ipod|android/i.test(ua)) return 'mobile';
+        if (plat.includes('win')) return 'windows';
+        if (plat.includes('mac')) return 'mac-arm';
+        return 'other';
+      }
+
+      const platform = detectPlatform();
+
+      function applyRelease(tag, assets) {
+        const ver = tag.replace(/^v/, '');
+        const base = `https://github.com/${REPO}/releases/download/${tag}`;
+        const pick = (re, fallback) => assets.find((a) => re.test(a.name))?.browser_download_url || fallback;
+
+        const urls = {
+          macArmDmg: pick(/macos-aarch64\.dmg$/i, `${base}/rust-movie-${ver}-macos-aarch64.dmg`),
+          macArmZip: pick(/macos-aarch64\.zip$/i, `${base}/rust-movie-portable-${ver}-macos-aarch64.zip`),
+          macX64Dmg: pick(/macos-x86_64\.dmg$/i, `${base}/rust-movie-${ver}-macos-x86_64.dmg`),
+          macX64Zip: pick(/macos-x86_64\.zip$/i, `${base}/rust-movie-portable-${ver}-macos-x86_64.zip`),
+          winExe: pick(/\.exe$/i, `https://github.com/${REPO}/releases/tag/${tag}`),
+          winMsi: pick(/\.msi$/i, `https://github.com/${REPO}/releases/tag/${tag}`),
+        };
+
+        document.getElementById('heroVersion').textContent = tag;
+        document.getElementById('dlVersion').textContent = tag;
+        document.getElementById('dl-mac-arm-dmg').href = urls.macArmDmg;
+        document.getElementById('dl-mac-arm-zip').href = urls.macArmZip;
+        document.getElementById('dl-mac-x64-dmg').href = urls.macX64Dmg;
+        document.getElementById('dl-mac-x64-zip').href = urls.macX64Zip;
+        document.getElementById('dl-win-exe').href = urls.winExe;
+        document.getElementById('dl-win-msi').href = urls.winMsi;
+
+        const primaryBtn = document.getElementById('primaryDownloadBtn');
+        const primaryText = document.getElementById('primaryDownloadText');
+        const osHint = document.getElementById('osHint');
+
+        document.querySelectorAll('.dl-card').forEach((c) => c.classList.remove('is-yours'));
+
+        if (platform === 'mac-arm') {
+          primaryBtn.href = urls.macArmDmg;
+          primaryText.textContent = `Tải cho macOS (${tag})`;
+          osHint.innerHTML = 'Nhận diện macOS Apple Silicon. Dùng Mac Intel hoặc Windows? <a href="#download">Chọn gói khác bên dưới</a>.';
+          document.getElementById('card-mac-arm')?.classList.add('is-yours');
+        } else if (platform === 'windows') {
+          primaryBtn.href = urls.winExe;
+          primaryText.textContent = `Tải cho Windows (${tag})`;
+          osHint.innerHTML = 'Nhận diện Windows 64-bit. Cần gói MSI hoặc bản macOS? <a href="#download">Chọn gói khác bên dưới</a>.';
+          document.getElementById('card-win')?.classList.add('is-yours');
+        } else if (platform === 'mobile') {
+          primaryBtn.href = 'https://trungkinwork.cv';
+          primaryBtn.target = '_blank';
+          primaryBtn.rel = 'noopener';
+          primaryText.textContent = 'Mở Rust Movie trên trình duyệt';
+          osHint.innerHTML = 'Đang dùng điện thoại. Bạn xem trực tiếp trên trình duyệt hoặc <a href="#download">tải bản máy tính bên dưới</a>.';
+          document.getElementById('card-web')?.classList.add('is-yours');
+        }
+      }
+
+      applyRelease(FALLBACK_TAG, []);
+
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && data.tag_name && Array.isArray(data.assets)) {
+            applyRelease(data.tag_name, data.assets);
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
