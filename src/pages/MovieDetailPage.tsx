@@ -143,16 +143,16 @@ export default function MovieDetailPage() {
       </div>
 
       {/* Main Apple Liquid Glass content container */}
-      <div className="relative z-10 mx-auto -mt-56 max-w-[1440px] space-y-6 px-6 lg:px-10">
+      <div className="relative z-10 mx-auto -mt-44 max-w-[1440px] space-y-6 px-4 sm:-mt-56 sm:px-6 lg:px-10">
         {/* Hero Glass Card */}
-        <section className="liquid-glass rounded-3xl p-6 lg:p-8">
-          <div className="flex flex-col gap-7 md:flex-row">
+        <section className="liquid-glass rounded-3xl p-5 sm:p-6 lg:p-8">
+          <div className="flex flex-col gap-5 sm:gap-7 md:flex-row">
             {/* Poster */}
-            <div className="shrink-0">
+            <div className="mx-auto shrink-0 md:mx-0">
               <img
                 src={movie.posterUrl}
                 alt={movie.name}
-                className="aspect-[2/3] w-44 rounded-2xl border border-white/15 object-cover shadow-2xl md:w-52"
+                className="aspect-[2/3] w-36 rounded-2xl border border-white/15 object-cover shadow-2xl sm:w-44 md:w-52"
               />
             </div>
 

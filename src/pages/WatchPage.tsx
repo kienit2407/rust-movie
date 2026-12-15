@@ -157,16 +157,17 @@ export default function WatchPage() {
     <div className="min-h-screen bg-[#0b0c10] pt-16">
       {/* Breadcrumb bar */}
       <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 backdrop-blur">
-        <div className="mx-auto flex max-w-[1540px] items-center gap-4 px-6 py-3 lg:px-10">
+        <div className="mx-auto flex max-w-[1540px] items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 lg:px-10">
           <Link
             to={`/phim/${movie.slug}`}
-            className="inline-flex items-center gap-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-bright)]"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-bright)]"
           >
-            <ChevronLeft className="h-4 w-4" /> Quay lại chi tiết
+            <ChevronLeft className="h-4 w-4 shrink-0" />
+            <span>Quay lại<span className="hidden sm:inline"> chi tiết</span></span>
           </Link>
-          <span className="truncate text-sm font-medium text-[var(--text-primary)]">{movie.name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{movie.name}</span>
           {currentEp && (
-            <span className="ml-auto shrink-0 rounded-full bg-[var(--accent)]/20 px-3 py-1 text-xs text-[var(--accent-bright)]">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)]/20 px-3 py-1 text-xs text-[var(--accent-bright)]">
               {currentEp.name}
             </span>
           )}
@@ -174,8 +175,8 @@ export default function WatchPage() {
       </div>
 
       {/* Theater */}
-      <div className="mx-auto max-w-[1540px] px-6 pt-5 lg:px-10">
-        <div className="mt-6 overflow-hidden rounded-t-2xl bg-[#07080b]">
+      <div className="mx-auto max-w-[1540px] px-3 pt-4 sm:px-6 sm:pt-5 lg:px-10">
+        <div className="mt-2 overflow-hidden rounded-t-2xl bg-[#07080b] sm:mt-6">
           {currentEp ? (
             <VideoPlayer
               m3u8Url={currentEp.linkM3u8}
@@ -195,8 +196,8 @@ export default function WatchPage() {
         </div>
 
         {/* Utility bar */}
-        <div className="flex h-[58px] items-center justify-between gap-4 rounded-b-2xl border-x border-b border-[var(--border-subtle)] bg-[#0e1017] px-5">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-col gap-2.5 rounded-b-2xl border-x border-b border-[var(--border-subtle)] bg-[#0e1017] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="hide-scrollbar flex w-full items-center gap-2 overflow-x-auto sm:w-auto sm:min-w-0">
             {currentEp && (
               <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs text-[var(--accent-bright)]">
                 {currentEp.name}
@@ -245,7 +246,7 @@ export default function WatchPage() {
               Auto-Next {settings.autoNextEpisode ? "Bật" : "Tắt"}
             </button>
 
-            <div className="relative">
+            <div className="relative hidden sm:block">
               <button
                 type="button"
                 onClick={() => setShowShortcuts((v) => !v)}
@@ -308,7 +309,7 @@ export default function WatchPage() {
             {episodes.length > 0 && (
               <div>
                 <h2 className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Danh sách tập</h2>
-                <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-12">
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-12">
                   {episodes.map((ep, i) => (
                     <button
                       key={ep.name + i}

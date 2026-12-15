@@ -17,7 +17,7 @@ import { I18nProvider } from "./i18n";
 import { AppProvider } from "./context/AppContext";
 import { isTauriRuntime } from "./services/tauriApi";
 
-import { AppHeader } from "./components/DesktopChrome";
+import { AppHeader, MobileBottomNav } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
 import CommandPalette from "./components/CommandPalette";
 import AuthModal from "./components/AuthModal";
@@ -112,9 +112,12 @@ function AppShell() {
             </Routes>
           </motion.div>
         </AnimatePresence>
-        <AppFooter />
+        <div className="pb-24 md:pb-0">
+          <AppFooter />
+        </div>
       </main>
 
+      <MobileBottomNav />
       <CommandPalette />
       <AuthModal />
       <ToastContainer />

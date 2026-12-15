@@ -171,23 +171,23 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
           <motion.div
             variants={contentItem}
-            className="mt-6 flex items-center gap-3"
+            className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3"
           >
             <button
               type="button"
               onClick={() => navigate(`/xem-phim/${movie.slug}`)}
-              className="cta-copper inline-flex h-11 items-center gap-2 rounded-full px-6 font-semibold text-[#0b0c10] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
+              className="cta-copper inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold text-[#0b0c10] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] sm:px-6"
             >
-              <Play className="h-4 w-4" fill="currentColor" aria-hidden />
+              <Play className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden />
               {t('desktopWatchNow')}
             </button>
 
             <button
               type="button"
               onClick={() => navigate(`/phim/${movie.slug}`)}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/18"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-4 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/18 sm:px-5"
             >
-              <Info className="h-4 w-4" aria-hidden />
+              <Info className="h-4 w-4 shrink-0" aria-hidden />
               {t('desktopMoreInfo')}
             </button>
 

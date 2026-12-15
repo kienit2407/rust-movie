@@ -252,10 +252,10 @@ export default function ExplorePage() {
             initial="hidden"
             animate="show"
             variants={{ show: { transition: { staggerChildren: 0.03 } } }}
-            className="relative z-10 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+            className="relative z-10 grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
           >
             {movies.map((m) => (
-              <MovieCardPortrait key={m.slug || m.id} movie={m} />
+              <MovieCardPortrait key={m.slug || m.id} movie={m} fluid />
             ))}
           </motion.div>
 

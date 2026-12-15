@@ -150,10 +150,69 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     showOsd(video.muted ? t("player.muted") : `${Math.round(video.volume * 100)}%`);
   }, [showOsd, t]);
 
-  const toggleFullscreen = useCallback(() => {
-    const el = videoRef.current?.closest("[data-theater]") as HTMLElement | null ?? videoRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen();
+  const toggleFullscreen = useCallback(async () => {
+    const video = videoRef.current as
+      | (HTMLVideoElement & {
+          webkitEnterFullscreen?: () => void;
+          webkitExitFullscreen?: () => void;
+          webkitDisplayingFullscreen?: boolean;
+        })
+      | null;
+    const theater = (video?.closest("[data-theater]") as
+      | (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null) ?? null;
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+
+    const isFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || video?.webkitDisplayingFullscreen);
+
+    if (isFs) {
+      try {
+        if (doc.fullscreenElement && doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        } else if (video?.webkitExitFullscreen) {
+          video.webkitExitFullscreen();
+        }
+      } catch {
+        // ignore exit error
+      }
+      setFullscreen(false);
+      return;
+    }
+
+    // 1. Standard Fullscreen API on theater container (Desktop & Android Chrome)
+    if (theater?.requestFullscreen) {
+      try {
+        await theater.requestFullscreen();
+        return;
+      } catch {
+        // Fall through to WebKit / iOS native fullscreen
+      }
+    }
+    if (theater?.webkitRequestFullscreen) {
+      try {
+        await theater.webkitRequestFullscreen();
+        return;
+      } catch {
+        // Fall through to iOS video native fullscreen
+      }
+    }
+    // 2. iOS Safari / iOS Chrome native video fullscreen
+    if (video?.webkitEnterFullscreen) {
+      try {
+        video.webkitEnterFullscreen();
+        setFullscreen(true);
+        return;
+      } catch {
+        // Fall through to pseudo-fullscreen
+      }
+    }
+    // 3. Last resort: CSS pseudo-fullscreen overlay
+    setFullscreen((v) => !v);
   }, []);
 
   const togglePip = useCallback(async () => {
@@ -166,9 +225,22 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   }, []);
 
   useEffect(() => {
-    const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    const video = videoRef.current;
+    const onFs = () =>
+      setFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    const onWebkitBegin = () => setFullscreen(true);
+    const onWebkitEnd = () => setFullscreen(false);
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    video?.addEventListener("webkitbeginfullscreen", onWebkitBegin);
+    video?.addEventListener("webkitendfullscreen", onWebkitEnd);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+      video?.removeEventListener("webkitbeginfullscreen", onWebkitBegin);
+      video?.removeEventListener("webkitendfullscreen", onWebkitEnd);
+    };
   }, []);
 
   // Keyboard shortcuts.
@@ -236,7 +308,16 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   }
 
   return (
-    <div data-theater onMouseMove={pokeUi} className="group relative aspect-video w-full overflow-hidden rounded-xl bg-[#07080b]">
+    <div
+      data-theater
+      onMouseMove={pokeUi}
+      onTouchStart={pokeUi}
+      className={
+        fullscreen && !document.fullscreenElement
+          ? "group fixed inset-0 z-50 flex items-center justify-center bg-black"
+          : "group relative aspect-video w-full overflow-hidden rounded-xl bg-[#07080b]"
+      }
+    >
       <video
         ref={videoRef} poster={posterUrl} playsInline onClick={togglePlay}
         onPlay={() => { setPlaying(true); pokeUi(); }}
@@ -282,7 +363,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               </button>
             </div>
 
-            <div className="pointer-events-auto bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8">
+            <div className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-6 sm:px-4 sm:pb-3 sm:pt-8">
               <div
                 onPointerDown={(e) => {
                   const track = e.currentTarget;
@@ -295,43 +376,43 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                   window.addEventListener("pointermove", move);
                   window.addEventListener("pointerup", up);
                 }}
-                className="group/bar mb-2 h-1.5 w-full cursor-pointer rounded-full bg-white/15">
+                className="group/bar mb-2.5 h-2 w-full cursor-pointer rounded-full bg-white/15 sm:mb-2 sm:h-1.5">
                 <div className="relative h-full rounded-full bg-[#e85d3a]" style={{ width: `${progress * 100}%` }}>
-                  <span className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[#e85d3a] opacity-0 transition-opacity group-hover/bar:opacity-100" />
+                  <span className="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-[#e85d3a] sm:h-3 sm:w-3 sm:opacity-0 sm:transition-opacity sm:group-hover/bar:opacity-100" />
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 text-white">
-                <button onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause size={22} /> : <Play size={22} />}</button>
-                <button onClick={toggleMute} aria-label="Mute">{muted || volume === 0 ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>
+              <div className="flex items-center gap-2.5 text-white sm:gap-3">
+                <button type="button" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"} className="p-1">{playing ? <Pause size={20} /> : <Play size={20} />}</button>
+                <button type="button" onClick={toggleMute} aria-label="Mute" className="p-1">{muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
                 <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume}
                   onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}
-                  className="h-1 w-24 accent-[#e85d3a]" />
-                <span className="text-xs tabular-nums text-white/70">{formatDurationMs(positionMs)} / {formatDurationMs(durationMs)}</span>
+                  className="hidden h-1 w-24 accent-[#e85d3a] sm:block" />
+                <span className="text-[11px] tabular-nums text-white/75 sm:text-xs">{formatDurationMs(positionMs)} / {formatDurationMs(durationMs)}</span>
                 <div className="flex-1" />
                 <div className="relative">
-                  <button onClick={() => setMenuOpen(menuOpen === "quality" ? "none" : "quality")} aria-label="Quality"><Gauge size={20} /></button>
+                  <button type="button" onClick={() => setMenuOpen(menuOpen === "quality" ? "none" : "quality")} aria-label="Quality" className="p-1"><Gauge size={18} /></button>
                   {menuOpen === "quality" && (
-                    <div className={`absolute bottom-9 right-0 w-28 rounded-lg p-1 text-xs ${ctrlBg}`}>
-                      <button onClick={() => applyLevel(-1)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80"}`}>Auto</button>
+                    <div className={`absolute bottom-9 right-0 z-30 w-28 rounded-lg p-1 text-xs ${ctrlBg}`}>
+                      <button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80"}`}>Auto</button>
                       {qualities.map((q) => (
-                        <button key={q.index} onClick={() => applyLevel(q.index)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80"}`}>{q.label}</button>
+                        <button type="button" key={q.index} onClick={() => applyLevel(q.index)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80"}`}>{q.label}</button>
                       ))}
                     </div>
                   )}
                 </div>
                 <div className="relative">
-                  <button onClick={() => setMenuOpen(menuOpen === "speed" ? "none" : "speed")} className="text-xs font-semibold tabular-nums">{speed}x</button>
+                  <button type="button" onClick={() => setMenuOpen(menuOpen === "speed" ? "none" : "speed")} className="px-1 text-xs font-semibold tabular-nums">{speed}x</button>
                   {menuOpen === "speed" && (
-                    <div className={`absolute bottom-9 right-0 w-20 rounded-lg p-1 text-xs ${ctrlBg}`}>
+                    <div className={`absolute bottom-9 right-0 z-30 w-20 rounded-lg p-1 text-xs ${ctrlBg}`}>
                       {SPEEDS.map((s) => (
-                        <button key={s} onClick={() => applySpeed(s)} className={`block w-full rounded px-2 py-1.5 text-left ${speed === s ? "text-[#e85d3a]" : "text-white/80"}`}>{s}x</button>
+                        <button type="button" key={s} onClick={() => applySpeed(s)} className={`block w-full rounded px-2 py-1.5 text-left ${speed === s ? "text-[#e85d3a]" : "text-white/80"}`}>{s}x</button>
                       ))}
                     </div>
                   )}
                 </div>
-                <button onClick={() => void togglePip()} aria-label="PiP"><PictureInPicture2 size={20} /></button>
-                <button onClick={toggleFullscreen} aria-label="Fullscreen">{fullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}</button>
+                <button type="button" onClick={() => void togglePip()} aria-label="PiP" className="hidden p-1 sm:inline-flex"><PictureInPicture2 size={18} /></button>
+                <button type="button" onClick={() => void toggleFullscreen()} aria-label="Fullscreen" className="p-1">{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button>
               </div>
             </div>
           </motion.div>

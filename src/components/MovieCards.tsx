@@ -58,33 +58,37 @@ export function HorizontalRail({
 
   return (
     <section className="group/rail relative">
-      <div className="mb-4 flex items-end justify-between gap-4 px-5 lg:px-10">
-        <div>
-          <h2 className="font-display text-xl font-bold text-[var(--text-primary)] lg:text-2xl">
-            {accentLabel && (
-              <span className="mr-2 text-[var(--accent-bright)]">{accentLabel}</span>
+      {(title || viewAllTo) && (
+        <div className="mb-3 flex items-baseline justify-between gap-3 sm:mb-4">
+          <div className="min-w-0">
+            {title && (
+              <h2 className="truncate font-display text-base font-bold text-[var(--text-primary)] sm:text-xl lg:text-2xl">
+                {accentLabel && (
+                  <span className="mr-2 text-[var(--accent-bright)]">{accentLabel}</span>
+                )}
+                {title}
+              </h2>
             )}
-            {title}
-          </h2>
-          {subtitle && (
-            <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
+            {subtitle && (
+              <p className="mt-1 text-xs text-[var(--text-muted)] sm:text-sm">{subtitle}</p>
+            )}
+          </div>
+          {viewAllTo && (
+            <Link
+              to={viewAllTo}
+              className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--accent-bright)] transition-colors hover:text-[var(--accent-hover)] sm:text-sm"
+            >
+              Xem tất cả ›
+            </Link>
           )}
         </div>
-        {viewAllTo && (
-          <Link
-            to={viewAllTo}
-            className="shrink-0 text-sm font-medium text-[var(--accent-bright)] transition-colors hover:text-[var(--accent-hover)]"
-          >
-            Xem tất cả ›
-          </Link>
-        )}
-      </div>
+      )}
 
       <div className="relative">
         <div
           ref={scrollerRef}
           onScroll={syncScrollState}
-          className="hide-scrollbar flex gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] lg:px-10 [&::-webkit-scrollbar]:hidden"
+          className="hide-scrollbar flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden"
         >
           {children}
         </div>
@@ -125,9 +129,10 @@ export function HorizontalRail({
 interface MovieCardPortraitProps {
   movie: MovieSummary;
   index?: number;
+  fluid?: boolean;
 }
 
-export function MovieCardPortrait({ movie }: MovieCardPortraitProps) {
+export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitProps) {
   const { isFavorite, toggleFavorite } = useApp();
   const favorited = isFavorite(movie.slug);
 
@@ -135,7 +140,11 @@ export function MovieCardPortrait({ movie }: MovieCardPortraitProps) {
     <motion.div
       whileHover={{ y: -4 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-      className="group/card w-[176px] shrink-0 lg:w-[190px]"
+      className={
+        fluid
+          ? 'group/card w-full min-w-0'
+          : 'group/card w-[124px] shrink-0 sm:w-[164px] lg:w-[190px]'
+      }
     >
       <Link to={`/phim/${movie.slug}`} className="block">
         <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] transition-shadow duration-200 group-hover/card:shadow-[0_0_0_1px_var(--accent-hover),0_8px_24px_-8px_rgba(200,110,50,0.45)]">
@@ -158,15 +167,15 @@ export function MovieCardPortrait({ movie }: MovieCardPortraitProps) {
         </div>
       </Link>
 
-      <div className="mt-2 flex items-start justify-between gap-2">
+      <div className="mt-1.5 flex items-start justify-between gap-1.5 sm:mt-2 sm:gap-2">
         <div className="min-w-0">
           <p
-            className="truncate text-sm font-medium text-[var(--text-primary)]"
+            className="truncate text-xs font-medium text-[var(--text-primary)] sm:text-sm"
             title={movie.name}
           >
             {movie.name}
           </p>
-          <p className="truncate text-xs text-[var(--text-muted)]">{movie.originName}</p>
+          <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-xs">{movie.originName}</p>
         </div>
         <button
           type="button"
@@ -194,7 +203,7 @@ interface MovieCardLandscapeProps {
 
 export function MovieCardLandscape({ movie }: MovieCardLandscapeProps) {
   return (
-    <div className="group/card w-[310px] shrink-0 lg:w-[340px]">
+    <div className="group/card w-[215px] shrink-0 sm:w-[290px] lg:w-[340px]">
       <Link to={`/phim/${movie.slug}`} className="block">
         <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
           <img
@@ -233,7 +242,7 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
   return (
     <Link
       to={`/phim/${movie.slug}`}
-      className="group/card flex w-[206px] shrink-0 flex-col lg:w-[222px]"
+      className="group/card flex w-[144px] shrink-0 flex-col sm:w-[196px] lg:w-[222px]"
     >
       <div
         className={`${slant} relative aspect-[2/3] overflow-hidden rounded-xl bg-[var(--bg-elevated)] transition-shadow duration-200 group-hover/card:shadow-[inset_0_0_0_2px_var(--accent-hover)]`}
@@ -246,19 +255,19 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
         />
       </div>
 
-      <div className="mt-3 flex items-start gap-3">
+      <div className="mt-2 flex items-start gap-2 sm:mt-3 sm:gap-3">
         <span
           aria-hidden
-          className="w-10 shrink-0 text-center font-display text-5xl font-black italic leading-none tabular-nums text-[var(--accent-hover)]"
+          className="w-7 shrink-0 text-center font-display text-3xl font-black italic leading-none tabular-nums text-[var(--accent-hover)] sm:w-10 sm:text-5xl"
         >
           {rank}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-[var(--text-primary)]" title={movie.name}>
+          <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm" title={movie.name}>
             {movie.name}
           </p>
-          <p className="truncate text-xs text-[var(--text-muted)]">{movie.originName}</p>
-          <p className="mt-0.5 truncate text-xs tabular-nums text-[var(--text-muted)]">
+          <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-xs">{movie.originName}</p>
+          <p className="mt-0.5 truncate text-[11px] tabular-nums text-[var(--text-muted)] sm:text-xs">
             {[movie.year, movie.quality, movie.episodeCurrent].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -281,7 +290,7 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
   const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
 
   return (
-    <div className="group/card relative w-[290px] shrink-0">
+    <div className="group/card relative w-[215px] shrink-0 sm:w-[280px]">
       <Link to={`/xem-phim/${item.slug}`} className="block">
         <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
           <img

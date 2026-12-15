@@ -187,12 +187,12 @@ export default function ProfilePage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--text-muted)]">{user.email}</p>
 
-        <div className="mt-5 flex items-center gap-2">
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={profile?.displayName || user.displayName || 'Tên hiển thị mới'}
-            className="w-72 rounded-xl border border-white/10 bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
+            className="w-full rounded-xl border border-white/10 bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] sm:w-72"
           />
           <button
             type="button"

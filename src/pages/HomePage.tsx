@@ -109,27 +109,27 @@ export default function HomePage() {
     <div className="pb-16">
       <HeroSpotlight movies={rails.latest.slice(0, 6)} loading={loading} />
 
-      <div className="mx-auto max-w-[1680px] space-y-10 px-6 lg:px-10">
+      <div className="mx-auto max-w-[1680px] space-y-8 px-4 sm:space-y-10 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}
         <div
           aria-label="Categories"
-          className="hide-scrollbar -mt-6 relative z-20 flex gap-4 overflow-x-auto pb-2 pt-7"
+          className="hide-scrollbar relative z-20 -mt-6 flex gap-3 overflow-x-auto pb-2 pt-7 sm:gap-4"
         >
           {CATEGORY_CARDS.map((cat) => (
             <Link
               key={cat.to}
               to={cat.to}
-              className="liquid-glass-card group relative flex h-[112px] w-[228px] shrink-0 items-end justify-between rounded-2xl px-4 pb-4 pt-3 transition-all duration-250 hover:border-white/25 hover:bg-white/[0.09]"
+              className="liquid-glass-card group relative flex h-[92px] w-[168px] shrink-0 items-end justify-between rounded-2xl px-3.5 pb-3.5 pt-3 transition-all duration-250 hover:border-white/25 hover:bg-white/[0.09] sm:h-[112px] sm:w-[228px] sm:px-4 sm:pb-4"
             >
               <img
                 src={cat.image}
                 alt=""
                 loading="lazy"
-                className="pointer-events-none absolute -top-6 right-0.5 h-[134px] w-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-[1.06]"
+                className="pointer-events-none absolute -top-5 right-0.5 h-[108px] w-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-[1.06] sm:-top-6 sm:h-[134px]"
               />
-              <span className="relative z-10 max-w-[114px]">
-                <span className="block text-sm font-semibold text-white">{cat.label}</span>
-                <span className="mt-0.5 block truncate text-xs text-white/55">{cat.subtitle}</span>
+              <span className="relative z-10 max-w-[96px] sm:max-w-[114px]">
+                <span className="block text-xs font-semibold text-white sm:text-sm">{cat.label}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-white/55 sm:text-xs">{cat.subtitle}</span>
               </span>
             </Link>
           ))}
@@ -158,13 +158,10 @@ export default function HomePage() {
           )}
 
           <section aria-label="Top 10">
-            <h2 className="mb-4 text-xl font-bold text-zinc-100">
-              {t("home.top10") ?? "Top 10 Phim Nổi Bật"}
-            </h2>
             {loading ? (
               <Top10RailSkeleton />
             ) : (
-              <HorizontalRail>
+              <HorizontalRail title={t("home.top10") ?? "Top 10 Phim Nổi Bật"}>
                 {top10.map((m, i) => (
                   <MovieCardTop10 key={m.slug} movie={m} rank={i + 1} />
                 ))}
@@ -174,16 +171,16 @@ export default function HomePage() {
 
           <section
             aria-label="Country spotlight"
-            className="liquid-glass-card space-y-8 rounded-3xl p-6 lg:p-8"
+            className="liquid-glass-card space-y-6 rounded-3xl p-4 sm:space-y-8 sm:p-6 lg:p-8"
           >
             <div>
-              <h2 className="mb-4 text-xl font-bold text-zinc-100">
-                {t("home.korea") ?? "Phim Hàn Quốc mới"}
-              </h2>
               {loading ? (
                 <LandscapeRailSkeleton />
               ) : (
-                <HorizontalRail viewAllTo="/kham-pha/country/han-quoc">
+                <HorizontalRail
+                  title={t("home.korea") ?? "Phim Hàn Quốc mới"}
+                  viewAllTo="/kham-pha/country/han-quoc"
+                >
                   {rails.koreaMovies.map((m) => (
                     <MovieCardLandscape key={m.slug} movie={m} />
                   ))}
@@ -191,13 +188,13 @@ export default function HomePage() {
               )}
             </div>
             <div>
-              <h2 className="mb-4 text-xl font-bold text-zinc-100">
-                {t("home.china") ?? "Phim Trung Quốc mới"}
-              </h2>
               {loading ? (
                 <LandscapeRailSkeleton />
               ) : (
-                <HorizontalRail viewAllTo="/kham-pha/country/trung-quoc">
+                <HorizontalRail
+                  title={t("home.china") ?? "Phim Trung Quốc mới"}
+                  viewAllTo="/kham-pha/country/trung-quoc"
+                >
                   {rails.chinaMovies.map((m) => (
                     <MovieCardLandscape key={m.slug} movie={m} />
                   ))}
@@ -205,13 +202,13 @@ export default function HomePage() {
               )}
             </div>
             <div>
-              <h2 className="mb-4 text-xl font-bold text-zinc-100">
-                {t("home.usuk") ?? "Phim Âu Mỹ mới"}
-              </h2>
               {loading ? (
                 <LandscapeRailSkeleton />
               ) : (
-                <HorizontalRail viewAllTo="/kham-pha/country/au-my">
+                <HorizontalRail
+                  title={t("home.usuk") ?? "Phim Âu Mỹ mới"}
+                  viewAllTo="/kham-pha/country/au-my"
+                >
                   {rails.usukMovies.map((m) => (
                     <MovieCardLandscape key={m.slug} movie={m} />
                   ))}
@@ -221,13 +218,13 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Single movies">
-            <h2 className="mb-4 text-xl font-bold text-zinc-100">
-              {t("home.singleMovies") ?? "Phim Lẻ Mới"}
-            </h2>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
-              <HorizontalRail viewAllTo="/kham-pha/list/phim-le">
+              <HorizontalRail
+                title={t("home.singleMovies") ?? "Phim Lẻ Mới"}
+                viewAllTo="/kham-pha/list/phim-le"
+              >
                 {rails.singleMovies.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}
@@ -236,13 +233,13 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Series movies">
-            <h2 className="mb-4 text-xl font-bold text-zinc-100">
-              {t("home.seriesMovies") ?? "Phim Bộ Đang Hot"}
-            </h2>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
-              <HorizontalRail viewAllTo="/kham-pha/list/phim-bo">
+              <HorizontalRail
+                title={t("home.seriesMovies") ?? "Phim Bộ Đang Hot"}
+                viewAllTo="/kham-pha/list/phim-bo"
+              >
                 {rails.seriesMovies.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}
@@ -251,13 +248,13 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Anime">
-            <h2 className="mb-4 text-xl font-bold text-zinc-100">
-              {t("home.anime") ?? "Hoạt Hình & Anime"}
-            </h2>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
-              <HorizontalRail viewAllTo="/kham-pha/list/hoat-hinh">
+              <HorizontalRail
+                title={t("home.anime") ?? "Hoạt Hình & Anime"}
+                viewAllTo="/kham-pha/list/hoat-hinh"
+              >
                 {rails.animeMovies.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}

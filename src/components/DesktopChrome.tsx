@@ -10,13 +10,17 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Globe,
+  Home,
   Layers,
   Maximize2,
+  Menu,
   Minimize2,
   Minus,
   Search,
   Settings,
+  UserRound,
   X,
 } from "lucide-react";
 
@@ -51,6 +55,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const navigate = useNavigate();
 
   const [dropdown, setDropdown] = useState<DropdownKey>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
   const [maximized, setMaximized] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -89,6 +95,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
 
   useEffect(() => {
     setDropdown(null);
+    setMobileMenuOpen(false);
+    setMobileSection(null);
   }, [location.pathname, location.search]);
 
   const navItems = [
@@ -147,7 +155,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           </Link>
 
           {/* Back / Forward navigation for desktop app mode */}
-          <div className="flex items-center gap-1">
+          <div className="hidden items-center gap-1 sm:flex">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -332,7 +340,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             to="/thu-vien"
             title={t("desktopNavLibrary")}
             aria-label={t("desktopNavLibrary")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            className={`hidden h-9 w-9 items-center justify-center rounded-full transition-colors md:flex ${
               location.pathname.startsWith("/thu-vien")
                 ? "bg-white/[0.14] text-white"
                 : "text-white/70 hover:bg-white/[0.08] hover:text-white"
@@ -345,7 +353,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             to="/thong-bao"
             title={t("desktopNotifications")}
             aria-label={t("desktopNotifications")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            className={`hidden h-9 w-9 items-center justify-center rounded-full transition-colors md:flex ${
               location.pathname.startsWith("/thong-bao")
                 ? "bg-white/[0.14] text-white"
                 : "text-white/70 hover:bg-white/[0.08] hover:text-white"
@@ -358,7 +366,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             to="/cai-dat"
             title={t("desktopSettings")}
             aria-label={t("desktopSettings")}
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            className={`hidden h-9 w-9 items-center justify-center rounded-full transition-colors md:flex ${
               location.pathname.startsWith("/cai-dat")
                 ? "bg-white/[0.14] text-white"
                 : "text-white/70 hover:bg-white/[0.08] hover:text-white"
@@ -370,7 +378,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           {user ? (
             <Link
               to="/ho-so"
-              className="liquid-glass-pill ml-1 flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3 text-[13px] font-medium text-white transition hover:bg-white/[0.14]"
+              className="liquid-glass-pill ml-1 flex h-9 items-center gap-2 rounded-full p-1.5 sm:pl-1.5 sm:pr-3 text-[13px] font-medium text-white transition hover:bg-white/[0.14]"
             >
               {(profile?.avatarUrl || user.avatarUrl) ? (
                 <img
@@ -392,11 +400,22 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="liquid-glass-pill ml-1 h-9 rounded-full px-4 text-[13px] font-medium text-white transition hover:bg-white/[0.16]"
+              className="liquid-glass-pill ml-1 h-9 rounded-full px-3.5 text-[12px] font-medium text-white transition hover:bg-white/[0.16] sm:px-4 sm:text-[13px]"
             >
               {t("desktopSignIn")}
             </button>
           )}
+
+          {/* Mobile menu toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={mobileMenuOpen}
+            className="liquid-glass-pill ml-1 flex h-9 w-9 items-center justify-center rounded-full text-white md:hidden"
+          >
+            {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
+          </button>
 
           {isWindowsDesktop && (
             <div className="ml-2 flex items-center border-l border-white/10 pl-2">
@@ -428,6 +447,194 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           )}
         </div>
       </div>
+
+      {/* Mobile Liquid Glass Navigation Sheet */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 md:hidden"
+          >
+            <nav className="space-y-1">
+              {navItems.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`block rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                    isNavActive(item.to)
+                      ? "bg-white/[0.14] text-white"
+                      : "text-white/75 hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+
+              {/* Mobile Genres accordion */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileSection(mobileSection === "genres" ? null : "genres")
+                  }
+                  className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/80 hover:bg-white/[0.08]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Layers size={15} /> {t("desktopNavGenres")}
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform ${mobileSection === "genres" ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {mobileSection === "genres" && (
+                  <div className="mt-1 grid grid-cols-2 gap-1 px-2 pb-2">
+                    {genres.map((g) => (
+                      <Link
+                        key={g.slug}
+                        to={`/kham-pha/genre/${g.slug}`}
+                        className="truncate rounded-lg px-2.5 py-1.5 text-xs text-white/75 hover:bg-white/[0.08] hover:text-white"
+                      >
+                        {g.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Mobile Countries accordion */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileSection(mobileSection === "countries" ? null : "countries")
+                  }
+                  className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/80 hover:bg-white/[0.08]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Globe size={15} /> {t("desktopNavCountries")}
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform ${mobileSection === "countries" ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {mobileSection === "countries" && (
+                  <div className="mt-1 grid grid-cols-2 gap-1 px-2 pb-2">
+                    {countries.map((c) => (
+                      <Link
+                        key={c.slug}
+                        to={`/kham-pha/country/${c.slug}`}
+                        className="truncate rounded-lg px-2.5 py-1.5 text-xs text-white/75 hover:bg-white/[0.08] hover:text-white"
+                      >
+                        {c.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </nav>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
+              <Link
+                to="/thu-vien"
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/[0.05] py-2.5 text-xs text-white/80 hover:bg-white/[0.1]"
+              >
+                <Bookmark size={16} />
+                <span>{t("desktopNavLibrary")}</span>
+              </Link>
+              <Link
+                to="/thong-bao"
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/[0.05] py-2.5 text-xs text-white/80 hover:bg-white/[0.1]"
+              >
+                <Bell size={16} />
+                <span>{t("desktopNotifications")}</span>
+              </Link>
+              <Link
+                to="/cai-dat"
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/[0.05] py-2.5 text-xs text-white/80 hover:bg-white/[0.1]"
+              >
+                <Settings size={16} />
+                <span>{t("desktopSettings")}</span>
+              </Link>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// MobileBottomNav — floating Apple Liquid Glass bottom tab bar (< md only)
+// ---------------------------------------------------------------------------
+
+export function MobileBottomNav() {
+  const location = useLocation();
+  const { t } = useI18n();
+
+  const tabs = [
+    { to: "/", label: t("desktopNavHome"), icon: Home, match: (p: string) => p === "/" },
+    {
+      to: "/kham-pha/list/phim-le",
+      label: "Khám phá",
+      icon: Compass,
+      match: (p: string) => p.startsWith("/kham-pha/"),
+    },
+    {
+      to: "/tim-kiem",
+      label: "Tìm kiếm",
+      icon: Search,
+      match: (p: string) => p.startsWith("/tim-kiem"),
+    },
+    {
+      to: "/thu-vien",
+      label: t("desktopNavLibrary"),
+      icon: Bookmark,
+      match: (p: string) => p.startsWith("/thu-vien"),
+    },
+    {
+      to: "/ho-so",
+      label: "Hồ sơ",
+      icon: UserRound,
+      match: (p: string) => p.startsWith("/ho-so") || p.startsWith("/cai-dat") || p.startsWith("/thong-bao"),
+    },
+  ];
+
+  return (
+    <nav
+      aria-label="Điều hướng di động"
+      className="liquid-glass fixed inset-x-3 bottom-3 z-40 flex items-center justify-around rounded-full px-1.5 py-1.5 md:hidden"
+    >
+      {tabs.map((tab) => {
+        const Icon = tab.icon;
+        const active = tab.match(location.pathname);
+        return (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${
+              active ? "text-white" : "text-white/60 hover:text-white/90"
+            }`}
+          >
+            {active && (
+              <motion.span
+                layoutId="mobile-bottom-nav-pill"
+                className="absolute inset-0 rounded-full bg-white/[0.14] border border-white/[0.12]"
+                transition={{ type: "spring", stiffness: 460, damping: 34 }}
+              />
+            )}
+            <Icon
+              size={18}
+              className={`relative z-10 ${active ? "text-[var(--accent-bright)]" : ""}`}
+            />
+            <span className="relative z-10 truncate">{tab.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

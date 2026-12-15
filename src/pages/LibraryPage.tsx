@@ -141,10 +141,10 @@ export default function LibraryPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+            <div className="grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {favorites.map((m) => (
                 <div key={m.slug} className="group relative">
-                  <MovieCardPortrait movie={toMovieSummary(m)} />
+                  <MovieCardPortrait movie={toMovieSummary(m)} fluid />
                   <button
                     type="button"
                     aria-label={`Xóa ${m.name} khỏi yêu thích`}
