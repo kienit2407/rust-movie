@@ -118,12 +118,12 @@ impl KkPhimClient {
 
     pub async fn get_genres(&self) -> Result<Vec<TaxonomyItem>, AppError> {
         let val = self.get_json_cached(&format!("{}/the-loai", self.base_url)).await?;
-        serde_json::from_value(val).map_err(|e| AppError::Parse(e.to_string()))
+        Ok(parse_taxonomy_list_value(&val))
     }
 
     pub async fn get_countries(&self) -> Result<Vec<TaxonomyItem>, AppError> {
         let val = self.get_json_cached(&format!("{}/quoc-gia", self.base_url)).await?;
-        serde_json::from_value(val).map_err(|e| AppError::Parse(e.to_string()))
+        Ok(parse_taxonomy_list_value(&val))
     }
 
     pub async fn get_movies_by_filter(
@@ -148,9 +148,10 @@ impl KkPhimClient {
     }
 
     pub async fn search_movies(&self, keyword: &str, query: &FilterQuery) -> Result<MovieListResponse, AppError> {
-        let url = build_url(&format!("{}/v1/api/tim-kiem", self.base_url), query)?;
-        let url = format!("{url}&keyword={}", encode_path_segment(keyword));
-        let val = self.get_json_cached(&url).await?;
+        let mut parsed = url::Url::parse(&build_url(&format!("{}/v1/api/tim-kiem", self.base_url), query)?)
+            .map_err(|e| AppError::Parse(e.to_string()))?;
+        parsed.query_pairs_mut().append_pair("keyword", keyword);
+        let val = self.get_json_cached(parsed.as_str()).await?;
         parse_movie_list_value(&val)
     }
 
@@ -346,20 +347,38 @@ fn parse_summary(it: &Value, domain: Option<&str>) -> Option<MovieSummary> {
     })
 }
 
-fn taxonomy(v: Option<&Value>, _domain: Option<&str>) -> Vec<TaxonomyItem> {
-    v.and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|t| {
-                    Some(TaxonomyItem {
-                        id: t.get("_id")?.as_str()?.to_string(),
-                        name: t.get("name")?.as_str()?.to_string(),
-                        slug: t.get("slug")?.as_str()?.to_string(),
-                    })
-                })
-                .collect()
+fn parse_taxonomy_list_value(val: &Value) -> Vec<TaxonomyItem> {
+    let arr = val
+        .as_array()
+        .or_else(|| val.get("items").and_then(Value::as_array))
+        .or_else(|| val.pointer("/data/items").and_then(Value::as_array));
+    let Some(arr) = arr else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|t| {
+            let name = t.get("name").and_then(Value::as_str)?.trim();
+            let slug = t.get("slug").and_then(Value::as_str)?.trim();
+            if name.is_empty() || slug.is_empty() {
+                return None;
+            }
+            let id = t
+                .get("_id")
+                .or_else(|| t.get("id"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            Some(TaxonomyItem {
+                id,
+                name: name.to_string(),
+                slug: slug.to_string(),
+            })
         })
-        .unwrap_or_default()
+        .collect()
+}
+
+fn taxonomy(v: Option<&Value>, _domain: Option<&str>) -> Vec<TaxonomyItem> {
+    v.map(parse_taxonomy_list_value).unwrap_or_default()
 }
 
 pub fn parse_movie_detail_value(val: &Value) -> Result<MovieDetail, AppError> {
@@ -379,10 +398,11 @@ pub fn parse_movie_detail_value(val: &Value) -> Result<MovieDetail, AppError> {
                             .and_then(Value::as_array)?
                             .iter()
                             .filter_map(|e| {
+                                let name = e.get("name").and_then(Value::as_str)?.to_string();
                                 Some(EpisodeItem {
-                                    name: e.get("name")?.as_str()?.to_string(),
-                                    slug: e.get("slug")?.as_str()?.to_string(),
-                                    filename: e.get("filename")?.as_str()?.to_string(),
+                                    name,
+                                    slug: e.get("slug").and_then(Value::as_str).unwrap_or("").to_string(),
+                                    filename: e.get("filename").or_else(|| e.get("file")).and_then(Value::as_str).unwrap_or("").to_string(),
                                     link_embed: e.get("link_embed").and_then(Value::as_str).unwrap_or("").to_string(),
                                     link_m3u8: e.get("link_m3u8").and_then(Value::as_str).unwrap_or("").to_string(),
                                 })
@@ -474,6 +494,31 @@ mod tests {
         assert_eq!(d.content, "Hello world & more");
         assert_eq!(d.episodes[0].server_data.len(), 1);
         assert_eq!(d.tmdb_rating, Some(7.0));
+    }
+
+    #[test]
+    fn parses_taxonomy_list_with_underscore_and_plain_id() {
+        let val = serde_json::json!([
+            {"_id": "1", "name": "Hành Động", "slug": "hanh-dong"},
+            {"id": "2", "name": "Âu Mỹ", "slug": "au-my"}
+        ]);
+        let list = parse_taxonomy_list_value(&val);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, "1");
+        assert_eq!(list[1].slug, "au-my");
+    }
+
+    #[test]
+    fn parses_movie_detail_without_filename() {
+        let val = serde_json::json!({
+            "movie": {"_id": "1", "name": "A", "slug": "a", "category": [{"id": "c1", "name": "Hành Động", "slug": "hanh-dong"}]},
+            "episodes": [{"server_name": "Vietsub", "server_data": [
+                {"name": "Full", "slug": "full", "link_embed": "https://e", "link_m3u8": "https://m"}]}]
+        });
+        let d = parse_movie_detail_value(&val).unwrap();
+        assert_eq!(d.category.len(), 1);
+        assert_eq!(d.episodes[0].server_data.len(), 1);
+        assert_eq!(d.episodes[0].server_data[0].filename, "");
     }
 
     #[test]

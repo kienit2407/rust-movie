@@ -73,7 +73,7 @@ export default function AuthModal(): JSX.Element | null {
             role="dialog"
             aria-modal="true"
             aria-label="Đăng nhập Rust Movie"
-            className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl"
+            className="liquid-glass w-full max-w-sm rounded-3xl p-6"
             initial={{ opacity: 0, scale: 0.92, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}

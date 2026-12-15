@@ -47,11 +47,17 @@ import {
 } from "../services/tauriApi";
 import { useI18n, type LocaleCode } from "../i18n";
 import {
+  fetchCloudFavorites,
+  fetchCloudWatchHistory,
   fetchProfile,
   getCurrentSession,
   onAuthStateChange,
+  removeCloudWatchHistory,
   signInWithGoogle as supabaseSignInWithGoogle,
   signOut as supabaseSignOut,
+  subscribeNotifications,
+  syncCloudFavorite,
+  upsertCloudWatchHistory,
 } from "../services/supabaseService";
 
 // ---------------------------------------------------------------------------
@@ -248,6 +254,37 @@ export function AppProvider({ children }: AppProviderProps) {
     };
   }, []);
 
+  // --- Cloud sync when signed in -----------------------------------------
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void Promise.all([
+      fetchCloudFavorites(user.id),
+      fetchCloudWatchHistory(user.id, 100),
+    ]).then(([cloudFavs, cloudHistory]) => {
+      if (cancelled) return;
+      if (cloudFavs.length > 0) {
+        setFavorites((local) => {
+          const map = new Map<string, LocalFavorite>();
+          for (const item of cloudFavs) map.set(item.slug, item);
+          for (const item of local) if (!map.has(item.slug)) map.set(item.slug, item);
+          return Array.from(map.values());
+        });
+      }
+      if (cloudHistory.length > 0) {
+        setWatchHistory((local) => {
+          const map = new Map<string, LocalWatchHistory>();
+          for (const item of cloudHistory) map.set(item.slug, item);
+          for (const item of local) if (!map.has(item.slug)) map.set(item.slug, item);
+          return Array.from(map.values()).sort((a, b) => b.watchedAt - a.watchedAt);
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   // --- Global desktop shortcuts ---------------------------------------------
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -324,15 +361,23 @@ export function AppProvider({ children }: AppProviderProps) {
 
   const toggleFavorite = useCallback(async (movie: FavoriteSource): Promise<boolean> => {
     // The Rust/localStorage layer returns the confirmed list; adopt it wholesale.
-    const next = await apiToggleFavorite(toLocalFavorite(movie));
+    const favEntry = toLocalFavorite(movie);
+    const next = await apiToggleFavorite(favEntry);
     setFavorites(next);
-    return next.some((item) => item.slug === movie.slug);
-  }, []);
+    const added = next.some((item) => item.slug === movie.slug);
+    if (user) void syncCloudFavorite(user.id, favEntry, added);
+    return added;
+  }, [user]);
 
   const removeFavorites = useCallback(async (slugs: string[]) => {
     const next = await apiRemoveFavorites(slugs);
     setFavorites(next);
-  }, []);
+    if (user) {
+      for (const s of slugs) {
+        void syncCloudFavorite(user.id, { slug: s } as LocalFavorite, false);
+      }
+    }
+  }, [user]);
 
   const getProgressForMovie = useCallback(
     (slug: string) => watchHistory.find((item) => item.slug === slug),
@@ -342,12 +387,14 @@ export function AppProvider({ children }: AppProviderProps) {
   const saveWatchProgress = useCallback(async (entry: LocalWatchHistory) => {
     const next = await upsertWatchHistory(entry);
     setWatchHistory(next);
-  }, []);
+    if (user) void upsertCloudWatchHistory(user.id, entry);
+  }, [user]);
 
   const removeWatchHistory = useCallback(async (slug: string) => {
     const next = await apiRemoveWatchHistory(slug);
     setWatchHistory(next);
-  }, []);
+    if (user) void removeCloudWatchHistory(user.id, slug);
+  }, [user]);
 
   const clearWatchHistory = useCallback(async () => {
     await apiClearWatchHistory();
@@ -377,6 +424,14 @@ export function AppProvider({ children }: AppProviderProps) {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
+
+  // --- Global Realtime WebSocket toast for incoming comment replies --------
+  useEffect(() => {
+    if (!user) return;
+    return subscribeNotifications(user.id, (n) => {
+      showToast(n.message || "Bạn có phản hồi bình luận mới", "info");
+    });
+  }, [user, showToast]);
 
   const value = useMemo<AppContextValue>(
     () => ({

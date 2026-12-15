@@ -1,10 +1,8 @@
-// Supabase cloud layer: Google-only OAuth (desktop deep-link flow in Tauri,
-// standard redirect flow on web) plus clean CRUD/RPC helpers for profiles,
-// favorites, watch history, comments and notifications.
-//
-// When VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are missing the module
-// degrades gracefully: `isSupabaseConfigured` is false and `supabase` is
-// null — nothing here ever throws at import time.
+// Supabase cloud layer: Google-only OAuth (loopback listener in Tauri,
+// standard redirect flow on web) plus CRUD/RPC helpers aligned with the live
+// `public` PostgreSQL schema (`profiles`, `user_favorites`, `user_watch_history`,
+// `movie_comments`, `comment_reactions`, `comment_reports`,
+// `comment_notifications`, `movie_engagement`).
 
 /// <reference types="vite/client" />
 
@@ -14,6 +12,8 @@ import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 import type {
   CommentNotification,
+  LocalFavorite,
+  LocalWatchHistory,
   MovieComment,
   MovieEngagement,
   UserProfile,
@@ -35,45 +35,79 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
-/** Payload emitted by the Rust OAuth listener after the deep-link redirect. */
+/** Payload emitted by the Rust OAuth listener after the loopback redirect. */
 interface OAuthCallbackPayload {
-  url: string;
   code?: string | null;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  error?: string | null;
+  errorDescription?: string | null;
 }
 
 // ---------------------------------------------------------------------------
 // Auth — Google only
 // ---------------------------------------------------------------------------
 
-/**
- * Desktop (Tauri): start the Rust listener, ask Supabase for the OAuth URL
- * without redirecting the webview, open it externally; the Rust side captures
- * the deep-link redirect and re-emits it as `oauth-callback`.
- * Web: standard `signInWithOAuth` redirect flow.
- */
+let activeOAuthUnlisten: (() => void) | null = null;
+
 export async function signInWithGoogle(forceAccountPicker = false): Promise<void> {
   if (!supabase) return;
 
   const queryParams = forceAccountPicker ? { prompt: "select_account" } : undefined;
 
   if (isTauriRuntime()) {
-    await startOAuthListener();
-    await listen<OAuthCallbackPayload>("oauth-callback", () => {
-      // The Rust listener already exchanged/handed off the redirect; this
-      // event mainly signals completion to any awaiting UI.
+    const redirectTo = await startOAuthListener();
+    if (activeOAuthUnlisten) {
+      activeOAuthUnlisten();
+      activeOAuthUnlisten = null;
+    }
+    const unlisten = await listen<OAuthCallbackPayload>("oauth-callback", async (event) => {
+      try {
+        const payload = event.payload;
+        if (payload.error) {
+          console.error("OAuth callback error:", payload.error, payload.errorDescription);
+          return;
+        }
+        if (payload.code) {
+          await supabase.auth.exchangeCodeForSession(payload.code);
+        } else if (payload.accessToken && payload.refreshToken) {
+          await supabase.auth.setSession({
+            access_token: payload.accessToken,
+            refresh_token: payload.refreshToken,
+          });
+        }
+      } finally {
+        unlisten();
+        if (activeOAuthUnlisten === unlisten) {
+          activeOAuthUnlisten = null;
+        }
+      }
     });
+    activeOAuthUnlisten = unlisten;
+
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { skipBrowserRedirect: true, queryParams },
+      options: {
+        redirectTo: redirectTo || "http://127.0.0.1:43821/auth/callback",
+        skipBrowserRedirect: true,
+        queryParams,
+      },
     });
-    if (error) throw error;
+    if (error) {
+      unlisten();
+      if (activeOAuthUnlisten === unlisten) activeOAuthUnlisten = null;
+      throw error;
+    }
     if (data.url) await openExternalUrl(data.url);
     return;
   }
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { queryParams },
+    options: {
+      redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+      queryParams,
+    },
   });
   if (error) throw error;
 }
@@ -99,35 +133,68 @@ export function onAuthStateChange(
 }
 
 // ---------------------------------------------------------------------------
-// Profile
+// Profile (`profiles`: id, display_name, avatar_url, cover_url, created_at, updated_at)
 // ---------------------------------------------------------------------------
+
+interface RawProfileRow {
+  id: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  cover_url?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+function toUserProfile(row: RawProfileRow): UserProfile {
+  return {
+    id: row.id,
+    username: null,
+    displayName: row.display_name ?? null,
+    avatarUrl: row.avatar_url ?? null,
+    coverUrl: row.cover_url ?? null,
+    bio: null,
+    createdAt: row.created_at ?? "",
+    updatedAt: row.updated_at ?? "",
+  };
+}
 
 export async function fetchProfile(userId: string): Promise<UserProfile | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, username, displayName, avatarUrl, coverUrl, bio, createdAt, updatedAt")
+    .select("id, display_name, avatar_url, cover_url, created_at, updated_at")
     .eq("id", userId)
     .maybeSingle();
-  if (error) return null;
-  return (data as UserProfile | null) ?? null;
+  if (error) {
+    console.warn("[supabase] fetchProfile failed:", error.message, error.code);
+    return null;
+  }
+  return data ? toUserProfile(data as RawProfileRow) : null;
 }
 
 export async function updateProfile(
   userId: string,
-  patch: Partial<
-    Pick<UserProfile, "username" | "displayName" | "avatarUrl" | "coverUrl" | "bio">
-  >,
+  patch: Partial<Pick<UserProfile, "displayName" | "avatarUrl" | "coverUrl">>,
 ): Promise<UserProfile | null> {
   if (!supabase) return null;
+  const dbPatch: Record<string, unknown> = {
+    id: userId,
+    updated_at: new Date().toISOString(),
+  };
+  if (patch.displayName !== undefined) dbPatch.display_name = patch.displayName;
+  if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
+  if (patch.coverUrl !== undefined) dbPatch.cover_url = patch.coverUrl;
+
   const { data, error } = await supabase
     .from("profiles")
-    .update({ ...patch, updatedAt: new Date().toISOString() })
-    .eq("id", userId)
-    .select("id, username, displayName, avatarUrl, coverUrl, bio, createdAt, updatedAt")
+    .upsert(dbPatch, { onConflict: "id" })
+    .select("id, display_name, avatar_url, cover_url, created_at, updated_at")
     .maybeSingle();
-  if (error) return null;
-  return (data as UserProfile | null) ?? null;
+  if (error) {
+    console.warn("[supabase] updateProfile failed:", error.message);
+    return null;
+  }
+  return data ? toUserProfile(data as RawProfileRow) : null;
 }
 
 export async function uploadProfileImage(
@@ -137,107 +204,285 @@ export async function uploadProfileImage(
 ): Promise<string | null> {
   if (!supabase) return null;
   const ext = file.name.split(".").pop() ?? "jpg";
-  const path = `${userId}/avatar.${ext}`;
+  const path = `${userId}/${bucket}-${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from(bucket).upload(path, file, {
     upsert: true,
     contentType: file.type,
   });
-  if (error) return null;
+  if (error) {
+    console.warn("[supabase] uploadProfileImage failed:", error.message);
+    return null;
+  }
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-  return data.publicUrl;
+  const publicUrl = data.publicUrl;
+  await updateProfile(
+    userId,
+    bucket === "avatars" ? { avatarUrl: publicUrl } : { coverUrl: publicUrl },
+  );
+  return publicUrl;
 }
 
 // ---------------------------------------------------------------------------
-// Cloud favorites & watch history
+// Cloud favorites (`user_favorites`) & watch history (`user_watch_history`)
 // ---------------------------------------------------------------------------
 
-export async function fetchCloudFavorites(userId: string): Promise<string[]> {
+interface RawFavoriteRow {
+  movie_slug?: string;
+  name?: string;
+  origin_name?: string;
+  poster_url?: string;
+  thumb_url?: string;
+  episode_current?: string;
+  quality?: string;
+  lang?: string;
+  year?: number | null;
+  rating?: number | null;
+  added_at?: string;
+}
+
+function toLocalFavoriteFromRow(row: RawFavoriteRow): LocalFavorite {
+  return {
+    slug: row.movie_slug ?? "",
+    name: row.name ?? row.movie_slug ?? "",
+    originName: row.origin_name ?? "",
+    posterUrl: row.poster_url ?? "",
+    thumbUrl: row.thumb_url ?? "",
+    episodeCurrent: row.episode_current ?? "",
+    quality: row.quality ?? "",
+    lang: row.lang ?? "",
+    year: row.year ?? null,
+    rating: row.rating ?? null,
+    addedAt: row.added_at ? Date.parse(row.added_at) || Date.now() : Date.now(),
+  };
+}
+
+export async function fetchCloudFavorites(userId: string): Promise<LocalFavorite[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from("cloud_favorites")
-    .select("movieSlug")
-    .eq("userId", userId)
-    .order("createdAt", { ascending: false });
-  if (error) return [];
-  return (data ?? []).map((row) => row.movieSlug as string);
+    .from("user_favorites")
+    .select("*")
+    .eq("user_id", userId)
+    .order("added_at", { ascending: false });
+  if (error) {
+    console.warn("[supabase] fetchCloudFavorites failed:", error.message);
+    return [];
+  }
+  return ((data ?? []) as RawFavoriteRow[])
+    .filter((r) => Boolean(r.movie_slug))
+    .map(toLocalFavoriteFromRow);
 }
 
-/** Returns `true` when the movie is now favorited, `false` when removed. */
-export async function toggleCloudFavorite(
+export async function syncCloudFavorite(
   userId: string,
-  movieSlug: string,
-): Promise<boolean> {
-  if (!supabase) return false;
-  const { data: existing, error: selectError } = await supabase
-    .from("cloud_favorites")
-    .select("movieSlug")
-    .eq("userId", userId)
-    .eq("movieSlug", movieSlug)
-    .maybeSingle();
-  if (selectError) return false;
-  if (existing) {
+  fav: LocalFavorite,
+  isAdding: boolean,
+): Promise<void> {
+  if (!supabase) return;
+  if (!isAdding) {
     const { error } = await supabase
-      .from("cloud_favorites")
+      .from("user_favorites")
       .delete()
-      .eq("userId", userId)
-      .eq("movieSlug", movieSlug);
-    return !error && false;
+      .eq("user_id", userId)
+      .eq("movie_slug", fav.slug);
+    if (error) console.warn("[supabase] delete user_favorites failed:", error.message);
+    return;
   }
-  const { error } = await supabase
-    .from("cloud_favorites")
-    .insert({ userId, movieSlug, createdAt: new Date().toISOString() });
-  return !error;
+  const { error } = await supabase.from("user_favorites").upsert(
+    {
+      user_id: userId,
+      movie_slug: fav.slug,
+      name: fav.name,
+      origin_name: fav.originName,
+      poster_url: fav.posterUrl,
+      thumb_url: fav.thumbUrl,
+      episode_current: fav.episodeCurrent,
+      quality: fav.quality,
+      lang: fav.lang,
+      year: fav.year ?? 0,
+      rating: fav.rating,
+      added_at: new Date(fav.addedAt || Date.now()).toISOString(),
+    },
+    { onConflict: "user_id,movie_slug" },
+  );
+  if (error) console.warn("[supabase] upsert user_favorites failed:", error.message);
+}
+
+interface RawHistoryRow {
+  movie_slug?: string;
+  name?: string;
+  origin_name?: string;
+  poster_url?: string;
+  thumb_url?: string;
+  episode_current?: string;
+  quality?: string;
+  lang?: string;
+  year?: number | null;
+  movie_type?: string;
+  position_ms?: number;
+  duration_ms?: number;
+  last_server_index?: number;
+  last_episode_index?: number;
+  last_episode_name?: string;
+  last_episode_link?: string;
+  last_server_name?: string;
+  watched_at?: string | number | null;
+  updated_at?: string | null;
+}
+
+function toLocalHistoryFromRow(row: RawHistoryRow): LocalWatchHistory {
+  const rawWatched = row.watched_at ?? row.updated_at;
+  const watchedAt =
+    typeof rawWatched === "number"
+      ? rawWatched
+      : rawWatched
+        ? Date.parse(rawWatched) || Date.now()
+        : Date.now();
+  return {
+    slug: row.movie_slug ?? "",
+    name: row.name ?? row.movie_slug ?? "",
+    originName: row.origin_name ?? "",
+    posterUrl: row.poster_url ?? "",
+    thumbUrl: row.thumb_url ?? "",
+    episodeCurrent: row.episode_current ?? "",
+    quality: row.quality ?? "",
+    lang: row.lang ?? "",
+    year: row.year ?? null,
+    movieType: row.movie_type ?? "",
+    positionMs: row.position_ms ?? 0,
+    durationMs: row.duration_ms ?? 0,
+    lastServerIndex: row.last_server_index ?? 0,
+    lastEpisodeIndex: row.last_episode_index ?? 0,
+    lastEpisodeName: row.last_episode_name ?? "",
+    lastEpisodeLink: row.last_episode_link ?? "",
+    lastServerName: row.last_server_name ?? "",
+    watchedAt,
+  };
 }
 
 export async function fetchCloudWatchHistory(
   userId: string,
   limit: number | null,
-): Promise<unknown[]> {
+): Promise<LocalWatchHistory[]> {
   if (!supabase) return [];
   let query = supabase
-    .from("cloud_watch_history")
+    .from("user_watch_history")
     .select("*")
-    .eq("userId", userId)
-    .order("watchedAt", { ascending: false });
+    .eq("user_id", userId)
+    .order("watched_at", { ascending: false });
   if (limit && limit > 0) query = query.limit(limit);
   const { data, error } = await query;
-  if (error) return [];
-  return data ?? [];
+  if (error) {
+    console.warn("[supabase] fetchCloudWatchHistory failed:", error.message);
+    return [];
+  }
+  return ((data ?? []) as RawHistoryRow[])
+    .filter((r) => Boolean(r.movie_slug))
+    .map(toLocalHistoryFromRow);
 }
 
 export async function upsertCloudWatchHistory(
   userId: string,
-  entry: Record<string, unknown>,
+  entry: LocalWatchHistory,
 ): Promise<void> {
   if (!supabase) return;
-  await supabase
-    .from("cloud_watch_history")
-    .upsert({ ...entry, userId }, { onConflict: "userId,slug" });
+  const { error } = await supabase.from("user_watch_history").upsert(
+    {
+      user_id: userId,
+      movie_slug: entry.slug,
+      name: entry.name,
+      origin_name: entry.originName,
+      poster_url: entry.posterUrl,
+      thumb_url: entry.thumbUrl,
+      episode_current: entry.episodeCurrent,
+      quality: entry.quality,
+      lang: entry.lang,
+      year: entry.year ?? 0,
+      movie_type: entry.movieType,
+      position_ms: entry.positionMs,
+      duration_ms: entry.durationMs,
+      last_server_index: entry.lastServerIndex,
+      last_episode_index: entry.lastEpisodeIndex,
+      last_episode_name: entry.lastEpisodeName,
+      last_episode_link: entry.lastEpisodeLink,
+      last_server_name: entry.lastServerName,
+      watched_at: new Date(entry.watchedAt || Date.now()).toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,movie_slug" },
+  );
+  if (error) console.warn("[supabase] upsertCloudWatchHistory failed:", error.message);
 }
 
 export async function removeCloudWatchHistory(userId: string, slug: string): Promise<void> {
   if (!supabase) return;
-  await supabase.from("cloud_watch_history").delete().eq("userId", userId).eq("slug", slug);
+  const { error } = await supabase
+    .from("user_watch_history")
+    .delete()
+    .eq("user_id", userId)
+    .eq("movie_slug", slug);
+  if (error) console.warn("[supabase] removeCloudWatchHistory failed:", error.message);
 }
 
 // ---------------------------------------------------------------------------
-// Comments
+// Comments (`movie_comments`, `comment_reactions`, `comment_reports`)
 // ---------------------------------------------------------------------------
 
-/** Raw row shape returned by Supabase: the joined `author` may come back as a
- * single object or a zero/one-element array depending on the query shape. */
-type CommentRow = Omit<MovieComment, "author"> & {
+interface RawCommentRow {
+  id: string;
+  movie_slug: string;
+  user_id: string;
+  parent_id: string | null;
+  reply_to_user_id?: string | null;
+  reply_to_comment_id?: string | null;
+  body: string;
+  created_at: string;
   author?:
-    | Pick<UserProfile, "id" | "username" | "displayName" | "avatarUrl">
-    | Pick<UserProfile, "id" | "username" | "displayName" | "avatarUrl">[]
+    | { id: string; display_name?: string | null; avatar_url?: string | null }
+    | { id: string; display_name?: string | null; avatar_url?: string | null }[]
     | null;
-};
-
-/** Normalize a comment row, unwrapping the joined author to a single object. */
-function toComment(row: CommentRow): MovieComment {
-  const author = Array.isArray(row.author) ? (row.author[0] ?? null) : (row.author ?? null);
-  return { ...row, author };
+  replyToAuthor?:
+    | { id: string; display_name?: string | null }
+    | { id: string; display_name?: string | null }[]
+    | null;
 }
+
+function toComment(row: RawCommentRow): MovieComment {
+  const rawAuthor = Array.isArray(row.author)
+    ? (row.author[0] ?? null)
+    : (row.author ?? null);
+  const rawReplyTo = Array.isArray(row.replyToAuthor)
+    ? (row.replyToAuthor[0] ?? null)
+    : (row.replyToAuthor ?? null);
+  return {
+    id: row.id,
+    movieSlug: row.movie_slug,
+    userId: row.user_id,
+    parentCommentId: row.parent_id,
+    replyToUserId: row.reply_to_user_id ?? null,
+    replyToCommentId: row.reply_to_comment_id ?? null,
+    content: row.body,
+    likeCount: 0,
+    replyCount: 0,
+    createdAt: row.created_at,
+    author: rawAuthor
+      ? {
+          id: rawAuthor.id,
+          username: null,
+          displayName: rawAuthor.display_name ?? null,
+          avatarUrl: rawAuthor.avatar_url ?? null,
+        }
+      : null,
+    replyToAuthor: rawReplyTo
+      ? {
+          id: rawReplyTo.id,
+          displayName: rawReplyTo.display_name ?? null,
+        }
+      : null,
+  };
+}
+
+const COMMENT_SELECT =
+  "id, movie_slug, user_id, parent_id, reply_to_user_id, reply_to_comment_id, body, created_at, author:profiles!movie_comments_user_id_fkey(id, display_name, avatar_url), replyToAuthor:profiles!movie_comments_reply_to_user_id_fkey(id, display_name)";
 
 export async function fetchMovieComments(
   movieSlug: string,
@@ -247,30 +492,34 @@ export async function fetchMovieComments(
   if (!supabase) return [];
   let query = supabase
     .from("movie_comments")
-    .select(
-      "id, movieSlug, userId, parentCommentId, content, likeCount, replyCount, createdAt, author:profiles(id, username, displayName, avatarUrl)",
-    )
-    .eq("movieSlug", movieSlug)
-    .is("parentCommentId", null)
-    .order("createdAt", { ascending: false })
+    .select(COMMENT_SELECT)
+    .eq("movie_slug", movieSlug)
+    .is("parent_id", null)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
     .limit(limit);
-  if (before) query = query.lt("createdAt", before);
+  if (before) query = query.lt("created_at", before);
   const { data, error } = await query;
-  if (error) return [];
-  return (data ?? []).map(toComment);
+  if (error) {
+    console.warn("[supabase] fetchMovieComments failed:", error.message);
+    return [];
+  }
+  return ((data ?? []) as unknown as RawCommentRow[]).map(toComment);
 }
 
 export async function fetchCommentReplies(commentId: string): Promise<MovieComment[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("movie_comments")
-    .select(
-      "id, movieSlug, userId, parentCommentId, content, likeCount, replyCount, createdAt, author:profiles(id, username, displayName, avatarUrl)",
-    )
-    .eq("parentCommentId", commentId)
-    .order("createdAt", { ascending: true });
-  if (error) return [];
-  return (data ?? []).map(toComment);
+    .select(COMMENT_SELECT)
+    .eq("parent_id", commentId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.warn("[supabase] fetchCommentReplies failed:", error.message);
+    return [];
+  }
+  return ((data ?? []) as unknown as RawCommentRow[]).map(toComment);
 }
 
 export async function postComment(
@@ -278,30 +527,34 @@ export async function postComment(
   userId: string,
   content: string,
   parentCommentId: string | null = null,
+  replyTo?: { userId: string; commentId: string } | null,
 ): Promise<MovieComment | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("movie_comments")
     .insert({
-      movieSlug,
-      userId,
-      parentCommentId,
-      content,
-      likeCount: 0,
-      replyCount: 0,
-      createdAt: new Date().toISOString(),
+      movie_slug: movieSlug,
+      user_id: userId,
+      parent_id: parentCommentId,
+      reply_to_user_id: replyTo?.userId ?? null,
+      reply_to_comment_id: replyTo?.commentId ?? null,
+      body: content,
     })
-    .select(
-      "id, movieSlug, userId, parentCommentId, content, likeCount, replyCount, createdAt, author:profiles(id, username, displayName, avatarUrl)",
-    )
+    .select(COMMENT_SELECT)
     .single();
-  if (error || !data) return null;
-  return toComment(data);
+  if (error || !data) {
+    console.warn("[supabase] postComment failed:", error?.message);
+    throw new Error(error?.message ?? "Không gửi được bình luận");
+  }
+  return toComment(data as unknown as RawCommentRow);
 }
 
 export async function deleteComment(commentId: string): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from("movie_comments").delete().eq("id", commentId);
+  const { error } = await supabase
+    .from("movie_comments")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", commentId);
   return !error;
 }
 
@@ -309,29 +562,34 @@ export async function deleteComment(commentId: string): Promise<boolean> {
 export async function toggleCommentReaction(
   commentId: string,
   userId: string,
-  emoji = "like",
+  reaction = "like",
 ): Promise<boolean> {
   if (!supabase) return false;
   const { data: existing, error: selectError } = await supabase
     .from("comment_reactions")
-    .select("id")
-    .eq("commentId", commentId)
-    .eq("userId", userId)
-    .eq("emoji", emoji)
+    .select("comment_id")
+    .eq("comment_id", commentId)
+    .eq("user_id", userId)
+    .eq("reaction", reaction)
     .maybeSingle();
-  if (selectError) return false;
+  if (selectError) {
+    console.warn("[supabase] toggleCommentReaction select failed:", selectError.message);
+    return false;
+  }
   if (existing) {
     const { error } = await supabase
       .from("comment_reactions")
       .delete()
-      .eq("commentId", commentId)
-      .eq("userId", userId)
-      .eq("emoji", emoji);
-    return !error;
+      .eq("comment_id", commentId)
+      .eq("user_id", userId)
+      .eq("reaction", reaction);
+    return !error && false;
   }
-  const { error } = await supabase
-    .from("comment_reactions")
-    .insert({ commentId, userId, emoji, createdAt: new Date().toISOString() });
+  const { error } = await supabase.from("comment_reactions").insert({
+    comment_id: commentId,
+    user_id: userId,
+    reaction,
+  });
   return !error;
 }
 
@@ -342,10 +600,9 @@ export async function reportComment(
 ): Promise<boolean> {
   if (!supabase) return false;
   const { error } = await supabase.from("comment_reports").insert({
-    commentId,
-    userId,
+    comment_id: commentId,
+    user_id: userId,
     reason,
-    createdAt: new Date().toISOString(),
   });
   return !error;
 }
@@ -363,31 +620,141 @@ export async function fetchTopEngagement(limit = 20): Promise<MovieEngagement[]>
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("movie_engagement")
-    .select("movieSlug, viewCount, likeCount, commentCount, updatedAt")
-    .order("viewCount", { ascending: false })
+    .select("movie_slug, view_count, like_count, updated_at")
+    .order("view_count", { ascending: false })
     .limit(limit);
   if (error) return [];
-  return (data ?? []) as MovieEngagement[];
+  return (data ?? []).map((row) => ({
+    movieSlug: (row as { movie_slug: string }).movie_slug,
+    viewCount: (row as { view_count?: number }).view_count ?? 0,
+    likeCount: (row as { like_count?: number }).like_count ?? 0,
+    commentCount: 0,
+    updatedAt: (row as { updated_at?: string }).updated_at ?? "",
+  }));
+}
+
+interface RawNotificationRow {
+  id: string;
+  recipient_id?: string;
+  actor_id?: string | null;
+  comment_id?: string | null;
+  movie_slug?: string;
+  type?: "comment_reply" | "comment_reaction";
+  actor_name?: string;
+  body_preview?: string;
+  read_at?: string | null;
+  created_at?: string;
 }
 
 export async function fetchNotifications(userId: string): Promise<CommentNotification[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("comment_notifications")
-    .select("id, userId, actorId, commentId, movieSlug, kind, message, read, createdAt")
-    .eq("userId", userId)
-    .order("createdAt", { ascending: false })
+    .select("*")
+    .eq("recipient_id", userId)
+    .order("created_at", { ascending: false })
     .limit(50);
-  if (error) return [];
-  return (data ?? []) as CommentNotification[];
+  if (error) {
+    console.warn("[supabase] fetchNotifications failed:", error.message);
+    return [];
+  }
+  return ((data ?? []) as RawNotificationRow[]).map((n) => ({
+    id: n.id,
+    userId: n.recipient_id ?? userId,
+    actorId: n.actor_id ?? null,
+    commentId: n.comment_id ?? null,
+    movieSlug: n.movie_slug ?? "",
+    kind: n.type === "comment_reaction" ? "like" : "reply",
+    message: n.actor_name
+      ? `${n.actor_name}: ${n.body_preview ?? ""}`.trim()
+      : (n.body_preview ?? ""),
+    read: Boolean(n.read_at),
+    createdAt: n.created_at ?? "",
+  }));
 }
 
 export async function markNotificationsRead(userId: string): Promise<boolean> {
   if (!supabase) return false;
   const { error } = await supabase
     .from("comment_notifications")
-    .update({ read: true })
-    .eq("userId", userId)
-    .eq("read", false);
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", userId)
+    .is("read_at", null);
   return !error;
+}
+
+// ---------------------------------------------------------------------------
+// Realtime WebSocket subscriptions (Supabase Realtime postgres_changes)
+// ---------------------------------------------------------------------------
+
+export function subscribeMovieComments(
+  movieSlug: string,
+  onChange: (payload: { eventType: string; parentId: string | null }) => void,
+): () => void {
+  if (!supabase) return () => undefined;
+  const client = supabase;
+  const channel = client
+    .channel(`movie_comments:${movieSlug}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "movie_comments",
+        filter: `movie_slug=eq.${movieSlug}`,
+      },
+      (payload) => {
+        const rec = (payload.new || payload.old) as { parent_id?: string | null } | undefined;
+        onChange({
+          eventType: payload.eventType,
+          parentId: rec?.parent_id ?? null,
+        });
+      },
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export function subscribeNotifications(
+  userId: string,
+  onInsert: (notification: CommentNotification) => void,
+): () => void {
+  if (!supabase) return () => undefined;
+  const client = supabase;
+  const channel = client
+    .channel(`comment_notifications:${userId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "comment_notifications",
+        filter: `recipient_id=eq.${userId}`,
+      },
+      (payload) => {
+        const n = payload.new as RawNotificationRow;
+        if (!n?.id) return;
+        onInsert({
+          id: n.id,
+          userId: n.recipient_id ?? userId,
+          actorId: n.actor_id ?? null,
+          commentId: n.comment_id ?? null,
+          movieSlug: n.movie_slug ?? "",
+          kind: n.type === "comment_reaction" ? "like" : "reply",
+          message: n.actor_name
+            ? `${n.actor_name}: ${n.body_preview ?? ""}`.trim()
+            : (n.body_preview ?? ""),
+          read: Boolean(n.read_at),
+          createdAt: n.created_at ?? new Date().toISOString(),
+        });
+      },
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
 }

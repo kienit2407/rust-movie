@@ -106,33 +106,34 @@ export default function HomePage() {
   const top10 = rails.latest.slice(0, 10);
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-10 px-6 pb-14 pt-5 lg:px-10">
+    <div className="pb-16">
       <HeroSpotlight movies={rails.latest.slice(0, 6)} loading={loading} />
 
-      {/* 3D Pop-Out Character Category Row */}
-      <div
-        aria-label="Categories"
-        className="hide-scrollbar -mt-3 flex gap-4 overflow-x-auto pb-2 pt-7"
-      >
-        {CATEGORY_CARDS.map((cat) => (
-          <Link
-            key={cat.to}
-            to={cat.to}
-            className="group relative flex h-[112px] w-[228px] shrink-0 items-end justify-between rounded-2xl border border-white/[0.085] bg-[#141720] px-4 pb-4 pt-3 transition-all duration-250 hover:border-white/20 hover:bg-[#191d29]"
-          >
-            <img
-              src={cat.image}
-              alt=""
-              loading="lazy"
-              className="pointer-events-none absolute -top-6 right-0.5 h-[134px] w-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-[1.06]"
-            />
-            <span className="relative z-10 max-w-[114px]">
-              <span className="block text-sm font-semibold text-white">{cat.label}</span>
-              <span className="mt-0.5 block truncate text-xs text-white/55">{cat.subtitle}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
+      <div className="mx-auto max-w-[1680px] space-y-10 px-6 lg:px-10">
+        {/* 3D Pop-Out Character Category Row */}
+        <div
+          aria-label="Categories"
+          className="hide-scrollbar -mt-6 relative z-20 flex gap-4 overflow-x-auto pb-2 pt-7"
+        >
+          {CATEGORY_CARDS.map((cat) => (
+            <Link
+              key={cat.to}
+              to={cat.to}
+              className="liquid-glass-card group relative flex h-[112px] w-[228px] shrink-0 items-end justify-between rounded-2xl px-4 pb-4 pt-3 transition-all duration-250 hover:border-white/25 hover:bg-white/[0.09]"
+            >
+              <img
+                src={cat.image}
+                alt=""
+                loading="lazy"
+                className="pointer-events-none absolute -top-6 right-0.5 h-[134px] w-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.65)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-[1.06]"
+              />
+              <span className="relative z-10 max-w-[114px]">
+                <span className="block text-sm font-semibold text-white">{cat.label}</span>
+                <span className="mt-0.5 block truncate text-xs text-white/55">{cat.subtitle}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
 
       {allFailed ? (
         <ErrorState
@@ -173,7 +174,7 @@ export default function HomePage() {
 
           <section
             aria-label="Country spotlight"
-            className="space-y-8 rounded-2xl border border-white/5 bg-[#12141b] p-6 lg:p-8"
+            className="liquid-glass-card space-y-8 rounded-3xl p-6 lg:p-8"
           >
             <div>
               <h2 className="mb-4 text-xl font-bold text-zinc-100">
@@ -265,6 +266,7 @@ export default function HomePage() {
           </section>
         </>
       )}
+      </div>
     </div>
   );
 }

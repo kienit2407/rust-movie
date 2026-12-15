@@ -206,11 +206,14 @@ export interface MovieComment {
   movieSlug: string;
   userId: string;
   parentCommentId: string | null;
+  replyToUserId?: string | null;
+  replyToCommentId?: string | null;
   content: string;
   likeCount: number;
   replyCount: number;
   createdAt: string;
   author?: Pick<UserProfile, "id" | "username" | "displayName" | "avatarUrl"> | null;
+  replyToAuthor?: Pick<UserProfile, "id" | "displayName"> | null;
 }
 
 /** Row of the `comment_notifications` table. */

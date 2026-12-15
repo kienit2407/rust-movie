@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing tag to (re)release, e.g. v1.0.0 (optional)"
+        description: "Tag to release, e.g. v1.0.1 (optional)"
         required: false
         type: string
 
@@ -19,38 +19,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Release (${{ matrix.label }})
-    runs-on: ${{ matrix.os }}
+  macos:
+    name: macOS (${{ matrix.arch }})
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - label: macOS Apple Silicon
-            os: macos-latest
-            target: aarch64-apple-darwin
-            config: macos/tauri.macos.conf.json
-          - label: macOS Intel
-            os: macos-latest
-            target: x86_64-apple-darwin
-            config: macos/tauri.macos.conf.json
-          - label: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            config: windows/tauri.windows.conf.json
-
+        arch: [aarch64, x86_64]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.release_tag || github.ref_name }}"
+          TAG="${TAG#refs/tags/}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.arch }}-apple-darwin
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          key: macos-${{ matrix.arch }}
 
       - uses: actions/setup-node@v4
         with:
@@ -60,43 +68,104 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      # Supabase env vars and code-signing secrets are optional:
-      # when unset, Rust Movie builds cleanly in Guest / Local SQLite mode.
-      - name: Build & release (${{ matrix.label }})
-        uses: tauri-apps/tauri-action@v0
+      - name: Run Rust tests (Apple Silicon)
+        if: matrix.arch == 'aarch64'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      # Build only the .app bundle so Tauri never invokes Finder/AppleScript on headless runners.
+      - name: Build Tauri .app (${{ matrix.arch }})
+        run: npx tauri build --target ${{ matrix.arch }}-apple-darwin --bundles app --config macos/tauri.macos.conf.json
+
+      # Package DMG via hdiutil (with retry for runner "Resource busy") + portable zip via ditto,
+      # matching the proven ytm-rs macOS release pipeline.
+      - name: Package DMG and portable zip
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          APP_SRC="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos/Rust Movie.app"
+          [ -d "$APP_SRC" ] || { echo "Missing .app bundle at $APP_SRC"; exit 1; }
+
+          STAGE="out/dmg-${ARCH}"
+          DMG="out/rust-movie-${VERSION}-macos-${ARCH}.dmg"
+          mkdir -p "$STAGE"
+          cp -R "$APP_SRC" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+
+          for try in 1 2 3; do
+            hdiutil create -volname "Rust Movie" -srcfolder "$STAGE" -ov -format UDZO "$DMG" && break
+            sleep 10
+          done
+          [ -f "$DMG" ]
+
+          PORTABLE_DIR="out/rust-movie-portable-${VERSION}-macos-${ARCH}"
+          mkdir -p "$PORTABLE_DIR"
+          cp -R "$APP_SRC" "$PORTABLE_DIR/"
+          cp README.md LICENSE "$PORTABLE_DIR/"
+          ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
+
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ github.event.inputs.release_tag || github.ref_name }}
-          releaseName: Rust Movie ${{ github.event.inputs.release_tag || github.ref_name }}
-          releaseBody: |
-            ## Rust Movie ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: macos-${{ matrix.arch }}
+          path: |
+            out/rust-movie-*-macos-${{ matrix.arch }}.dmg
+            out/rust-movie-portable-*-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
 
-            Native desktop installers for macOS (Apple Silicon & Intel) and Windows x64 — open-source under GNU GPL-3.0.
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
 
-            ### Downloads
-            - **macOS (Apple Silicon — M1/M2/M3/M4)**: `.dmg` (`aarch64`)
-            - **macOS (Intel)**: `.dmg` (`x64`)
-            - **Windows (x64)**: `.exe` (NSIS installer) or `.msi`
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
 
-            ### Opening unsigned open-source builds
-            - **macOS**: Drag **Rust Movie** to Applications, then run `xattr -cr "/Applications/Rust Movie.app"` or open **System Settings → Privacy & Security → Open Anyway**.
-            - **Windows**: Click **More info → Run anyway** in Windows SmartScreen.
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: windows-x64
 
-            SHA256 checksums for every installer are attached to this release.
-          releaseDraft: false
-          prerelease: false
-          args: --target ${{ matrix.target }} --config ${{ matrix.config }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Upload SHA256 checksums
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Windows installers
+        run: npx tauri build --target x86_64-pc-windows-msvc --config windows/tauri.windows.conf.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS and attach to release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,17 +173,31 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${TAG#refs/tags/}"
-          CHECKSUM_FILE="sha256sums-${{ matrix.target }}.txt"
-          : > "$CHECKSUM_FILE"
-          while IFS= read -r -d '' f; do
-            if command -v sha256sum >/dev/null 2>&1; then
-              sha256sum "$f" >> "$CHECKSUM_FILE"
-            else
-              shasum -a 256 "$f" >> "$CHECKSUM_FILE"
-            fi
-          done < <(find "src-tauri/target/${{ matrix.target }}/release/bundle" -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.app.tar.gz' \) -print0 2>/dev/null)
-          if [ ! -s "$CHECKSUM_FILE" ]; then
-            echo "No installer artifacts found for ${{ matrix.target }}"
-            exit 0
+          cd release-files
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+          BODY=$(cat <<EOF
+          ## Rust Movie ${TAG}
+
+          Native desktop installers for macOS (Apple Silicon & Intel) and Windows x64 — open-source under GNU GPL-3.0.
+
+          ### Downloads
+          - **macOS (Apple Silicon — M1/M2/M3/M4)**: \`.dmg\` or portable \`.zip\` (\`aarch64\`)
+          - **macOS (Intel)**: \`.dmg\` or portable \`.zip\` (\`x86_64\`)
+          - **Windows (x64)**: \`.exe\` (NSIS installer) or \`.msi\`
+
+          ### Opening unsigned open-source builds
+          - **macOS**: Drag **Rust Movie** to Applications, then run \`xattr -cr "/Applications/Rust Movie.app"\` or open **System Settings → Privacy & Security → Open Anyway**.
+          - **Windows**: Click **More info → Run anyway** in Windows SmartScreen.
+
+          SHA256 checksums for every installer are attached in \`SHA256SUMS.txt\`.
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" * --clobber
+            gh release edit "$TAG" --notes "$BODY" --draft=false
+          else
+            gh release create "$TAG" * --title "Rust Movie ${TAG}" --notes "$BODY"
           fi
-          gh release upload "$TAG" "$CHECKSUM_FILE" --clobber

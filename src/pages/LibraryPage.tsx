@@ -57,7 +57,7 @@ export default function LibraryPage() {
   });
 
   return (
-    <div className="pt-6 max-w-[1680px] mx-auto px-8 lg:px-12 pb-16">
+    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold text-white">Thư viện của tôi</h1>
 

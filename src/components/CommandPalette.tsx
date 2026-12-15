@@ -34,11 +34,15 @@ export default function CommandPalette() {
   } = useApp();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const tr = (key: string, fallback: string) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MovieSummary[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(-1);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -59,7 +63,7 @@ export default function CommandPalette() {
     if (commandPaletteOpen) {
       setQuery("");
       setResults([]);
-      setSelected(0);
+      setSelected(-1);
       setLoading(false);
       const id = requestAnimationFrame(() => inputRef.current?.focus());
       return () => cancelAnimationFrame(id);
@@ -69,6 +73,7 @@ export default function CommandPalette() {
   // Debounced live search (280ms)
   useEffect(() => {
     const q = query.trim();
+    setSelected(-1);
     if (!q) {
       setResults([]);
       setLoading(false);
@@ -81,7 +86,7 @@ export default function CommandPalette() {
         .then((res) => {
           if (cancelled) return;
           setResults(res.items ?? []);
-          setSelected(0);
+          setSelected(-1);
         })
         .catch(() => {
           if (!cancelled) setResults([]);
@@ -119,12 +124,13 @@ export default function CommandPalette() {
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelected((s) => Math.min(s + 1, Math.max(results.length - 1, 0)));
+      if (results.length === 0) return;
+      setSelected((s) => (s < results.length - 1 ? s + 1 : results.length - 1));
       return;
     }
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelected((s) => Math.max(s - 1, 0));
+      setSelected((s) => (s > 0 ? s - 1 : -1));
       return;
     }
     if (e.key === "Enter") {
@@ -167,13 +173,7 @@ export default function CommandPalette() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -8 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="w-[620px] max-w-[92vw] overflow-hidden rounded-2xl"
-            style={{
-              background: "var(--bg-titlebar-scrolled)",
-              backdropFilter: "blur(24px) saturate(150%)",
-              border: "1px solid var(--border-subtle)",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
-            }}
+            className="liquid-glass w-[620px] max-w-[92vw] overflow-hidden rounded-3xl"
             onKeyDown={onKeyDown}
           >
             {/* Input row */}
@@ -188,17 +188,17 @@ export default function CommandPalette() {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t("desktopSearchPlaceholder")}
                 placeholder={t("desktopSearchPlaceholder")}
-                className="h-[54px] flex-1 bg-transparent text-[15px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                className="h-[54px] flex-1 bg-transparent text-[15px] text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
               />
               {query && (
                 <button
                   type="button"
-                  aria-label={t("desktopSearchClear")}
+                  aria-label={tr("desktopSearchClear", "Xóa từ khóa")}
                   onClick={() => {
                     setQuery("");
                     inputRef.current?.focus();
                   }}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--text-primary)]"
                 >
                   <X size={14} />
                 </button>
@@ -241,12 +241,11 @@ export default function CommandPalette() {
                       key={m.id}
                       type="button"
                       data-idx={idx}
-                      onMouseEnter={() => setSelected(idx)}
                       onClick={() => goMovie(m)}
                       className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-100 ${
                         idx === selected
-                          ? "bg-[var(--bg-elevated)]"
-                          : "hover:bg-[var(--bg-elevated)]/60"
+                          ? "bg-white/[0.12]"
+                          : "hover:bg-white/[0.08]"
                       }`}
                     >
                       {m.posterUrl ? (
@@ -294,14 +293,14 @@ export default function CommandPalette() {
                     <div>
                       <div className="flex items-center justify-between px-2 pb-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                          {t("desktopSearchRecent")}
+                          {tr("desktopSearchRecent", "Tìm kiếm gần đây")}
                         </span>
                         <button
                           type="button"
                           onClick={clearSearchHistory}
                           className="text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
                         >
-                          {t("desktopSearchClearAll")}
+                          {tr("desktopSearchClearAll", "Xóa tất cả")}
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1.5 px-2">
@@ -323,7 +322,7 @@ export default function CommandPalette() {
                             </button>
                             <button
                               type="button"
-                              aria-label={`${t("desktopSearchRemove")} ${h.keyword}`}
+                              aria-label={`${tr("desktopSearchRemove", "Xóa")} ${h.keyword}`}
                               onClick={() => void removeSearchHistory(h.keyword)}
                               className="opacity-0 transition-opacity group-hover:opacity-100"
                             >
@@ -337,7 +336,7 @@ export default function CommandPalette() {
 
                   <div>
                     <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                      {t("desktopSearchQuickJump")}
+                      {tr("desktopSearchQuickJump", "Truy cập nhanh")}
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {quickJumps.map((j) => {
@@ -365,7 +364,7 @@ export default function CommandPalette() {
               {/* No results */}
               {!loading && query.trim() && results.length === 0 && (
                 <div className="px-3 py-6 text-center text-[13px] text-[var(--text-muted)]">
-                  {t("desktopSearchNoResults")}
+                  {tr("desktopSearchNoResults", "Không tìm thấy phim phù hợp.")}
                 </div>
               )}
             </div>
@@ -376,16 +375,16 @@ export default function CommandPalette() {
               style={{ borderTop: "1px solid var(--border-subtle)" }}
             >
               <span>
-                <kbd className="rounded bg-[var(--bg-elevated)] px-1">↑↓</kbd>{" "}
-                {t("desktopSearchNavigate")}
+                <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5">↑↓</kbd>{" "}
+                {tr("desktopSearchNavigate", "Di chuyển")}
               </span>
               <span>
-                <kbd className="rounded bg-[var(--bg-elevated)] px-1">↵</kbd>{" "}
-                {t("desktopSearchOpen")}
+                <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5">↵</kbd>{" "}
+                {tr("desktopSearchOpen", "Mở")}
               </span>
               <span>
-                <kbd className="rounded bg-[var(--bg-elevated)] px-1">esc</kbd>{" "}
-                {t("desktopSearchClose")}
+                <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5">esc</kbd>{" "}
+                {tr("desktopSearchClose", "Đóng")}
               </span>
             </div>
           </motion.div>

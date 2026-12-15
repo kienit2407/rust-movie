@@ -12,7 +12,7 @@ interface HeroSpotlightProps {
   loading?: boolean;
 }
 
-const HERO_HEIGHT = 'h-[440px] lg:h-[510px]';
+const HERO_HEIGHT = 'h-[540px] lg:h-[620px]';
 const AUTO_ADVANCE_MS = 8000;
 
 const contentContainer = {
@@ -34,7 +34,7 @@ const contentItem = {
 function HeroSkeleton() {
   return (
     <div
-      className={`${HERO_HEIGHT} skeleton-shimmer w-full rounded-[24px]`}
+      className={`${HERO_HEIGHT} skeleton-shimmer w-full`}
       aria-hidden
     />
   );
@@ -104,7 +104,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
   return (
     <section
-      className={`relative w-full overflow-hidden rounded-[24px] border border-white/[0.1] bg-[#10121a] shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${HERO_HEIGHT}`}
+      className={`relative w-full overflow-hidden bg-[#0b0c10] ${HERO_HEIGHT}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       aria-roledescription="carousel"
@@ -123,20 +123,20 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
         />
       </AnimatePresence>
 
-      {/* Clean cinema gradient overlay */}
+      {/* Clean full-bleed cinema gradient overlay blending into top header & bottom canvas */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(0deg, rgba(11,12,16,0.92) 0%, transparent 50%), linear-gradient(90deg, rgba(11,12,16,0.92) 0%, rgba(11,12,16,0.55) 48%, rgba(11,12,16,0.28) 100%)',
+            'linear-gradient(180deg, rgba(11,12,16,0.68) 0%, transparent 26%, rgba(11,12,16,0.45) 72%, #0b0c10 100%), linear-gradient(90deg, rgba(11,12,16,0.92) 0%, rgba(11,12,16,0.55) 48%, rgba(11,12,16,0.18) 100%)',
         }}
       />
 
-      {/* Left editorial block */}
-      <div className="relative z-10 flex h-full items-end pb-10 lg:items-center lg:pb-0">
+      {/* Inner aligned container */}
+      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-14 pt-20 lg:items-center lg:px-10 lg:pb-10">
         <motion.div
           key={movie.slug}
-          className="w-full max-w-[540px] px-5 lg:px-10"
+          className="w-full max-w-[580px]"
           variants={contentContainer}
           initial="hidden"
           animate="show"
@@ -193,7 +193,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
             <motion.button
               type="button"
-              aria-label={t('favorite')}
+              aria-label="Yêu thích"
               aria-pressed={favorited}
               whileTap={{ scale: 0.88 }}
               onClick={() => toggleFavorite(movie)}
@@ -215,55 +215,55 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
             </motion.button>
           </motion.div>
         </motion.div>
-      </div>
 
-      {/* Right-edge vertical feature queue */}
-      {queue.length > 1 && (
-        <div className="absolute right-5 top-1/2 z-20 hidden w-[230px] -translate-y-1/2 flex-col gap-2 lg:flex">
-          {queue.map((item, i) => {
-            const isActive = i === activeIndex;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                aria-current={isActive}
-                onClick={() => goTo(i)}
-                className={`relative overflow-hidden rounded-xl px-3 py-2.5 text-left transition ${
-                  isActive
-                    ? 'border border-white/25 bg-white/[0.14] backdrop-blur-xl'
-                    : 'border border-white/10 bg-white/[0.05] backdrop-blur-md hover:bg-white/[0.1]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <img
-                    src={item.thumbUrl || item.posterUrl}
-                    alt=""
-                    loading="lazy"
-                    className="h-[30px] w-[48px] shrink-0 rounded object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-white">
-                      {item.name}
-                    </span>
-                    {item.year != null && (
-                      <span className="block text-[11px] tabular-nums text-white/55">
-                        {item.year}
+        {/* Right-edge Liquid Glass feature queue */}
+        {queue.length > 1 && (
+          <div className="hidden w-[250px] shrink-0 flex-col gap-2.5 lg:flex">
+            {queue.map((item, i) => {
+              const isActive = i === activeIndex;
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  aria-current={isActive}
+                  onClick={() => goTo(i)}
+                  className={`relative overflow-hidden rounded-2xl px-3 py-2.5 text-left transition ${
+                    isActive
+                      ? 'liquid-glass border-white/25'
+                      : 'border border-white/10 bg-black/35 backdrop-blur-xl hover:bg-white/[0.12]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <img
+                      src={item.thumbUrl || item.posterUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-[34px] w-[54px] shrink-0 rounded-lg object-cover"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-white">
+                        {item.name}
                       </span>
-                    )}
+                      {item.year != null && (
+                        <span className="block text-[11px] tabular-nums text-white/55">
+                          {item.year}
+                        </span>
+                      )}
+                    </span>
                   </span>
-                </span>
-                {isActive && (
-                  <span
-                    className="absolute bottom-0 left-0 h-[2px] bg-[var(--accent-hover)]"
-                    style={{ width: `${progress * 100}%` }}
-                    aria-hidden
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+                  {isActive && (
+                    <span
+                      className="absolute bottom-0 left-0 h-[2px] bg-[var(--accent-hover)]"
+                      style={{ width: `${progress * 100}%` }}
+                      aria-hidden
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

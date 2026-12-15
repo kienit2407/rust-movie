@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Film, MessageSquare, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { fetchNotifications, isSupabaseConfigured, markNotificationsRead } from '../services/supabaseService';
-import type { CommentNotification } from '../types/movie';
+import {
+  fetchNotifications,
+  isSupabaseConfigured,
+  markNotificationsRead,
+  subscribeNotifications,
+} from '../services/supabaseService';
+import { getLatestMovies } from '../services/tauriApi';
+import type { CommentNotification, MovieSummary } from '../types/movie';
 import { EmptyState } from '../components/StateViews';
 
+type NotifTab = 'comments' | 'movies';
+
 export default function NotificationsPage() {
-  const { user } = useApp();
+  const { user, favorites, watchHistory } = useApp();
+  const [tab, setTab] = useState<NotifTab>('comments');
   const [notifications, setNotifications] = useState<CommentNotification[]>([]);
+  const [latestMovies, setLatestMovies] = useState<MovieSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMovies, setLoadingMovies] = useState(true);
   const [markingRead, setMarkingRead] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadCommentsNotif = useCallback(async () => {
     if (!user || !isSupabaseConfigured) return;
     setLoading(true);
     try {
@@ -26,10 +37,43 @@ export default function NotificationsPage() {
   }, [user]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadCommentsNotif();
+  }, [loadCommentsNotif]);
+
+  // Realtime WebSocket subscription for incoming comment notifications
+  useEffect(() => {
+    if (!user || !isSupabaseConfigured) return;
+    return subscribeNotifications(user.id, (incoming) => {
+      setNotifications((prev) =>
+        prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev],
+      );
+    });
+  }, [user]);
+
+  // Latest movie updates feed
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingMovies(true);
+    void getLatestMovies(1, 16)
+      .then((res) => {
+        if (!cancelled) setLatestMovies(res.items ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setLatestMovies([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMovies(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const trackedSlugs = new Set([
+    ...favorites.map((f) => f.slug),
+    ...watchHistory.map((h) => h.slug),
+  ]);
 
   async function handleMarkAllRead() {
     if (!user) return;
@@ -42,23 +86,23 @@ export default function NotificationsPage() {
     }
   }
 
-  const showEmpty = !user || !isSupabaseConfigured;
+  const showCommentsEmpty = !user || !isSupabaseConfigured;
 
   return (
-    <div className="pt-6 max-w-[920px] mx-auto px-8 pb-16">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-[960px] px-6 pb-16 pt-24 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--fg-strong)]">Thông báo</h1>
-          <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            Bình luận mới và hoạt động liên quan đến phim bạn theo dõi.
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Thông báo</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Phản hồi bình luận trực tuyến và phim mới cập nhật hàng ngày.
           </p>
         </div>
-        {!showEmpty && unreadCount > 0 && (
+        {tab === 'comments' && !showCommentsEmpty && unreadCount > 0 && (
           <button
             type="button"
             onClick={() => void handleMarkAllRead()}
             disabled={markingRead}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--fg-strong)] transition hover:border-[var(--copper)]/60 disabled:opacity-50"
+            className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:bg-white/[0.14] disabled:opacity-50"
           >
             <CheckCheck className="h-4 w-4" />
             {markingRead ? 'Đang đánh dấu…' : 'Đánh dấu đã đọc'}
@@ -66,58 +110,159 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      <div className="mt-8">
-        {showEmpty ? (
-          <EmptyState
-            icon={<Bell className="h-6 w-6" />}
-            title="Chưa có thông báo"
-            description="Thông báo bình luận sẽ xuất hiện ở đây khi bạn đăng nhập bằng Google và bật thông báo cho bộ phim bạn theo dõi."
-          />
-        ) : loading ? (
+      {/* Liquid Glass Segmented Tabs */}
+      <div className="mt-6 inline-flex rounded-full border border-white/10 bg-white/[0.04] p-1">
+        <button
+          type="button"
+          onClick={() => setTab('comments')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            tab === 'comments'
+              ? 'bg-white/[0.14] text-white'
+              : 'text-white/65 hover:text-white'
+          }`}
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+          Bình luận
+          {unreadCount > 0 && (
+            <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('movies')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            tab === 'movies'
+              ? 'bg-white/[0.14] text-white'
+              : 'text-white/65 hover:text-white'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Phim mới cập nhật
+          {latestMovies.length > 0 && (
+            <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] tabular-nums text-white/80">
+              {latestMovies.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className="mt-7">
+        {tab === 'comments' ? (
+          showCommentsEmpty ? (
+            <EmptyState
+              icon={<Bell className="h-6 w-6" />}
+              title="Chưa có thông báo bình luận"
+              description="Đăng nhập bằng Google để nhận thông báo trực tuyến khi có người trả lời hoặc thích bình luận của bạn."
+            />
+          ) : loading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="skeleton-shimmer h-20 rounded-2xl border border-white/10"
+                />
+              ))}
+            </div>
+          ) : notifications.length === 0 ? (
+            <EmptyState
+              icon={<Bell className="h-6 w-6" />}
+              title="Hộp thông báo trống"
+              description="Khi ai đó trả lời hoặc thích bình luận của bạn, thông báo sẽ hiện ngay tại đây."
+            />
+          ) : (
+            <ul className="space-y-3">
+              {notifications.map((n) => (
+                <li key={n.id}>
+                  <Link
+                    to={`/phim/${n.movieSlug}`}
+                    className="liquid-glass-card flex items-start gap-4 rounded-2xl p-4 transition hover:border-[var(--accent)]/50"
+                  >
+                    <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-[var(--accent)]">
+                      <Bell className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                          {n.kind === 'reply'
+                            ? 'Trả lời mới'
+                            : n.kind === 'like'
+                              ? 'Lượt thích mới'
+                              : 'Nhắc đến bạn'}
+                        </span>
+                        {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />}
+                        <span className="ml-auto shrink-0 text-xs text-[var(--text-muted)]">
+                          {new Date(n.createdAt).toLocaleString('vi-VN')}
+                        </span>
+                      </span>
+                      <span className="mt-1 block truncate text-sm text-[var(--text-muted)]">{n.message}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : loadingMovies ? (
           <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
+            {Array.from({ length: 5 }).map((_, i) => (
               <div
                 key={i}
-                className="h-20 animate-pulse rounded-2xl border border-white/10 bg-[var(--bg-surface)]"
+                className="skeleton-shimmer h-20 rounded-2xl border border-white/10"
               />
             ))}
           </div>
-        ) : notifications.length === 0 ? (
+        ) : latestMovies.length === 0 ? (
           <EmptyState
-            icon={<Bell className="h-6 w-6" />}
-            title="Hộp thông báo trống"
-            description="Khi ai đó bình luận về phim bạn theo dõi, thông báo sẽ xuất hiện tại đây."
+            icon={<Film className="h-6 w-6" />}
+            title="Chưa tải được phim mới"
+            description="Vui lòng thử lại sau ít phút."
           />
         ) : (
           <ul className="space-y-3">
-            {notifications.map((n) => (
-              <li key={n.id}>
-                <Link
-                  to={`/phim/${n.movieSlug}`}
-                  className="flex items-start gap-4 rounded-2xl border border-white/10 bg-[var(--bg-surface)] p-4 transition hover:border-[var(--copper)]/50"
-                >
-                  <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-[var(--copper)]">
-                    <Bell className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-[var(--fg-strong)]">
-                        {n.kind === 'reply'
-                          ? 'Trả lời mới'
-                          : n.kind === 'like'
-                            ? 'Lượt thích mới'
-                            : 'Nhắc đến bạn'}
-                      </span>
-                      {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--copper)]" />}
-                      <span className="ml-auto shrink-0 text-xs text-[var(--fg-muted)]">
-                        {new Date(n.createdAt).toLocaleString('vi-VN')}
-                      </span>
-                    </span>
-                    <span className="mt-1 block truncate text-sm text-[var(--fg-muted)]">{n.message}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {latestMovies.map((m) => {
+              const isTracked = trackedSlugs.has(m.slug);
+              return (
+                <li key={m.slug}>
+                  <Link
+                    to={`/phim/${m.slug}`}
+                    className="liquid-glass-card flex items-center gap-4 rounded-2xl p-3.5 transition hover:border-[var(--accent)]/50"
+                  >
+                    <img
+                      src={m.posterUrl || m.thumbUrl}
+                      alt={m.name}
+                      loading="lazy"
+                      className="h-16 w-12 shrink-0 rounded-xl object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-white">
+                          {m.name}
+                        </span>
+                        {isTracked && (
+                          <span className="rounded-full bg-[var(--accent)]/20 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-bright)]">
+                            Đang theo dõi
+                          </span>
+                        )}
+                      </div>
+                      {m.originName && (
+                        <p className="mt-0.5 truncate text-xs text-white/55">{m.originName}</p>
+                      )}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/60">
+                        {m.episodeCurrent && (
+                          <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-white/85">
+                            {m.episodeCurrent}
+                          </span>
+                        )}
+                        {m.quality && <span>{m.quality}</span>}
+                        {m.lang && <span>· {m.lang}</span>}
+                        {m.year != null && <span className="tabular-nums">· {m.year}</span>}
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

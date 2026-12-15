@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
+import { GlassSelect } from '../components/GlassSelect';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
@@ -29,7 +30,7 @@ export default function SearchPage() {
   const sort = searchParams.get('sort') ?? '';
   const year = searchParams.get('year') ?? '';
   const country = searchParams.get('country') ?? '';
-  const genre = searchParams.get('genre') ?? '';
+  const genre = searchParams.get('category') ?? searchParams.get('genre') ?? '';
 
   const [input, setInput] = useState(q);
   const [movies, setMovies] = useState<MovieSummary[]>([]);
@@ -50,8 +51,9 @@ export default function SearchPage() {
       if (sort) params.set('sort', sort);
       if (year) params.set('year', year);
       if (country) params.set('country', country);
-      if (genre) params.set('genre', genre);
+      if (genre) params.set('category', genre);
       params.set('page', String(page));
+      params.set('limit', String(PAGE_SIZE));
       const res = await searchMovies(q, params.toString());
       setMovies(res.items);
       setTotal(res.pagination.totalItems);
@@ -83,7 +85,7 @@ export default function SearchPage() {
     if (sort) next.set('sort', sort);
     if (year) next.set('year', year);
     if (country) next.set('country', country);
-    if (genre) next.set('genre', genre);
+    if (genre) next.set('category', genre);
     setSearchParams(next);
     addSearchHistory(trimmed);
   };
@@ -94,12 +96,12 @@ export default function SearchPage() {
     const next = new URLSearchParams(searchParams);
     next.set('page', String(p));
     setSearchParams(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('app-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="pt-6 max-w-[1680px] mx-auto px-8 lg:px-12 pb-16">
-      <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
+      <div className="relative z-30 mx-auto max-w-3xl">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -123,55 +125,43 @@ export default function SearchPage() {
           </button>
         </form>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <select
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <GlassSelect
+            ariaLabel="Sắp xếp"
             value={sort}
-            onChange={(e) => updateParam('sort', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Sắp xếp</option>
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => updateParam('sort', v)}
+            options={[
+              { value: '', label: 'Sắp xếp' },
+              ...SORTS.map((s) => ({ value: s.value, label: s.label })),
+            ]}
+          />
+          <GlassSelect
+            ariaLabel="Lọc theo năm"
             value={year}
-            onChange={(e) => updateParam('year', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Mọi năm</option>
-            {YEARS.map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => updateParam('year', v)}
+            options={[
+              { value: '', label: 'Mọi năm' },
+              ...YEARS.map((y) => ({ value: String(y), label: String(y) })),
+            ]}
+          />
+          <GlassSelect
+            ariaLabel="Lọc theo quốc gia"
             value={country}
-            onChange={(e) => updateParam('country', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Tất cả quốc gia</option>
-            {countries.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => updateParam('country', v)}
+            options={[
+              { value: '', label: 'Tất cả quốc gia' },
+              ...countries.map((c) => ({ value: c.slug, label: c.name })),
+            ]}
+          />
+          <GlassSelect
+            ariaLabel="Lọc theo thể loại"
             value={genre}
-            onChange={(e) => updateParam('genre', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Tất cả thể loại</option>
-            {genres.map((g) => (
-              <option key={g.slug} value={g.slug}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => updateParam('category', v)}
+            options={[
+              { value: '', label: 'Tất cả thể loại' },
+              ...genres.map((g) => ({ value: g.slug, label: g.name })),
+            ]}
+          />
         </div>
 
         {searchHistory.length > 0 && (
@@ -210,7 +200,7 @@ export default function SearchPage() {
         )}
       </div>
 
-      <div className="mt-12">
+      <div className="relative z-10 mt-12">
         {q && loading && <GridSkeleton count={18} />}
 
         {q && !loading && error && (

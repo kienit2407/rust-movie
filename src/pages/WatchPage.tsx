@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Flag, Heart, Keyboard, Play } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { FEEDBACK_MAILTO, getMovieDetail, getMoviesByFilter, openExternalUrl } from "../services/tauriApi";
+import { getMovieDetail, getMoviesByFilter, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import VideoPlayer from "../components/VideoPlayer";
@@ -154,7 +154,7 @@ export default function WatchPage() {
     );
 
   return (
-    <div className="min-h-screen bg-[#0b0c10]">
+    <div className="min-h-screen bg-[#0b0c10] pt-16">
       {/* Breadcrumb bar */}
       <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 backdrop-blur">
         <div className="mx-auto flex max-w-[1540px] items-center gap-4 px-6 py-3 lg:px-10">
@@ -270,7 +270,12 @@ export default function WatchPage() {
 
             <button
               type="button"
-              onClick={() => openExternalUrl(FEEDBACK_MAILTO)}
+              onClick={() =>
+                void openFeedbackGmail({
+                  movieName: movie.name,
+                  movieSlug: movie.slug,
+                })
+              }
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent-bright)]"
             >
               <Flag className="h-3.5 w-3.5" /> Báo lỗi / Góp ý

@@ -26,6 +26,38 @@ export const FEEDBACK_EMAIL = "trungkien24072005@gmail.com";
 export const FEEDBACK_MAILTO =
   "mailto:trungkien24072005@gmail.com?subject=Rust%20Movie%20-%20%C4%90%C3%B3ng%20g%C3%B3p%20%C3%BD%20ki%E1%BA%BFn";
 
+export function buildFeedbackGmailUrl(context?: {
+  movieName?: string;
+  movieSlug?: string;
+}): string {
+  const subject = context?.movieName
+    ? `Rust Movie - Báo lỗi / Góp ý: ${context.movieName}`
+    : "Rust Movie - Đóng góp ý kiến";
+  const bodyLines = context?.movieName
+    ? [
+        `Phim: ${context.movieName}`,
+        context.movieSlug ? `Slug: ${context.movieSlug}` : "",
+        "Mô tả vấn đề / góp ý của bạn:",
+        "",
+      ].filter(Boolean)
+    : ["Nội dung góp ý / báo lỗi cho Rust Movie:", ""];
+  const params = new URLSearchParams({
+    view: "cm",
+    fs: "1",
+    to: FEEDBACK_EMAIL,
+    su: subject,
+    body: bodyLines.join("\n"),
+  });
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
+export function openFeedbackGmail(context?: {
+  movieName?: string;
+  movieSlug?: string;
+}): Promise<void> {
+  return openExternalUrl(buildFeedbackGmailUrl(context));
+}
+
 const KKPHIM_API = "https://phimapi.com";
 const KKPHIM_IMG_FALLBACK = "https://phimimg.com";
 
@@ -88,9 +120,11 @@ interface RawMovie {
   director?: string[] | string;
   category?: RawTaxonomy[] | string[];
   country?: RawTaxonomy[] | string[];
+  tmdb?: { vote_average?: number | string | null };
   tmdb_rating?: number | string | null;
   tmdbRating?: number | string | null;
   imdb_id?: string | null;
+  type?: string;
   episodes?: RawEpisodeServer[];
 }
 
@@ -115,18 +149,26 @@ interface RawEpisodeServer {
 interface RawPagination {
   topPage?: number;
   pageLimit?: number;
+  totalItemsPerPage?: number;
+  total_items_per_page?: number;
   totalPages?: number;
+  total_pages?: number;
   totalItems?: number;
+  total_items?: number;
   currentPage?: number;
+  current_page?: number;
   page?: number;
 }
 
 interface RawListResponse {
   appTitle?: string;
   titlePage?: string;
+  APP_DOMAIN_CDN_IMAGE?: string;
   items?: RawMovie[];
   pagination?: RawPagination;
   data?: {
+    titlePage?: string;
+    APP_DOMAIN_CDN_IMAGE?: string;
     items?: RawMovie[];
     params?: { pagination?: RawPagination };
   };
@@ -154,28 +196,32 @@ function toTaxonomyItems(raw: RawTaxonomy[] | string[] | undefined): TaxonomyIte
   });
 }
 
-function toSummary(raw: RawMovie): MovieSummary {
+function toSummary(raw: RawMovie, domain?: string): MovieSummary {
   return {
     id: raw._id ?? raw.id ?? raw.slug ?? "",
     name: raw.name ?? "",
     slug: raw.slug ?? "",
     originName: raw.origin_name ?? raw.originName ?? "",
-    posterUrl: normalizeImageUrl(raw.poster_url ?? raw.posterUrl),
-    thumbUrl: normalizeImageUrl(raw.thumb_url ?? raw.thumbUrl),
+    posterUrl: normalizeImageUrl(raw.poster_url ?? raw.posterUrl, domain),
+    thumbUrl: normalizeImageUrl(raw.thumb_url ?? raw.thumbUrl, domain),
     year: asNumber(raw.year),
     quality: raw.quality ?? "",
     lang: raw.lang ?? "",
     episodeCurrent: raw.episode_current ?? raw.episodeCurrent ?? "",
     time: raw.time ?? "",
-    movieType: raw.movie_type ?? raw.movieType ?? "",
-    tmdbRating: asNumber(raw.tmdb_rating ?? raw.tmdbRating),
+    movieType: raw.movie_type ?? raw.movieType ?? raw.type ?? "",
+    tmdbRating: asNumber(raw.tmdb?.vote_average ?? raw.tmdb_rating ?? raw.tmdbRating),
     category: toTaxonomyItems(raw.category),
     country: toTaxonomyItems(raw.country),
   };
 }
 
-function toDetail(raw: RawMovie, topLevelEpisodes?: RawEpisodeServer[]): MovieDetail {
-  const base = toSummary(raw);
+function toDetail(
+  raw: RawMovie,
+  topLevelEpisodes?: RawEpisodeServer[],
+  domain?: string,
+): MovieDetail {
+  const base = toSummary(raw, domain);
   const episodes: RawEpisodeServer[] = topLevelEpisodes ?? raw.episodes ?? [];
   const rawTrailer = raw.trailer_url ?? raw.trailerUrl ?? "";
   return {
@@ -202,26 +248,45 @@ function toDetail(raw: RawMovie, topLevelEpisodes?: RawEpisodeServer[]): MovieDe
 }
 
 function toPagination(raw: RawPagination | undefined): Pagination {
-  const totalItems = raw?.totalItems ?? 0;
-  const perPage = raw?.pageLimit ?? 24;
+  const totalItems = raw?.totalItems ?? raw?.total_items ?? 0;
+  const perPage =
+    raw?.totalItemsPerPage ?? raw?.total_items_per_page ?? raw?.pageLimit ?? 24;
   const computedPages = perPage > 0 ? Math.ceil(totalItems / perPage) : 1;
   return {
     totalItems,
     totalItemsPerPage: perPage,
-    currentPage: raw?.currentPage ?? raw?.page ?? raw?.topPage ?? 1,
-    totalPages: raw?.totalPages || computedPages || 1,
+    currentPage: raw?.currentPage ?? raw?.current_page ?? raw?.page ?? raw?.topPage ?? 1,
+    totalPages: raw?.totalPages || raw?.total_pages || computedPages || 1,
   };
 }
 
 /** Accepts both v3 (top-level items/pagination) and v1 (data.items/data.params.pagination). */
 function toListResponse(raw: RawListResponse, titlePage: string): MovieListResponse {
+  const domain = raw.APP_DOMAIN_CDN_IMAGE ?? raw.data?.APP_DOMAIN_CDN_IMAGE;
   const items = raw.items ?? raw.data?.items ?? [];
   const pagination = raw.pagination ?? raw.data?.params?.pagination;
   return {
-    titlePage: raw.titlePage ?? raw.appTitle ?? titlePage,
-    items: items.map(toSummary),
+    titlePage: raw.data?.titlePage ?? raw.titlePage ?? raw.appTitle ?? titlePage,
+    items: items.map((item) => toSummary(item, domain)),
     pagination: toPagination(pagination),
   };
+}
+
+function mapSortAlias(sort: string | null): { sortField?: string; sortType?: string } {
+  if (!sort) return {};
+  switch (sort) {
+    case "newest":
+    case "modified.time":
+      return { sortField: "modified.time", sortType: "desc" };
+    case "year":
+      return { sortField: "year", sortType: "desc" };
+    case "view":
+      return { sortField: "_id", sortType: "desc" };
+    case "rating":
+      return { sortField: "modified.time", sortType: "desc" };
+    default:
+      return { sortField: sort };
+  }
 }
 
 function parseFilterInput(query?: FilterQuery | string): FilterQuery {
@@ -233,15 +298,16 @@ function parseFilterInput(query?: FilterQuery | string): FilterQuery {
   if (Number.isFinite(page) && page > 0) out.page = page;
   const limit = Number(sp.get("limit"));
   if (Number.isFinite(limit) && limit > 0) out.limit = limit;
-  const sf = sp.get("sort_field") ?? sp.get("sortField");
+  const sortAlias = mapSortAlias(sp.get("sort"));
+  const sf = sp.get("sort_field") ?? sp.get("sortField") ?? sortAlias.sortField;
   if (sf) out.sortField = sf;
-  const st = sp.get("sort_type") ?? sp.get("sortType");
+  const st = sp.get("sort_type") ?? sp.get("sortType") ?? sortAlias.sortType;
   if (st) out.sortType = st;
-  const sl = sp.get("sort_lang") ?? sp.get("sortLang");
+  const sl = sp.get("sort_lang") ?? sp.get("sortLang") ?? sp.get("language");
   if (sl) out.sortLang = sl;
   const country = sp.get("country");
   if (country) out.country = country;
-  const category = sp.get("category");
+  const category = sp.get("category") ?? sp.get("genre");
   if (category) out.category = category;
   const year = sp.get("year");
   if (year) out.year = year;
@@ -324,28 +390,41 @@ export function getMovieDetail(slug: string): Promise<MovieDetail> {
       .then(async (response) => {
         if (!response.ok) throw new Error(`KKPhim detail failed (${response.status})`);
         const raw = (await response.json()) as {
+          APP_DOMAIN_CDN_IMAGE?: string;
           movie?: RawMovie;
           episodes?: RawEpisodeServer[];
         };
         if (!raw.movie) throw new Error(`KKPhim detail missing movie for ${slug}`);
-        return toDetail(raw.movie, raw.episodes);
+        return toDetail(raw.movie, raw.episodes, raw.APP_DOMAIN_CDN_IMAGE);
       });
   }
   return invoke<MovieDetail>("get_movie_detail", { slug });
+}
+
+function extractTaxonomyArray(
+  data: RawTaxonomy[] | { items?: RawTaxonomy[]; data?: { items?: RawTaxonomy[] } },
+): TaxonomyItem[] {
+  const arr = Array.isArray(data)
+    ? data
+    : (data.items ?? data.data?.items ?? []);
+  return arr
+    .filter((item) => Boolean(item.name && item.slug))
+    .map((item) => ({
+      id: item._id ?? item.id ?? "",
+      name: item.name ?? "",
+      slug: item.slug ?? "",
+    }));
 }
 
 export function getGenres(): Promise<TaxonomyItem[]> {
   if (!isTauriRuntime()) {
     return fetch(`${KKPHIM_API}/the-loai`, { headers: { Accept: "application/json" } })
       .then(async (res) => {
-        if (!res.ok) return [];
-        const data = (await res.json()) as RawTaxonomy[] | { items?: RawTaxonomy[] };
-        const arr = Array.isArray(data) ? data : (data.items ?? []);
-        return arr.map((item) => ({
-          id: item._id ?? item.id ?? "",
-          name: item.name ?? "",
-          slug: item.slug ?? "",
-        }));
+        if (!res.ok) throw new Error(`KKPhim genres failed (${res.status})`);
+        const data = (await res.json()) as
+          | RawTaxonomy[]
+          | { items?: RawTaxonomy[]; data?: { items?: RawTaxonomy[] } };
+        return extractTaxonomyArray(data);
       });
   }
   return invoke<TaxonomyItem[]>("get_genres");
@@ -355,14 +434,11 @@ export function getCountries(): Promise<TaxonomyItem[]> {
   if (!isTauriRuntime()) {
     return fetch(`${KKPHIM_API}/quoc-gia`, { headers: { Accept: "application/json" } })
       .then(async (res) => {
-        if (!res.ok) return [];
-        const data = (await res.json()) as RawTaxonomy[] | { items?: RawTaxonomy[] };
-        const arr = Array.isArray(data) ? data : (data.items ?? []);
-        return arr.map((item) => ({
-          id: item._id ?? item.id ?? "",
-          name: item.name ?? "",
-          slug: item.slug ?? "",
-        }));
+        if (!res.ok) throw new Error(`KKPhim countries failed (${res.status})`);
+        const data = (await res.json()) as
+          | RawTaxonomy[]
+          | { items?: RawTaxonomy[]; data?: { items?: RawTaxonomy[] } };
+        return extractTaxonomyArray(data);
       });
   }
   return invoke<TaxonomyItem[]>("get_countries");
@@ -579,9 +655,9 @@ export function getStorageStats(): Promise<StorageStats> {
   return invoke<StorageStats>("get_storage_stats");
 }
 
-export function startOAuthListener(): Promise<void> {
-  if (!isTauriRuntime()) return Promise.resolve();
-  return invoke<void>("start_oauth_listener");
+export function startOAuthListener(): Promise<string> {
+  if (!isTauriRuntime()) return Promise.resolve("");
+  return invoke<string>("start_oauth_listener");
 }
 
 export function getPlatformInfo(): Promise<PlatformInfo> {

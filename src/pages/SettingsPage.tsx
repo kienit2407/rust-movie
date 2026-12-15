@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Copy,
   Database,
   ExternalLink,
   Github,
@@ -16,7 +17,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SUPPORTED_LOCALES, useI18n } from '../i18n';
-import { clearApiCache, getStorageStats, openExternalUrl, FEEDBACK_MAILTO } from '../services/tauriApi';
+import {
+  clearApiCache,
+  FEEDBACK_EMAIL,
+  FEEDBACK_MAILTO,
+  getStorageStats,
+  openExternalUrl,
+  openFeedbackGmail,
+} from '../services/tauriApi';
 import type { StorageStats } from '../types/movie';
 import { formatBytes } from '../utils/format';
 
@@ -25,7 +33,7 @@ const SPEED_OPTIONS = ['0.75x', '1x', '1.25x', '1.5x'] as const;
 
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-[var(--bg-surface)]">
+    <section className="liquid-glass-card rounded-3xl">
       <header className="flex items-center gap-2 border-b border-white/10 px-6 py-4">
         <span className="text-[var(--accent)]">{icon}</span>
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
@@ -131,7 +139,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="pt-6 max-w-[980px] mx-auto px-8 pb-16 space-y-6">
+    <div className="mx-auto max-w-[980px] space-y-6 px-6 pb-16 pt-24 lg:px-8">
       <div>
         <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t("desktopSettings")}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("desktopSettingsSubtitle")}</p>
@@ -333,20 +341,43 @@ export default function SettingsPage() {
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => void openExternalUrl('https://github.com/kienit2407/rust-movie')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+                onClick={() => void openFeedbackGmail()}
+                className="cta-copper inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition hover:brightness-110"
               >
-                <Github className="h-4 w-4" />
-                GitHub Repo
-                <ExternalLink className="h-3 w-3 opacity-60" />
+                <Mail className="h-4 w-4" />
+                Gửi qua Gmail Web
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(FEEDBACK_EMAIL);
+                    showToast(`Đã sao chép ${FEEDBACK_EMAIL}`);
+                  } catch {
+                    showToast('Không sao chép được địa chỉ email.', 'error');
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+              >
+                <Copy className="h-4 w-4" />
+                Sao chép email
               </button>
               <button
                 type="button"
                 onClick={() => void openExternalUrl(FEEDBACK_MAILTO)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition hover:border-white/30 hover:text-[var(--text-primary)]"
               >
                 <Mail className="h-4 w-4" />
-                {t("desktopFeedbackButton")}
+                Mở ứng dụng Mail
+              </button>
+              <button
+                type="button"
+                onClick={() => void openExternalUrl('https://github.com/kienit2407/rust-movie')}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+              >
+                <Github className="h-4 w-4" />
+                GitHub Repo
+                <ExternalLink className="h-3 w-3 opacity-60" />
               </button>
             </div>
           </div>

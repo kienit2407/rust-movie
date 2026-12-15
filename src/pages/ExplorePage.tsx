@@ -4,8 +4,9 @@ import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Film, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getMoviesByFilter } from '../services/tauriApi';
-import type { MovieSummary } from '../types/movie';
+import type { MovieSummary, TaxonomyItem } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
+import { GlassSelect } from '../components/GlassSelect';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
@@ -24,18 +25,57 @@ const SORTS = [
   { value: 'year', label: 'Năm phát hành' },
 ];
 
-function titleFor(filterType: string | undefined, slug: string | undefined): string {
-  const s = decodeURIComponent(slug ?? '');
-  switch (filterType) {
-    case 'genre':
-      return s;
-    case 'country':
-      return s;
-    case 'year':
-      return `Phim năm ${s}`;
-    default:
-      return s || 'Khám phá';
+const LIST_LABELS: Record<string, string> = {
+  'phim-le': 'Phim Lẻ',
+  'phim-bo': 'Phim Bộ',
+  'hoat-hinh': 'Hoạt Hình',
+  'tv-shows': 'TV Shows',
+  'phim-vietsub': 'Phim Vietsub',
+  'phim-thuyet-minh': 'Phim Thuyết Minh',
+  'phim-long-tieng': 'Phim Lồng Tiếng',
+};
+
+function prettifySlug(raw: string): string {
+  return raw
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function resolvePageTitle(
+  filterType: string | undefined,
+  slug: string | undefined,
+  apiTitle: string,
+  genres: TaxonomyItem[],
+  countries: TaxonomyItem[],
+): string {
+  const s = decodeURIComponent(slug ?? '').trim();
+  const cleanApiTitle = apiTitle.trim();
+  // Resolve from the locally cached taxonomy first so the title is stable and never
+  // flips between two different strings when the API response arrives.
+  if (filterType === 'genre') {
+    const found = genres.find((g) => g.slug === s);
+    if (found) return found.name;
   }
+  if (filterType === 'country') {
+    const found = countries.find((c) => c.slug === s);
+    if (found) return found.name;
+  }
+  if (filterType === 'year') {
+    return `Phim năm ${s}`;
+  }
+  if (filterType === 'list' && s in LIST_LABELS) {
+    return LIST_LABELS[s];
+  }
+  if (cleanApiTitle && cleanApiTitle.toLowerCase() !== s.toLowerCase()) {
+    return cleanApiTitle;
+  }
+  return s ? prettifySlug(s) : 'Khám phá';
+}
+
+function scrollCanvasTop() {
+  document.getElementById('app-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export default function ExplorePage() {
@@ -45,13 +85,15 @@ export default function ExplorePage() {
 
   const page = Math.max(1, Number(searchParams.get('page') ?? '1'));
   const country = searchParams.get('country') ?? '';
-  const genre = searchParams.get('genre') ?? '';
+  const genre = searchParams.get('category') ?? searchParams.get('genre') ?? '';
   const year = searchParams.get('year') ?? '';
-  const language = searchParams.get('language') ?? '';
+  const language = searchParams.get('sort_lang') ?? searchParams.get('language') ?? '';
   const sort = searchParams.get('sort') ?? 'newest';
 
   const [movies, setMovies] = useState<MovieSummary[]>([]);
+  const [apiTitle, setApiTitle] = useState('');
   const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -61,14 +103,23 @@ export default function ExplorePage() {
     try {
       const params = new URLSearchParams();
       if (country) params.set('country', country);
-      if (genre) params.set('genre', genre);
+      if (genre) params.set('category', genre);
       if (year) params.set('year', year);
-      if (language) params.set('language', language);
-      if (sort && sort !== 'newest') params.set('sort', sort);
+      if (language) params.set('sort_lang', language);
+      if (sort) params.set('sort', sort);
       params.set('page', String(page));
+      params.set('limit', String(PAGE_SIZE));
       const res = await getMoviesByFilter(filterType ?? 'list', slug ?? '', params.toString());
       setMovies(res.items);
+      setApiTitle(res.titlePage ?? '');
       setTotal(res.pagination.totalItems);
+      setTotalPages(
+        Math.max(
+          1,
+          res.pagination.totalPages ||
+            Math.ceil((res.pagination.totalItems || res.items.length) / PAGE_SIZE),
+        ),
+      );
     } catch {
       setError(true);
     } finally {
@@ -82,6 +133,8 @@ export default function ExplorePage() {
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
+    if (key === 'category') next.delete('genre');
+    if (key === 'sort_lang') next.delete('language');
     if (value) next.set(key, value);
     else next.delete(key);
     if (key !== 'page') next.delete('page');
@@ -92,95 +145,92 @@ export default function ExplorePage() {
     const next = new URLSearchParams(searchParams);
     next.set('page', String(p));
     setSearchParams(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollCanvasTop();
   };
 
   const resetFilters = () => {
     setSearchParams(new URLSearchParams());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollCanvasTop();
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const hasFilters = Boolean(country || genre || year || language || sort !== 'newest');
+  const heading = resolvePageTitle(filterType, slug, apiTitle, genres, countries);
 
   return (
-    <div className="pt-6 max-w-[1680px] mx-auto px-8 lg:px-12 pb-16">
-      <header className="mb-8">
-        <h1 className="font-display text-3xl font-bold text-white">{titleFor(filterType, slug)}</h1>
+    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
+      <header className="relative z-30 mb-8 rounded-3xl p-6">
+        <div className="liquid-glass-card pointer-events-none absolute inset-0 rounded-3xl" aria-hidden="true" />
+        <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+            {heading}
+          </h1>
+          {!loading && !error && total > 0 && (
+            <span className="tabular-nums text-xs text-[var(--text-muted)]">
+              {total.toLocaleString('vi-VN')} phim
+            </span>
+          )}
+        </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <select
-            value={country}
-            onChange={(e) => updateParam('country', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Tất cả quốc gia</option>
-            {countries.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <div className="relative z-20 mt-5 flex flex-wrap items-center gap-2.5">
+          {filterType !== 'country' && (
+            <GlassSelect
+              ariaLabel="Lọc theo quốc gia"
+              value={country}
+              onChange={(v) => updateParam('country', v)}
+              options={[
+                { value: '', label: 'Tất cả quốc gia' },
+                ...countries.map((c) => ({ value: c.slug, label: c.name })),
+              ]}
+            />
+          )}
 
-          <select
-            value={genre}
-            onChange={(e) => updateParam('genre', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Tất cả thể loại</option>
-            {genres.map((g) => (
-              <option key={g.slug} value={g.slug}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+          {filterType !== 'genre' && (
+            <GlassSelect
+              ariaLabel="Lọc theo thể loại"
+              value={genre}
+              onChange={(v) => updateParam('category', v)}
+              options={[
+                { value: '', label: 'Tất cả thể loại' },
+                ...genres.map((g) => ({ value: g.slug, label: g.name })),
+              ]}
+            />
+          )}
 
-          <select
+          <GlassSelect
+            ariaLabel="Lọc theo năm"
             value={year}
-            onChange={(e) => updateParam('year', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Mọi năm</option>
-            {YEARS.map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => updateParam('year', v)}
+            options={[
+              { value: '', label: 'Mọi năm' },
+              ...YEARS.map((y) => ({ value: String(y), label: String(y) })),
+            ]}
+          />
 
-          <select
+          <GlassSelect
+            ariaLabel="Lọc theo ngôn ngữ"
             value={language}
-            onChange={(e) => updateParam('language', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            <option value="">Mọi ngôn ngữ</option>
-            {LANGUAGES.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => updateParam('sort_lang', v)}
+            options={[
+              { value: '', label: 'Mọi ngôn ngữ' },
+              ...LANGUAGES.map((l) => ({ value: l.value, label: l.label })),
+            ]}
+          />
 
-          <select
+          <GlassSelect
+            ariaLabel="Sắp xếp"
             value={sort}
-            onChange={(e) => updateParam('sort', e.target.value)}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white"
-          >
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => updateParam('sort', v)}
+            options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
+          />
 
           {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-white/70 transition hover:border-white/30 hover:text-white"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-sm text-white/75 transition hover:border-white/30 hover:text-white"
             >
               <RotateCcw className="h-4 w-4" />
-              Reset Filters
+              Đặt lại bộ lọc
             </button>
           )}
         </div>
@@ -202,10 +252,10 @@ export default function ExplorePage() {
             initial="hidden"
             animate="show"
             variants={{ show: { transition: { staggerChildren: 0.03 } } }}
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5"
+            className="relative z-10 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
           >
             {movies.map((m) => (
-              <MovieCardPortrait key={m.id} movie={m} />
+              <MovieCardPortrait key={m.slug || m.id} movie={m} />
             ))}
           </motion.div>
 
@@ -215,21 +265,21 @@ export default function ExplorePage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => goToPage(page - 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80 transition enabled:hover:border-white/30 enabled:hover:text-white disabled:opacity-40"
+                className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm text-white/85 transition enabled:hover:bg-white/[0.14] disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
-                Prev
+                Trang trước
               </button>
-              <span className="tabular-nums text-sm text-white/60">
-                Page {page} / {totalPages}
+              <span className="tabular-nums text-sm text-white/65">
+                Trang {page} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => goToPage(page + 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80 transition enabled:hover:border-white/30 enabled:hover:text-white disabled:opacity-40"
+                className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm text-white/85 transition enabled:hover:bg-white/[0.14] disabled:opacity-40"
               >
-                Next
+                Trang sau
                 <ChevronRight className="h-4 w-4" />
               </button>
             </nav>

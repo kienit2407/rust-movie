@@ -120,9 +120,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) void video.play(); else video.pause();
-    showOsd(video.paused ? t("player.play") : t("player.pause"));
     pokeUi();
-  }, [pokeUi, showOsd, t]);
+  }, [pokeUi]);
 
   const seekBy = useCallback((deltaSec: number) => {
     const video = videoRef.current;
@@ -251,7 +250,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         {osd && (
           <motion.div key={osd.id} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#07080b]/80 px-5 py-2.5 text-sm font-semibold text-[#e85d3a] tabular-nums backdrop-blur-md">
+            className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 rounded-full bg-[#07080b]/80 px-5 py-2 text-sm font-semibold text-[#e85d3a] tabular-nums backdrop-blur-md">
             {osd.text}
           </motion.div>
         )}
@@ -259,18 +258,31 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
       <AnimatePresence>
         {uiVisible && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col justify-between">
-            <div className="flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 py-3">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+            <div className="pointer-events-auto flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">{title}</p>
                 <p className="text-xs text-white/50">{episodeLabel}</p>
               </div>
-              <button onClick={() => setUseEmbed(true)} className={`rounded-lg px-3 py-1.5 text-xs text-white/80 hover:text-white ${ctrlBg}`}>
-                {t("player.embed")}
+            </div>
+
+            {/* Center Play / Pause button */}
+            <div className="flex flex-1 items-center justify-center">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={playing ? "Tạm dừng" : "Phát"}
+                className="liquid-glass-pill pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-150 hover:scale-105 hover:bg-white/[0.16] active:scale-95"
+              >
+                {playing ? (
+                  <Pause size={28} fill="currentColor" />
+                ) : (
+                  <Play size={28} fill="currentColor" className="translate-x-0.5" />
+                )}
               </button>
             </div>
 
-            <div className="bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8">
+            <div className="pointer-events-auto bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8">
               <div
                 onPointerDown={(e) => {
                   const track = e.currentTarget;

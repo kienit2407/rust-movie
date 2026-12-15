@@ -1,10 +1,10 @@
 import type { JSX } from 'react';
-import { Mail } from 'lucide-react';
+import { Copy, Mail } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';
-import { FEEDBACK_MAILTO, openExternalUrl } from '../services/tauriApi';
+import { FEEDBACK_EMAIL, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
 
 const GITHUB_URL = 'https://github.com/kienit2407/rust-movie';
-const FEEDBACK_EMAIL = 'trungkien24072005@gmail.com';
 
 function ShortcutHint({ keys, label }: { keys: string; label: string }): JSX.Element {
   return (
@@ -19,6 +19,7 @@ function ShortcutHint({ keys, label }: { keys: string; label: string }): JSX.Ele
 
 export default function AppFooter(): JSX.Element {
   const { locale, setLocale } = useI18n();
+  const { showToast } = useApp();
 
   return (
     <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-void)]/60">
@@ -68,12 +69,29 @@ export default function AppFooter(): JSX.Element {
 
           <button
             type="button"
-            title={FEEDBACK_EMAIL}
-            onClick={() => void openExternalUrl(FEEDBACK_MAILTO)}
+            title={`Gửi góp ý qua Gmail tới ${FEEDBACK_EMAIL}`}
+            onClick={() => void openFeedbackGmail()}
             className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-white/10"
           >
             <Mail size={13} aria-hidden="true" />
             Đóng góp ý kiến
+          </button>
+
+          <button
+            type="button"
+            title={`Sao chép ${FEEDBACK_EMAIL}`}
+            aria-label="Sao chép email góp ý"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(FEEDBACK_EMAIL);
+                showToast(`Đã sao chép ${FEEDBACK_EMAIL}`);
+              } catch {
+                showToast('Không sao chép được email.', 'error');
+              }
+            }}
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/5 text-[var(--text-muted)] transition hover:bg-white/10 hover:text-[var(--text-primary)]"
+          >
+            <Copy size={12} aria-hidden="true" />
           </button>
         </div>
       </div>

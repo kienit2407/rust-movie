@@ -32,8 +32,11 @@ pub fn normalize_image_url(raw: &str, domain: Option<&str>) -> String {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaxonomyItem {
+    #[serde(alias = "_id", default)]
     pub id: String,
+    #[serde(default)]
     pub name: String,
+    #[serde(default)]
     pub slug: String,
 }
 
@@ -323,5 +326,14 @@ mod tests {
         assert!(json.contains("\"name\""));
         let back: TaxonomyItem = serde_json::from_str(&json).unwrap();
         assert_eq!(back.slug, "hanh-dong");
+    }
+
+    #[test]
+    fn taxonomy_item_accepts_underscore_id() {
+        let raw = r#"{"_id":"abc123","name":"Âu Mỹ","slug":"au-my"}"#;
+        let item: TaxonomyItem = serde_json::from_str(raw).unwrap();
+        assert_eq!(item.id, "abc123");
+        assert_eq!(item.name, "Âu Mỹ");
+        assert_eq!(item.slug, "au-my");
     }
 }
