@@ -20,12 +20,8 @@ concurrency:
 
 jobs:
   macos:
-    name: macOS (${{ matrix.arch }})
+    name: macOS (aarch64 + x86_64)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [aarch64, x86_64]
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -46,13 +42,13 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.arch }}-apple-darwin
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: macos-${{ matrix.arch }}
+          key: macos-universal
 
       - uses: actions/setup-node@v4
         with:
@@ -63,49 +59,53 @@ jobs:
         run: npm ci
 
       - name: Run Rust tests (Apple Silicon)
-        if: matrix.arch == 'aarch64'
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       # Build only the .app bundle so Tauri never invokes Finder/AppleScript on headless runners.
-      - name: Build Tauri .app (${{ matrix.arch }})
-        run: npx tauri build --target ${{ matrix.arch }}-apple-darwin --bundles app --config macos/tauri.macos.conf.json
+      - name: Build Tauri .app (aarch64 & x86_64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx tauri build --target aarch64-apple-darwin --bundles app --config macos/tauri.macos.conf.json
+          npx tauri build --target x86_64-apple-darwin --bundles app --config macos/tauri.macos.conf.json
 
       # Package DMG via hdiutil (with retry for runner "Resource busy") + portable zip via ditto,
       # matching the proven ytm-rs macOS release pipeline.
       - name: Package DMG and portable zip
         shell: bash
         env:
-          ARCH: ${{ matrix.arch }}
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
-          APP_SRC="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos/Rust Movie.app"
-          [ -d "$APP_SRC" ] || { echo "Missing .app bundle at $APP_SRC"; exit 1; }
+          for ARCH in aarch64 x86_64; do
+            APP_SRC="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos/Rust Movie.app"
+            [ -d "$APP_SRC" ] || { echo "Missing .app bundle at $APP_SRC"; exit 1; }
 
-          STAGE="out/dmg-${ARCH}"
-          DMG="out/rust-movie-${VERSION}-macos-${ARCH}.dmg"
-          mkdir -p "$STAGE"
-          cp -R "$APP_SRC" "$STAGE/"
-          ln -s /Applications "$STAGE/Applications"
+            STAGE="out/dmg-${ARCH}"
+            DMG="out/rust-movie-${VERSION}-macos-${ARCH}.dmg"
+            mkdir -p "$STAGE"
+            cp -R "$APP_SRC" "$STAGE/"
+            ln -s /Applications "$STAGE/Applications"
 
-          for try in 1 2 3; do
-            hdiutil create -volname "Rust Movie" -srcfolder "$STAGE" -ov -format UDZO "$DMG" && break
-            sleep 10
+            for try in 1 2 3; do
+              hdiutil create -volname "Rust Movie" -srcfolder "$STAGE" -ov -format UDZO "$DMG" && break
+              sleep 10
+            done
+            [ -f "$DMG" ]
+
+            PORTABLE_DIR="out/rust-movie-portable-${VERSION}-macos-${ARCH}"
+            mkdir -p "$PORTABLE_DIR"
+            cp -R "$APP_SRC" "$PORTABLE_DIR/"
+            cp README.md LICENSE "$PORTABLE_DIR/"
+            ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
           done
-          [ -f "$DMG" ]
-
-          PORTABLE_DIR="out/rust-movie-portable-${VERSION}-macos-${ARCH}"
-          mkdir -p "$PORTABLE_DIR"
-          cp -R "$APP_SRC" "$PORTABLE_DIR/"
-          cp README.md LICENSE "$PORTABLE_DIR/"
-          ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-${{ matrix.arch }}
+          name: macos-all
           path: |
-            out/rust-movie-*-macos-${{ matrix.arch }}.dmg
-            out/rust-movie-portable-*-macos-${{ matrix.arch }}.zip
+            out/rust-movie-*-macos-*.dmg
+            out/rust-movie-portable-*-macos-*.zip
           if-no-files-found: error
 
   windows:
@@ -139,12 +139,19 @@ jobs:
       - name: Build Windows installers
         run: npx tauri build --target x86_64-pc-windows-msvc --config windows/tauri.windows.conf.json
 
+      - name: Collect Windows installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" out/
+          Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" out/
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
           path: |
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            out/*.exe
+            out/*.msi
           if-no-files-found: error
 
   publish:

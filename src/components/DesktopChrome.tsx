@@ -132,12 +132,13 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         }`}
       />
       <div
+        data-tauri-drag-region
         className={`relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-4 px-5 lg:px-8 ${
           isMacDesktop ? "pl-[88px] lg:pl-[92px]" : ""
         }`}
       >
         {/* Left: Brand + primary navigation */}
-        <div className="flex min-w-0 items-center gap-2 lg:gap-5">
+        <div data-tauri-drag-region className="flex min-w-0 items-center gap-2 lg:gap-5">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90"
@@ -178,7 +179,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-0.5 xl:flex"
           >
             {navItems.map((item) => {
               const active = isNavActive(item.to);
@@ -186,7 +187,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
                     active
                       ? "text-white"
                       : "text-white/72 hover:bg-white/[0.07] hover:text-white"
@@ -215,7 +216,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "genres" ? null : "genres")
                   }
-                  className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
                     location.pathname.startsWith("/kham-pha/genre/") ||
                     dropdown === "genres"
                       ? "bg-white/[0.1] text-white"
@@ -271,7 +272,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "countries" ? null : "countries")
                   }
-                  className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
                     location.pathname.startsWith("/kham-pha/country/") ||
                     dropdown === "countries"
                       ? "bg-white/[0.1] text-white"
@@ -327,11 +328,11 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label={t("desktopSearch")}
-            className="liquid-glass-pill flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-white/75 transition-colors hover:bg-white/[0.13] hover:text-white lg:w-[210px]"
+            className="liquid-glass-pill flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-white/75 transition-colors hover:bg-white/[0.13] hover:text-white xl:w-[200px]"
           >
             <Search size={14} className="shrink-0" />
-            <span className="hidden truncate lg:inline">{t("desktopSearch")}</span>
-            <kbd className="ml-auto hidden rounded border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/60 lg:inline">
+            <span className="hidden truncate xl:inline">{t("desktopSearch")}</span>
+            <kbd className="ml-auto hidden rounded border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/60 xl:inline">
               {platform.os === "macos" ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
@@ -406,13 +407,13 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             </button>
           )}
 
-          {/* Mobile menu toggle */}
+          {/* Compact / Mobile menu toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileMenuOpen}
-            className="liquid-glass-pill ml-1 flex h-9 w-9 items-center justify-center rounded-full text-white md:hidden"
+            className="liquid-glass-pill ml-1 flex h-9 w-9 items-center justify-center rounded-full text-white xl:hidden"
           >
             {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
@@ -456,7 +457,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 md:hidden"
+            className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 xl:hidden"
           >
             <nav className="space-y-1">
               {navItems.map((item) => (
