@@ -248,6 +248,8 @@ export default function CommentsSection({ movieSlug }: CommentsSectionProps) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
+            name="movie-comment"
+            aria-label={tr("comments.placeholder", "Viết bình luận...")}
             placeholder={tr("comments.placeholder", "Viết bình luận...")}
             className="w-full resize-none rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-zinc-200 placeholder:text-zinc-500 outline-none transition focus:border-[var(--accent)]/60"
           />

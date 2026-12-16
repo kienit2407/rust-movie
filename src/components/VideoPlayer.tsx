@@ -123,7 +123,10 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       video.removeEventListener("playing", onPlaying);
       video.removeEventListener("canplay", onCanPlay);
       if (progressTimer.current) window.clearInterval(progressTimer.current);
-      report();
+      // Only report if the media is still valid: hls.destroy() (running in the
+      // attach effect's cleanup) resets currentTime to 0, which would otherwise
+      // overwrite the saved position with 0 on unmount.
+      if (video.currentTime > 0 && Number.isFinite(video.duration) && video.duration > 0) report();
     };
   }, [useEmbed, m3u8Url, initialPositionMs, onProgress]);
 
@@ -348,16 +351,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         className="h-full w-full object-contain"
       />
 
-      {/* Loading / buffering spinner */}
-      <AnimatePresence>
-        {(loading || buffering) && !useEmbed && (
-          <motion.div key="spinner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-12 w-12 animate-spin rounded-full border-[3px] border-[#e85d3a] border-t-transparent" />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <AnimatePresence>
         {osd && (
           <motion.div key={osd.id} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
@@ -378,20 +371,24 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               </div>
             </div>
 
-            {/* Center Play / Pause button */}
+            {/* Center Play / Pause button — spinner replaces the icon while loading/buffering */}
             <div className="flex flex-1 items-center justify-center">
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={playing ? t("player.pause") : t("player.play")}
-                className="liquid-glass-pill pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-150 hover:scale-105 hover:bg-white/[0.16] active:scale-95"
-              >
-                {playing ? (
-                  <Pause size={28} fill="currentColor" />
-                ) : (
-                  <Play size={28} fill="currentColor" className="translate-x-0.5" />
-                )}
-              </button>
+              {loading || buffering ? (
+                <div className="h-16 w-16 animate-spin rounded-full border-[3px] border-[#e85d3a] border-t-transparent" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={playing ? t("player.pause") : t("player.play")}
+                  className="liquid-glass-pill pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-150 hover:scale-105 hover:bg-white/[0.16] active:scale-95"
+                >
+                  {playing ? (
+                    <Pause size={28} fill="currentColor" />
+                  ) : (
+                    <Play size={28} fill="currentColor" className="translate-x-0.5" />
+                  )}
+                </button>
+              )}
             </div>
 
             <div className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-6 sm:px-4 sm:pb-3 sm:pt-8">

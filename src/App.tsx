@@ -45,6 +45,18 @@ function AppShell() {
     setScrolled(false);
   }, [location.pathname]);
 
+  // On the web, ignore the macOS two-finger swipe (browser back/forward gesture)
+  // so it never navigates away while scrolling.
+  useEffect(() => {
+    const block = (e: Event) => e.preventDefault();
+    document.addEventListener("gesturestart", block);
+    document.addEventListener("gesturechange", block);
+    return () => {
+      document.removeEventListener("gesturestart", block);
+      document.removeEventListener("gesturechange", block);
+    };
+  }, []);
+
   // Global desktop navigation shortcuts.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

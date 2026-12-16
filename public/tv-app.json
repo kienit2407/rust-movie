@@ -1,0 +1,14 @@
+{
+  "app": "Rust Movie",
+  "version": "1.0.5",
+  "tag": "v1.0.5",
+  "url": "https://rustmovie.cv",
+  "description": "Xem phim, anime, TV show miễn phí — phụ đề Việt & lồng tiếng. Ứng dụng chạy trên trình duyệt Tivi (Chrome/Safari/WebView).",
+  "updatedAt": "2026-12-16",
+  "downloads": {
+    "macos-arm64": "https://github.com/kienit2407/rust-movie/releases/download/v1.0.5/Rust.Movie_1.0.5_aarch64.dmg",
+    "macos-intel": "https://github.com/kienit2407/rust-movie/releases/download/v1.0.5/Rust.Movie_1.0.5_x64.dmg",
+    "windows-x64": "https://github.com/kienit2407/rust-movie/releases/download/v1.0.5/Rust.Movie_1.0.5_x64-setup.exe",
+    "checksums": "https://github.com/kienit2407/rust-movie/releases/download/v1.0.5/SHA256SUMS.txt"
+  }
+}

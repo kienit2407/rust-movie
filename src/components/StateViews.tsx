@@ -26,18 +26,18 @@ export function AudioBadge({ lang, serverName, episodeCurrent }: AudioBadgeProps
   return (
     <span className="inline-flex items-center gap-1.5 align-middle">
       <span
-        className="rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white/95"
+        className="rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white/95"
         style={{ backgroundColor: BADGE_COLORS[badge.code] ?? '#2b3040' }}
       >
         {badge.label}
       </span>
       {serverName ? (
-        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[10px] leading-none text-[var(--text-secondary)]">
+        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[11px] leading-none text-[var(--text-secondary)]">
           {serverName}
         </span>
       ) : null}
       {epDisplay ? (
-        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
           {epDisplay}
         </span>
       ) : null}

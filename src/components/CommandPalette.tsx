@@ -186,6 +186,7 @@ export default function CommandPalette() {
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                name="desktop-search"
                 aria-label={t("desktopSearchPlaceholder")}
                 placeholder={t("desktopSearchPlaceholder")}
                 className="h-[54px] flex-1 bg-transparent text-[15px] text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Flag, Heart, Keyboard, Play } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { getMovieDetail, getMoviesByFilter, openFeedbackGmail } from "../services/tauriApi";
+import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import VideoPlayer from "../components/VideoPlayer";
@@ -33,10 +33,12 @@ export default function WatchPage() {
   const [error, setError] = useState<string | null>(null);
   const [serverIdx, setServerIdx] = useState(0);
   const [epIdx, setEpIdx] = useState(0);
+  const [resumeMs, setResumeMs] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
   const lastSaveRef = useRef(0);
   const recordedRef = useRef(false);
+  const resumedRef = useRef(false);
 
   // Load movie detail
   useEffect(() => {
@@ -51,18 +53,30 @@ export default function WatchPage() {
           void recordMovieView(d.slug).catch(() => undefined);
         }
         // Restore position from query params or saved progress
-        const qServer = Number(searchParams.get("server") ?? "");
-        const qEp = Number(searchParams.get("ep") ?? "");
+        const qServerRaw = searchParams.get("server");
+        const qEpRaw = searchParams.get("ep");
+        const qServer = qServerRaw == null ? NaN : Number(qServerRaw);
+        const qEp = qEpRaw == null ? NaN : Number(qEpRaw);
         if (Number.isFinite(qServer) && qServer >= 0 && qServer < d.episodes.length) setServerIdx(qServer);
         else if (d.episodes.length > 0) setServerIdx(0);
         if (Number.isFinite(qEp) && qEp >= 0) setEpIdx(qEp);
         else {
+          const applyResume = (p: { lastEpisodeIndex: number; positionMs: number } | undefined) => {
+            if (p && p.lastEpisodeIndex >= 0) {
+              setEpIdx(p.lastEpisodeIndex);
+              setResumeMs(p.positionMs);
+            }
+          };
           const p = getProgressForMovie(d.slug);
-          if (p && p.lastEpisodeIndex >= 0) setEpIdx(p.lastEpisodeIndex);
+          if (p) applyResume(p);
+          else
+            void listWatchHistory(null).then((all) =>
+              applyResume(all.find((x) => x.slug === d.slug)),
+            );
         }
         const firstCat = d.category?.[0];
         if (firstCat) {
-          void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: 8 })
+          void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: 10 })
             .then((res) => {
               if (!cancelled) setRecommendations(res.items);
             })
@@ -97,7 +111,15 @@ export default function WatchPage() {
     (e: number) => {
       if (e === epIdx) return;
       setEpIdx(e);
+      setResumeMs(0);
       updateUrl(serverIdx, e);
+      // Keep the episode strip scrolled to the active episode without letting
+      // the browser scroll the whole page into view.
+      window.requestAnimationFrame(() => {
+        document
+          .querySelector('[data-ep-strip] button[aria-current="true"]')
+          ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      });
     },
     [serverIdx, epIdx, updateUrl],
   );
@@ -113,6 +135,9 @@ export default function WatchPage() {
 
   const handleProgress = useCallback(
     (positionMs: number, durationMs: number) => {
+      // Don't overwrite a saved position with 0 before the resume seek has happened.
+      if (positionMs > 0) resumedRef.current = true;
+      else if (!resumedRef.current && resumeMs > 0) return;
       const now = Date.now();
       if (now - lastSaveRef.current < SAVE_THROTTLE_MS) return;
       lastSaveRef.current = now;
@@ -137,7 +162,7 @@ export default function WatchPage() {
         watchedAt: now,
       });
     },
-    [slug, serverIdx, epIdx, movie, currentEp, activeServer, saveWatchProgress],
+    [slug, serverIdx, epIdx, movie, currentEp, activeServer, resumeMs, saveWatchProgress],
   );
 
   const handleEnded = useCallback(() => {
@@ -187,6 +212,7 @@ export default function WatchPage() {
               posterUrl={movie.thumbUrl || movie.posterUrl}
               title={movie.name}
               episodeLabel={currentEp.name}
+              initialPositionMs={resumeMs}
               hasNextEpisode={epIdx + 1 < episodes.length}
               onNextEpisode={handleEnded}
               onProgress={handleProgress}
@@ -200,7 +226,7 @@ export default function WatchPage() {
 
         {/* Utility bar */}
         <div className="flex flex-col gap-2.5 rounded-b-2xl border-x border-b border-[var(--border-subtle)] bg-[#0e1017] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div className="hide-scrollbar flex w-full items-center gap-2 overflow-x-auto sm:w-auto sm:min-w-0">
+          <div data-ep-strip className="hide-scrollbar flex w-full items-center gap-2 overflow-x-auto sm:w-auto sm:min-w-0">
             {currentEp && (
               <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs text-[var(--accent-bright)]">
                 {currentEp.name}

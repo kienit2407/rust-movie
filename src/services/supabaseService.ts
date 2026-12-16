@@ -399,7 +399,7 @@ export async function upsertCloudWatchHistory(
       year: entry.year ?? 0,
       movie_type: entry.movieType,
       position_ms: entry.positionMs,
-      duration_ms: entry.durationMs,
+      duration_ms: entry.durationMs || 0,
       last_server_index: entry.lastServerIndex,
       last_episode_index: entry.lastEpisodeIndex,
       last_episode_name: entry.lastEpisodeName,
@@ -685,6 +685,8 @@ export async function markNotificationsRead(userId: string): Promise<boolean> {
 
 // ---------------------------------------------------------------------------
 // Realtime WebSocket subscriptions (Supabase Realtime postgres_changes)
+
+let realtimeChannelSeq = 0;
 // ---------------------------------------------------------------------------
 
 export function subscribeMovieComments(
@@ -693,8 +695,11 @@ export function subscribeMovieComments(
 ): () => void {
   if (!supabase) return () => undefined;
   const client = supabase;
+  // Unique channel name per subscription: supabase returns the *existing*
+  // channel for a duplicate name, and calling .on() on an already-subscribed
+  // channel throws "cannot add postgres_changes callbacks after subscribe()".
   const channel = client
-    .channel(`movie_comments:${movieSlug}`)
+    .channel(`movie_comments:${movieSlug}:${++realtimeChannelSeq}`)
     .on(
       "postgres_changes",
       {
@@ -724,8 +729,9 @@ export function subscribeNotifications(
 ): () => void {
   if (!supabase) return () => undefined;
   const client = supabase;
+  // Unique channel name per subscription (see subscribeMovieComments).
   const channel = client
-    .channel(`comment_notifications:${userId}`)
+    .channel(`comment_notifications:${userId}:${++realtimeChannelSeq}`)
     .on(
       "postgres_changes",
       {

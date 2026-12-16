@@ -167,7 +167,7 @@ export default function SearchPage() {
         {searchHistory.length > 0 && (
           <div className="mt-6">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider text-white/40">Tìm kiếm gần đây</span>
+              <span className="text-xs uppercase tracking-wider text-white/60">Tìm kiếm gần đây</span>
               <button
                 type="button"
                 onClick={clearSearchHistory}

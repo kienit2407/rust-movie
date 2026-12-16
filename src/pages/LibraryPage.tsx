@@ -5,7 +5,7 @@ import { Cloud, Heart, HardDrive, History, Trash2, X } from 'lucide-react';
 import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
-import { ContinueWatchingCard, MovieCardPortrait } from '../components/MovieCards';
+import { ContinueWatchingCardPortrait, MovieCardPortrait } from '../components/MovieCards';
 import { EmptyState } from '../components/StateViews';
 
 type Tab = 'favorites' | 'history';
@@ -149,7 +149,7 @@ export default function LibraryPage() {
                     type="button"
                     aria-label={`Xóa ${m.name} khỏi yêu thích`}
                     onClick={() => removeFavorites([m.slug])}
-                    className="absolute right-2 top-2 z-10 rounded-full bg-black/70 p-2 text-white/80 opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-red-500/90 hover:text-white"
+                    className="absolute right-2 top-2 z-10 rounded-full bg-black/70 p-2 text-white/80 backdrop-blur transition hover:bg-red-500/90 hover:text-white lg:opacity-0 lg:group-hover:opacity-100"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -213,19 +213,13 @@ export default function LibraryPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              <div className="grid grid-cols-3 gap-3 sm:gap-5 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {watchHistory.map((h, i) => (
-                  <div key={i} className="group relative">
-                    <ContinueWatchingCard item={h} />
-                    <button
-                      type="button"
-                      aria-label="Xóa khỏi lịch sử"
-                      onClick={() => removeWatchHistory(h.slug)}
-                      className="absolute right-2 top-2 z-10 rounded-full bg-black/70 p-2 text-white/80 opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-red-500/90 hover:text-white"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <ContinueWatchingCardPortrait
+                    key={i}
+                    item={h}
+                    onRemove={() => removeWatchHistory(h.slug)}
+                  />
                 ))}
               </div>
             </>

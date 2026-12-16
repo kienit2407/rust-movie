@@ -88,7 +88,7 @@ export function HorizontalRail({
         <div
           ref={scrollerRef}
           onScroll={syncScrollState}
-          className="hide-scrollbar flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden"
+          className="hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10 [&::-webkit-scrollbar]:hidden"
         >
           {children}
         </div>
@@ -277,6 +277,78 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
 }
 
 /* ------------------------------------------------------------------ */
+/* ContinueWatchingCardPortrait                                        */
+/* ------------------------------------------------------------------ */
+
+interface ContinueWatchingCardPortraitProps {
+  item: LocalWatchHistory;
+  onRemove?: () => void;
+}
+
+/** Portrait (poster) variant of ContinueWatchingCard for the library grid. */
+export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchingCardPortraitProps) {
+  const percent = computeProgressPercent(item.positionMs, item.durationMs);
+  const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
+
+  return (
+    <div className="group/card relative">
+      <Link to={`/xem-phim/${item.slug}`} className="block">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
+          <img
+            src={item.posterUrl || item.thumbUrl}
+            alt={item.name}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+
+          {/* Episode badge */}
+          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-medium tabular-nums text-[var(--text-primary)] backdrop-blur-sm">
+            {/^(Tập|Full)\b/i.test(item.lastEpisodeName)
+              ? item.lastEpisodeName
+              : `Tập ${item.lastEpisodeName}`}
+          </span>
+
+          {/* Hover play icon */}
+          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover/card:bg-black/35 group-hover/card:opacity-100">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-hover)]/90 text-[var(--accent-cta-text)]">
+              <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden />
+            </span>
+          </span>
+
+          {/* Copper progress bar */}
+          <span className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">
+            <span
+              className="block h-full bg-[var(--accent-hover)]"
+              style={{ width: `${percent}%` }}
+            />
+          </span>
+        </div>
+      </Link>
+
+      {onRemove && (
+        <button
+          type="button"
+          aria-label="Xóa khỏi lịch sử"
+          onClick={onRemove}
+          className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-[var(--text-secondary)] backdrop-blur-sm transition-opacity hover:text-[var(--text-primary)] lg:opacity-0 lg:group-hover/card:opacity-100"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+
+      <div className="mt-2">
+        <p className="truncate text-sm font-medium text-[var(--text-primary)]" title={item.name}>
+          {item.name}
+        </p>
+        <p className="text-xs tabular-nums text-[var(--text-muted)]">
+          {formatDurationMs(item.positionMs)} / {formatDurationMs(item.durationMs)} · còn{' '}
+          {formatDurationMs(remainingMs)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /* ContinueWatchingCard                                                 */
 /* ------------------------------------------------------------------ */
 

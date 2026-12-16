@@ -59,6 +59,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
   const [maximized, setMaximized] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const isMacDesktop = isTauriRuntime() && platform.os === "macos";
   const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
@@ -267,6 +268,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
               <div className="relative">
                 <button
                   type="button"
+                  ref={countriesBtnRef}
                   aria-label={t("desktopNavCountries")}
                   aria-expanded={dropdown === "countries"}
                   onClick={() =>
@@ -295,6 +297,21 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8, scale: 0.97 }}
                       transition={{ type: "spring", stiffness: 480, damping: 34 }}
+                      style={
+                        countriesBtnRef.current
+                          ? {
+                              left: Math.max(
+                                0,
+                                Math.min(
+                                  0,
+                                  window.innerWidth -
+                                    16 -
+                                    (countriesBtnRef.current.getBoundingClientRect().left + 440),
+                                ),
+                              ),
+                            }
+                          : undefined
+                      }
                       className="liquid-glass absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
                     >
                       {countries.length === 0 ? (

@@ -59,7 +59,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const activeIndex = total > 0 ? index % total : 0;
   const movie = total > 0 ? movies[activeIndex] : null;
 
-  const queue = movies.slice(0, 4);
+  const queue = movies.slice(0, 10);
 
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden);
@@ -95,6 +95,29 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
   const goTo = useCallback((i: number) => setIndex(i), []);
 
+  // Drag with mouse / swipe with touch to move between hero movies.
+  const dragRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const SWIPE_MIN = 60;
+  const onPointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, active: true };
+  }, []);
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d || !d.active || total <= 1) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
+      setIndex((i) => (i + (dx < 0 ? 1 : -1) + total) % total);
+    },
+    [total],
+  );
+  const onPointerCancel = useCallback(() => {
+    dragRef.current = null;
+  }, []);
+
   if (loading || !movie) {
     return <HeroSkeleton />;
   }
@@ -107,6 +130,9 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       className={`relative w-full overflow-hidden bg-[#0b0c10] ${HERO_HEIGHT}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
       aria-roledescription="carousel"
     >
       {/* Backdrop with crossfade + gentle Ken Burns zoom */}
@@ -133,7 +159,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       />
 
       {/* Inner aligned container */}
-      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-14 pt-20 lg:items-center lg:px-10 lg:pb-10">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-24 pt-20 lg:items-center lg:px-10 lg:pb-10">
         <motion.div
           key={movie.slug}
           className="w-full max-w-[580px]"
@@ -215,55 +241,49 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
             </motion.button>
           </motion.div>
         </motion.div>
-
-        {/* Right-edge Liquid Glass feature queue */}
-        {queue.length > 1 && (
-          <div className="hidden w-[250px] shrink-0 flex-col gap-2.5 lg:flex">
-            {queue.map((item, i) => {
-              const isActive = i === activeIndex;
-              return (
-                <button
-                  key={item.slug}
-                  type="button"
-                  aria-current={isActive}
-                  onClick={() => goTo(i)}
-                  className={`relative overflow-hidden rounded-2xl px-3 py-2.5 text-left transition ${
-                    isActive
-                      ? 'liquid-glass border-white/25'
-                      : 'border border-white/10 bg-black/35 backdrop-blur-xl hover:bg-white/[0.12]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <img
-                      src={item.thumbUrl || item.posterUrl}
-                      alt=""
-                      loading="lazy"
-                      className="h-[34px] w-[54px] shrink-0 rounded-lg object-cover"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-white">
-                        {item.name}
-                      </span>
-                      {item.year != null && (
-                        <span className="block text-[11px] tabular-nums text-white/55">
-                          {item.year}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  {isActive && (
-                    <span
-                      className="absolute bottom-0 left-0 h-[2px] bg-[var(--accent-hover)]"
-                      style={{ width: `${progress * 100}%` }}
-                      aria-hidden
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
+
+      {/* Bottom horizontal queue: circular thumbnails */}
+      {queue.length > 1 && (
+        <div className="hide-scrollbar absolute inset-x-0 bottom-8 z-20 flex justify-center gap-3 overflow-x-auto px-6 py-3 lg:justify-end lg:px-10">
+          {queue.map((item, i) => {
+            const isActive = i === activeIndex;
+            return (
+              <button
+                key={item.slug}
+                type="button"
+                aria-current={isActive}
+                aria-label={item.name}
+                title={item.name}
+                onClick={() => goTo(i)}
+                className={`relative h-12 w-12 shrink-0 rounded-full transition-all duration-300 ${
+                  isActive
+                    ? 'scale-110 ring-2 ring-[var(--accent-hover)] ring-offset-2 ring-offset-[#0b0c10]'
+                    : 'opacity-55 ring-1 ring-white/25 hover:opacity-100 hover:ring-white/60'
+                }`}
+              >
+                <img
+                  src={item.thumbUrl || item.posterUrl}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full rounded-full object-cover"
+                />
+                {isActive && (
+                  <span
+                    className="absolute -bottom-2 left-1/2 h-[3px] w-8 -translate-x-1/2 overflow-hidden rounded-full bg-white/20"
+                    aria-hidden
+                  >
+                    <span
+                      className="block h-full bg-[var(--accent-hover)]"
+                      style={{ width: `${progress * 100}%` }}
+                    />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

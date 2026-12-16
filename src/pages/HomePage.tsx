@@ -107,7 +107,7 @@ export default function HomePage() {
 
   return (
     <div className="pb-16">
-      <HeroSpotlight movies={rails.latest.slice(0, 6)} loading={loading} />
+      <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading} />
 
       <div className="mx-auto max-w-[1680px] space-y-8 px-4 sm:space-y-10 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}

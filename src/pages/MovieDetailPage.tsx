@@ -56,7 +56,7 @@ export default function MovieDetailPage() {
       // Load recommendations independently so a secondary API hiccup never breaks the detail page.
       const firstGenre = detail.category?.[0];
       if (firstGenre?.slug) {
-        void getMoviesByFilter("genre", firstGenre.slug, { page: 1, limit: 12 })
+        void getMoviesByFilter("genre", firstGenre.slug, { page: 1, limit: 20 })
           .then((res) => {
             setRelated(res.items.filter((m) => m.slug !== detail.slug));
           })
