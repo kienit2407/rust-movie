@@ -1092,7 +1092,7 @@
             </svg>
             <span id="primaryDownloadText">Tải Rust Movie</span>
           </a>
-          <a class="btn-glass" href="https://trungkinwork.cv" target="_blank" rel="noopener">
+          <a class="btn-glass" href="#" data-web-link target="_blank" rel="noopener">
             Mở ngay bản Web
           </a>
         </div>
@@ -1150,7 +1150,7 @@
           <div class="eyebrow">// GIAO DIỆN THỰC TẾ</div>
           <h2 class="section-title">Chọn từng màn hình để xem cách ứng dụng vận hành.</h2>
           <p class="section-desc">
-            Cùng một mã nguồn cho bản cài máy tính và bản web đang chạy tại trungkinwork.cv.
+            Cùng một mã nguồn cho bản cài máy tính và bản web đang chạy tại <span data-web-domain>trungkinwork.cv</span>.
           </p>
         </div>
 
@@ -1294,7 +1294,7 @@
                 <div class="dl-sub">Chạy trực tiếp trên iOS, Android và trình duyệt</div>
               </div>
               <div class="dl-btns">
-                <a class="dl-btn primary" href="https://trungkinwork.cv" target="_blank" rel="noopener">Mở trungkinwork.cv</a>
+                <a class="dl-btn primary" href="#" data-web-link target="_blank" rel="noopener">Mở <span data-web-domain>trungkinwork.cv</span></a>
               </div>
             </div>
           </div>
@@ -1330,7 +1330,7 @@
           </details>
           <details>
             <summary>Có bản cài riêng cho iPhone hoặc Android không?</summary>
-            <p>Trên điện thoại, bạn mở thẳng địa chỉ trungkinwork.cv bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình cho iOS và Android.</p>
+            <p>Trên điện thoại, bạn mở thẳng địa chỉ <span data-web-domain>trungkinwork.cv</span> bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình cho iOS và Android.</p>
           </details>
         </div>
       </div>
@@ -1355,7 +1355,7 @@
             <li><a href="#tour">Giao diện thực tế</a></li>
             <li><a href="#engine">Kiến trúc</a></li>
             <li><a href="#download">Tải bản Desktop</a></li>
-            <li><a href="https://trungkinwork.cv" target="_blank" rel="noopener">Mở Web App</a></li>
+            <li><a href="#" data-web-link target="_blank" rel="noopener">Mở Web App</a></li>
           </ul>
         </div>
 
@@ -1390,6 +1390,10 @@
   <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
   <script>
     (() => {
+      // ── Domain web app: build-time inject từ VITE_WEB_APP_URL (.env) ──
+      // Muốn đổi domain: sửa VITE_WEB_APP_URL trong .env rồi chạy `npm run build:landing`.
+      const WEB_APP_URL = 'https://trungkinwork.cv';
+
       const REPO = 'kienit2407/rust-movie';
       const FALLBACK_TAG = 'v1.0.3';
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1671,7 +1675,7 @@
           osHint.innerHTML = 'Nhận diện Windows 64-bit. Cần gói MSI hoặc bản macOS? <a href="#download">Chọn gói khác bên dưới</a>.';
           document.getElementById('card-win')?.classList.add('is-yours');
         } else if (platform === 'mobile') {
-          primaryBtn.href = 'https://trungkinwork.cv';
+          primaryBtn.href = WEB_APP_URL;
           primaryBtn.target = '_blank';
           primaryBtn.rel = 'noopener';
           primaryText.textContent = 'Mở Rust Movie trên trình duyệt';
@@ -1681,6 +1685,17 @@
       }
 
       applyRelease(FALLBACK_TAG, []);
+
+      // ── Gắn domain web app vào mọi chỗ đánh dấu (chỉ phụ thuộc WEB_APP_URL) ──
+      const webDomain = WEB_APP_URL.replace(/^https?:\/\//, '');
+      document.querySelectorAll('[data-web-link]').forEach((el) => {
+        el.href = WEB_APP_URL;
+      });
+      document.querySelectorAll('[data-web-domain]').forEach((el) => {
+        el.textContent = webDomain;
+      });
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) metaDesc.content = metaDesc.content.replace(/trungkinwork\.cv/g, webDomain);
 
       fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
         .then((r) => (r.ok ? r.json() : null))
