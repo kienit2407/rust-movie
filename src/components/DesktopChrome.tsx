@@ -139,7 +139,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         }`}
       >
         {/* Left: Brand + primary navigation */}
-        <div data-tauri-drag-region className="flex min-w-0 items-center gap-2 lg:gap-5">
+        <div data-tauri-drag-region className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90"
@@ -157,7 +157,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           </Link>
 
           {/* Back / Forward navigation for desktop app mode */}
-          <div className="hidden items-center gap-1 sm:flex">
+          <div className="hidden items-center gap-1 2xl:flex">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -188,7 +188,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
                     active
                       ? "text-white"
                       : "text-white/72 hover:bg-white/[0.07] hover:text-white"
@@ -217,7 +217,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "genres" ? null : "genres")
                   }
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
                     location.pathname.startsWith("/kham-pha/genre/") ||
                     dropdown === "genres"
                       ? "bg-white/[0.1] text-white"
@@ -274,7 +274,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "countries" ? null : "countries")
                   }
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
                     location.pathname.startsWith("/kham-pha/country/") ||
                     dropdown === "countries"
                       ? "bg-white/[0.1] text-white"
@@ -340,16 +340,16 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         </div>
 
         {/* Right: Search pill + utility icons + account + Windows controls */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label={t("desktopSearch")}
-            className="liquid-glass-pill flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-white/75 transition-colors hover:bg-white/[0.13] hover:text-white xl:w-[200px]"
+            className="liquid-glass-pill flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-white/75 transition-colors hover:bg-white/[0.13] hover:text-white xl:w-[150px] 2xl:w-[200px]"
           >
             <Search size={14} className="shrink-0" />
             <span className="hidden truncate xl:inline">{t("desktopSearch")}</span>
-            <kbd className="ml-auto hidden rounded border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/60 xl:inline">
+            <kbd className="ml-auto hidden rounded border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/60 2xl:inline">
               {platform.os === "macos" ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
