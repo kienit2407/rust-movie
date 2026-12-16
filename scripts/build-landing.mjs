@@ -27,8 +27,9 @@ const env = loadEnv();
 
 const url = env.VITE_WEB_APP_URL;
 if (!url) {
-  console.error("Thiếu VITE_WEB_APP_URL trong .env");
-  process.exit(1);
+  // Secret/chưa cấu hình: giữ nguyên domain hiện có trong docs/index.html, không fail deploy.
+  console.warn("Chưa có VITE_WEB_APP_URL (secret hoặc .env) — giữ nguyên domain hiện có trong docs/index.html");
+  process.exit(0);
 }
 
 const file = join(root, "docs", "index.html");
