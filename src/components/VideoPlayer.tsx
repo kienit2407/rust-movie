@@ -3,7 +3,7 @@ import Hls, { type Level } from "hls.js";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Play, Pause, Volume2, VolumeX, Maximize2, Minimize2,
-  PictureInPicture2, Gauge, MonitorPlay, SkipForward, X,
+  PictureInPicture2, Gauge, MonitorPlay, SkipForward, SkipBack, X,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
@@ -25,6 +25,7 @@ interface Quality { label: string; index: number }
 interface Osd { id: number; text: string }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+const SKIP_SEC = 15;
 
 export default function VideoPlayer(props: VideoPlayerProps) {
   const { m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs, hasNextEpisode, onNextEpisode, onProgress } = props;
@@ -52,6 +53,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const [useEmbed, setUseEmbed] = useState(false);
   const [osd, setOsd] = useState<Osd | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [buffering, setBuffering] = useState(false);
 
   const showOsd = useCallback((text: string) => {
     osdId.current += 1;
@@ -68,6 +71,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || useEmbed) return;
+    setLoading(true);
+    seekedRef.current = false;
     if (Hls.isSupported()) {
       const hls = new Hls({ autoStartLoad: true });
       hlsRef.current = hls;
@@ -91,20 +96,32 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const report = () => onProgress?.(video.currentTime * 1000, video.duration * 1000);
     const onMeta = () => {
       setDurationMs(video.duration * 1000);
+      setLoading(false);
       if (!seekedRef.current && initialPositionMs && initialPositionMs > 3000 && Number.isFinite(video.duration)) {
         seekedRef.current = true;
         video.currentTime = initialPositionMs / 1000;
       }
+      // Auto-play once the source is ready (episode switch, first load).
+      if (video.paused) void video.play().catch(() => undefined);
     };
     const onTime = () => setPositionMs(video.currentTime * 1000);
+    const onWaiting = () => setBuffering(true);
+    const onPlaying = () => setBuffering(false);
+    const onCanPlay = () => setBuffering(false);
     video.addEventListener("loadedmetadata", onMeta);
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("pause", report);
+    video.addEventListener("waiting", onWaiting);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("canplay", onCanPlay);
     progressTimer.current = window.setInterval(report, 10_000);
     return () => {
       video.removeEventListener("loadedmetadata", onMeta);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("pause", report);
+      video.removeEventListener("waiting", onWaiting);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("canplay", onCanPlay);
       if (progressTimer.current) window.clearInterval(progressTimer.current);
       report();
     };
@@ -119,7 +136,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) void video.play(); else video.pause();
+    if (video.paused) void video.play().catch(() => undefined);
+    else video.pause();
     pokeUi();
   }, [pokeUi]);
 
@@ -249,8 +267,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
       switch (e.key.toLowerCase()) {
         case " ": case "k": e.preventDefault(); togglePlay(); break;
-        case "arrowleft": e.preventDefault(); seekBy(-10); break;
-        case "arrowright": e.preventDefault(); seekBy(10); break;
+        case "arrowleft": e.preventDefault(); seekBy(-SKIP_SEC); break;
+        case "arrowright": e.preventDefault(); seekBy(SKIP_SEC); break;
         case "arrowup": e.preventDefault(); changeVolume(0.05); break;
         case "arrowdown": e.preventDefault(); changeVolume(-0.05); break;
         case "m": toggleMute(); break;
@@ -323,9 +341,22 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         onPlay={() => { setPlaying(true); pokeUi(); }}
         onPause={() => { setPlaying(false); setUiVisible(true); }}
         onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
-        onEnded={() => { if (settings.autoNextEpisode && hasNextEpisode) setCountdown(8); }}
+        onEnded={() => {
+          if (settings.autoNextEpisode && hasNextEpisode) setCountdown(8);
+          else if (!hasNextEpisode) showOsd(t("player.ended"));
+        }}
         className="h-full w-full object-contain"
       />
+
+      {/* Loading / buffering spinner */}
+      <AnimatePresence>
+        {(loading || buffering) && !useEmbed && (
+          <motion.div key="spinner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="h-12 w-12 animate-spin rounded-full border-[3px] border-[#e85d3a] border-t-transparent" />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {osd && (
@@ -352,7 +383,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               <button
                 type="button"
                 onClick={togglePlay}
-                aria-label={playing ? "Tạm dừng" : "Phát"}
+                aria-label={playing ? t("player.pause") : t("player.play")}
                 className="liquid-glass-pill pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-150 hover:scale-105 hover:bg-white/[0.16] active:scale-95"
               >
                 {playing ? (
@@ -383,7 +414,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               </div>
 
               <div className="flex items-center gap-2.5 text-white sm:gap-3">
-                <button type="button" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"} className="p-1">{playing ? <Pause size={20} /> : <Play size={20} />}</button>
+                <button type="button" onClick={togglePlay} aria-label={playing ? t("player.pause") : t("player.play")} className="p-1">{playing ? <Pause size={20} /> : <Play size={20} />}</button>
+                <button type="button" onClick={() => seekBy(-SKIP_SEC)} aria-label={t("player.skipBack")} className="p-1"><SkipBack size={18} /></button>
+                <button type="button" onClick={() => seekBy(SKIP_SEC)} aria-label={t("player.skipForward")} className="p-1"><SkipForward size={18} /></button>
                 <button type="button" onClick={toggleMute} aria-label="Mute" className="p-1">{muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
                 <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume}
                   onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}
@@ -425,8 +458,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             className={`absolute bottom-20 right-4 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white ${ctrlBg}`}>
             <MonitorPlay size={18} className="text-[#e85d3a]" />
             <span>{t("player.upNext")} <b className="tabular-nums text-[#e85d3a]">{countdown}s</b></span>
-            <button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">Xem ngay</button>
-            <button onClick={() => setCountdown(null)} aria-label="Cancel" className="text-white/60 hover:text-white"><X size={16} /></button>
+            <button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">{t("player.watchNow")}</button>
+            <button onClick={() => setCountdown(null)} aria-label={t("player.cancel")} className="text-white/60 hover:text-white"><X size={16} /></button>
           </motion.div>
         )}
       </AnimatePresence>

@@ -11,7 +11,7 @@ import { AudioBadge, ErrorState } from "../components/StateViews";
 
 const SHORTCUTS: { keys: string; desc: string }[] = [
   { keys: "Space", desc: "Tạm dừng / Phát" },
-  { keys: "← →", desc: "Tua 10 giây" },
+  { keys: "← →", desc: "Tua 15 giây" },
   { keys: "↑ ↓", desc: "Tăng / Giảm âm lượng" },
   { keys: "F", desc: "Toàn màn hình" },
   { keys: "M", desc: "Tắt / Bật tiếng" },
@@ -95,18 +95,20 @@ export default function WatchPage() {
 
   const selectEpisode = useCallback(
     (e: number) => {
+      if (e === epIdx) return;
       setEpIdx(e);
       updateUrl(serverIdx, e);
     },
-    [serverIdx, updateUrl],
+    [serverIdx, epIdx, updateUrl],
   );
 
   const selectServer = useCallback(
     (s: number) => {
+      if (s === serverIdx) return;
       setServerIdx(s);
       updateUrl(s, epIdx);
     },
-    [epIdx, updateUrl],
+    [serverIdx, epIdx, updateUrl],
   );
 
   const handleProgress = useCallback(
@@ -179,6 +181,7 @@ export default function WatchPage() {
         <div className="mt-2 overflow-hidden rounded-t-2xl bg-[#07080b] sm:mt-6">
           {currentEp ? (
             <VideoPlayer
+              key={`${activeServer?.serverName ?? "s"}-${epIdx}`}
               m3u8Url={currentEp.linkM3u8}
               embedUrl={currentEp.linkEmbed}
               posterUrl={movie.thumbUrl || movie.posterUrl}

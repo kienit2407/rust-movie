@@ -25,7 +25,7 @@ function loadEnv() {
 
 const env = loadEnv();
 
-const url = env.VITE_WEB_APP_URL;
+const url = env.VITE_WEB_APP_URL ;
 if (!url) {
   // Secret/chưa cấu hình: giữ nguyên domain hiện có trong docs/index.html, không fail deploy.
   console.warn("Chưa có VITE_WEB_APP_URL (secret hoặc .env) — giữ nguyên domain hiện có trong docs/index.html");
