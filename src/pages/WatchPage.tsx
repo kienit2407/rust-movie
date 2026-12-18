@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { ChevronLeft, Flag, Heart, Keyboard, Play } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
@@ -10,8 +10,9 @@ import CommentsSection from "../components/CommentsSection";
 import { AudioBadge, ErrorState } from "../components/StateViews";
 
 const SHORTCUTS: { keys: string; desc: string }[] = [
-  { keys: "Space", desc: "Tạm dừng / Phát" },
-  { keys: "← →", desc: "Tua 15 giây" },
+  { keys: "Space / K", desc: "Tạm dừng / Phát" },
+  { keys: "← →", desc: "Tua 5 giây" },
+  { keys: "J L", desc: "Tua 10 giây" },
   { keys: "↑ ↓", desc: "Tăng / Giảm âm lượng" },
   { keys: "F", desc: "Toàn màn hình" },
   { keys: "M", desc: "Tắt / Bật tiếng" },
@@ -20,6 +21,10 @@ const SHORTCUTS: { keys: string; desc: string }[] = [
 ];
 
 const SAVE_THROTTLE_MS = 5000;
+
+// Session-wide "back" stack of watched movies (cross-movie, like YouTube back).
+// Pushed on every movie slug change; the player's back button pops it.
+const watchStack: { slug: string }[] = [];
 
 export default function WatchPage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -59,10 +64,11 @@ export default function WatchPage() {
         const qEp = qEpRaw == null ? NaN : Number(qEpRaw);
         if (Number.isFinite(qServer) && qServer >= 0 && qServer < d.episodes.length) setServerIdx(qServer);
         else if (d.episodes.length > 0) setServerIdx(0);
-        if (Number.isFinite(qEp) && qEp >= 0) setEpIdx(qEp);
+        const epCount = d.episodes[serverIdx >= 0 ? serverIdx : 0]?.serverData?.length ?? 0;
+        if (Number.isFinite(qEp) && qEp >= 0 && qEp < epCount) setEpIdx(qEp);
         else {
           const applyResume = (p: { lastEpisodeIndex: number; positionMs: number } | undefined) => {
-            if (p && p.lastEpisodeIndex >= 0) {
+            if (p && p.lastEpisodeIndex >= 0 && p.lastEpisodeIndex < epCount) {
               setEpIdx(p.lastEpisodeIndex);
               setResumeMs(p.positionMs);
             }
@@ -97,6 +103,22 @@ export default function WatchPage() {
   const episodes = activeServer?.serverData ?? [];
   const currentEp = episodes[epIdx] ?? null;
 
+  const navigate = useNavigate();
+
+  // Track the current movie on the session back-stack (push once per slug).
+  useEffect(() => {
+    if (!slug) return;
+    if (watchStack.length === 0 || watchStack[watchStack.length - 1].slug !== slug) {
+      watchStack.push({ slug });
+    }
+  }, [slug]);
+
+  const goBackMovie = useCallback(() => {
+    if (watchStack.length > 1) watchStack.pop();
+    const prev = watchStack[watchStack.length - 1];
+    if (prev) navigate(`/xem-phim/${prev.slug}`);
+  }, [navigate]);
+
   const updateUrl = useCallback(
     (s: number, e: number) => {
       const next = new URLSearchParams(searchParams);
@@ -128,7 +150,11 @@ export default function WatchPage() {
     (s: number) => {
       if (s === serverIdx) return;
       setServerIdx(s);
-      updateUrl(s, epIdx);
+      // A different server is a different video list — go back to its first
+      // episode instead of keeping an index that may not exist there.
+      setEpIdx(0);
+      setResumeMs(0);
+      updateUrl(s, 0);
     },
     [serverIdx, epIdx, updateUrl],
   );
@@ -215,6 +241,11 @@ export default function WatchPage() {
               initialPositionMs={resumeMs}
               hasNextEpisode={epIdx + 1 < episodes.length}
               onNextEpisode={handleEnded}
+              hasPrevEpisode={epIdx > 0}
+              onPrevEpisode={() => selectEpisode(epIdx - 1)}
+              showBack
+              backEnabled={watchStack.length > 1}
+              onBack={goBackMovie}
               onProgress={handleProgress}
             />
           ) : (
@@ -338,13 +369,13 @@ export default function WatchPage() {
             {episodes.length > 0 && (
               <div>
                 <h2 className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Danh sách tập</h2>
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-12">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-8 lg:grid-cols-12">
                   {episodes.map((ep, i) => (
                     <button
                       key={ep.name + i}
                       type="button"
                       onClick={() => selectEpisode(i)}
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs transition ${
+                      className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-2 text-xs transition ${
                         i === epIdx
                           ? "border-[var(--accent-hover)] bg-[var(--accent)]/20 text-[var(--accent-bright)]"
                           : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)]"

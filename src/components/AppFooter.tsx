@@ -89,7 +89,7 @@ export default function AppFooter(): JSX.Element {
                 showToast('Không sao chép được email.', 'error');
               }
             }}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/5 text-[var(--text-muted)] transition hover:bg-white/10 hover:text-[var(--text-primary)]"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/5 text-[var(--text-muted)] transition hover:bg-white/10 hover:text-[var(--text-primary)] sm:h-7 sm:w-7"
           >
             <Copy size={12} aria-hidden="true" />
           </button>

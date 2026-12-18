@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Hls, { type Level } from "hls.js";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Play, Pause, Volume2, VolumeX, Maximize2, Minimize2,
-  PictureInPicture2, Gauge, MonitorPlay, SkipForward, SkipBack, X,
-} from "lucide-react";
+import { X } from "lucide-react";
+import Icon from "./Icon";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { formatDurationMs, buildFallbackEmbedUrl } from "../utils/format";
@@ -18,32 +16,53 @@ export interface VideoPlayerProps {
   initialPositionMs?: number;
   hasNextEpisode: boolean;
   onNextEpisode: () => void;
+  hasPrevEpisode?: boolean;
+  onPrevEpisode?: () => void;
+  showBack?: boolean;
+  backEnabled?: boolean;
+  onBack?: () => void;
   onProgress?: (positionMs: number, durationMs: number) => void;
 }
 
 interface Quality { label: string; index: number }
-interface Osd { id: number; text: string }
+interface Osd { id: number; text: string; side: "left" | "right" | "center" }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-const SKIP_SEC = 15;
+const SKIP_BACK_SEC = 15;
+const SKIP_FWD_SEC = 15;
+const KEY_SEEK_SEC = 5;
+const TAP_SEEK_SEC = 15;
+const DOUBLE_TAP_MS = 280;
+const UI_HIDE_MS = 3000;
+
+type OrientationLock = ScreenOrientation & { lock?: (o: string) => Promise<void> };
 
 export default function VideoPlayer(props: VideoPlayerProps) {
-  const { m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs, hasNextEpisode, onNextEpisode, onProgress } = props;
+  const { m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs, hasNextEpisode, onNextEpisode, hasPrevEpisode, onPrevEpisode, showBack, backEnabled, onBack, onProgress } = props;
   const { settings } = useApp();
   const { t } = useI18n();
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const hideTimer = useRef<number | null>(null);
   const progressTimer = useRef<number | null>(null);
   const seekedRef = useRef(false);
   const osdId = useRef(0);
+  const scrubbingRef = useRef(false);
+  const menuOpenRef = useRef<"none" | "quality" | "speed">("none");
+  const uiVisibleRef = useRef(true);
+  const touchWasHiddenRef = useRef(false);
+  const lastTouchRef = useRef(0);
+  const lastTapRef = useRef(0);
+  const tapTimer = useRef<number | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
+  const [bufferedPct, setBufferedPct] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [uiVisible, setUiVisible] = useState(true);
   const [qualities, setQualities] = useState<Quality[]>([]);
@@ -52,13 +71,17 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const [menuOpen, setMenuOpen] = useState<"none" | "quality" | "speed">("none");
   const [useEmbed, setUseEmbed] = useState(false);
   const [osd, setOsd] = useState<Osd | null>(null);
+  const [scrubPreview, setScrubPreview] = useState<{ pct: number; ms: number } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [buffering, setBuffering] = useState(false);
 
-  const showOsd = useCallback((text: string) => {
+  useEffect(() => { menuOpenRef.current = menuOpen; }, [menuOpen]);
+  useEffect(() => { uiVisibleRef.current = uiVisible; }, [uiVisible]);
+
+  const showOsd = useCallback((text: string, side: Osd["side"] = "center") => {
     osdId.current += 1;
-    setOsd({ id: osdId.current, text });
+    setOsd({ id: osdId.current, text, side });
   }, []);
 
   useEffect(() => {
@@ -104,7 +127,13 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       // Auto-play once the source is ready (episode switch, first load).
       if (video.paused) void video.play().catch(() => undefined);
     };
-    const onTime = () => setPositionMs(video.currentTime * 1000);
+    const onTime = () => {
+      setPositionMs(video.currentTime * 1000);
+      const b = video.buffered;
+      if (b.length > 0 && Number.isFinite(video.duration) && video.duration > 0) {
+        setBufferedPct(Math.min(1, b.end(b.length - 1) / video.duration));
+      }
+    };
     const onWaiting = () => setBuffering(true);
     const onPlaying = () => setBuffering(false);
     const onCanPlay = () => setBuffering(false);
@@ -130,10 +159,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     };
   }, [useEmbed, m3u8Url, initialPositionMs, onProgress]);
 
+  // Control-bar auto-hide: never while paused, scrubbing, or a menu is open.
   const pokeUi = useCallback(() => {
     setUiVisible(true);
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => { if (!videoRef.current?.paused) setUiVisible(false); }, 2800);
+    hideTimer.current = window.setTimeout(() => {
+      const v = videoRef.current;
+      if (!v || scrubbingRef.current || menuOpenRef.current !== "none") return;
+      if (!v.paused) setUiVisible(false);
+    }, UI_HIDE_MS);
   }, []);
 
   const togglePlay = useCallback(() => {
@@ -148,7 +182,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + deltaSec));
-    showOsd(`${deltaSec > 0 ? "+" : ""}${deltaSec}s`);
+    showOsd(`${deltaSec > 0 ? "+" : ""}${deltaSec}s`, deltaSec > 0 ? "right" : "left");
     pokeUi();
   }, [pokeUi, showOsd]);
 
@@ -170,6 +204,20 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     setMuted(video.muted);
     showOsd(video.muted ? t("player.muted") : `${Math.round(video.volume * 100)}%`);
   }, [showOsd, t]);
+
+  // Orientation helpers — lock to landscape on mobile fullscreen, never throw.
+  const lockLandscape = useCallback(() => {
+    try {
+      const o = screen.orientation as OrientationLock | undefined;
+      void o?.lock?.("landscape")?.catch(() => undefined);
+    } catch { /* unsupported (iOS Safari) — native video fullscreen rotates anyway */ }
+  }, []);
+  const unlockOrientation = useCallback(() => {
+    try {
+      const o = screen.orientation as OrientationLock | undefined;
+      o?.unlock?.();
+    } catch { /* noop */ }
+  }, []);
 
   const toggleFullscreen = useCallback(async () => {
     const video = videoRef.current as
@@ -201,6 +249,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       } catch {
         // ignore exit error
       }
+      unlockOrientation();
       setFullscreen(false);
       return;
     }
@@ -209,6 +258,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     if (theater?.requestFullscreen) {
       try {
         await theater.requestFullscreen();
+        lockLandscape();
         return;
       } catch {
         // Fall through to WebKit / iOS native fullscreen
@@ -217,6 +267,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     if (theater?.webkitRequestFullscreen) {
       try {
         await theater.webkitRequestFullscreen();
+        lockLandscape();
         return;
       } catch {
         // Fall through to iOS video native fullscreen
@@ -234,7 +285,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     }
     // 3. Last resort: CSS pseudo-fullscreen overlay
     setFullscreen((v) => !v);
-  }, []);
+  }, [lockLandscape, unlockOrientation]);
 
   const togglePip = useCallback(async () => {
     const video = videoRef.current;
@@ -248,10 +299,13 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   useEffect(() => {
     const doc = document as Document & { webkitFullscreenElement?: Element | null };
     const video = videoRef.current;
-    const onFs = () =>
-      setFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    const onFs = () => {
+      const fs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setFullscreen(fs);
+      if (!fs) unlockOrientation();
+    };
     const onWebkitBegin = () => setFullscreen(true);
-    const onWebkitEnd = () => setFullscreen(false);
+    const onWebkitEnd = () => { setFullscreen(false); unlockOrientation(); };
     document.addEventListener("fullscreenchange", onFs);
     document.addEventListener("webkitfullscreenchange", onFs);
     video?.addEventListener("webkitbeginfullscreen", onWebkitBegin);
@@ -262,20 +316,23 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       video?.removeEventListener("webkitbeginfullscreen", onWebkitBegin);
       video?.removeEventListener("webkitendfullscreen", onWebkitEnd);
     };
-  }, []);
+  }, [unlockOrientation]);
 
-  // Keyboard shortcuts.
+  // Keyboard shortcuts (desktop).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       switch (e.key.toLowerCase()) {
         case " ": case "k": e.preventDefault(); togglePlay(); break;
-        case "arrowleft": e.preventDefault(); seekBy(-SKIP_SEC); break;
-        case "arrowright": e.preventDefault(); seekBy(SKIP_SEC); break;
+        case "arrowleft": e.preventDefault(); seekBy(-KEY_SEEK_SEC); break;
+        case "arrowright": e.preventDefault(); seekBy(KEY_SEEK_SEC); break;
+        case "j": seekBy(-TAP_SEEK_SEC); break;
+        case "l": seekBy(TAP_SEEK_SEC); break;
         case "arrowup": e.preventDefault(); changeVolume(0.05); break;
         case "arrowdown": e.preventDefault(); changeVolume(-0.05); break;
         case "m": toggleMute(); break;
-        case "f": toggleFullscreen(); break;
+        case "f": void toggleFullscreen(); break;
         case "p": void togglePip(); break;
         case "n": if (hasNextEpisode) onNextEpisode(); break;
       }
@@ -306,12 +363,119 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   const scrub = (clientX: number, track: HTMLElement | null) => {
     const video = videoRef.current;
-    if (!video || !track || !Number.isFinite(video.duration)) return;
+    if (!video || !track || !Number.isFinite(video.duration)) return null;
     const rect = track.getBoundingClientRect();
-    if (rect.width <= 0) return;
+    if (rect.width <= 0) return null;
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     video.currentTime = ratio * video.duration;
     setPositionMs(ratio * video.duration * 1000);
+    return { pct: ratio, ms: ratio * video.duration * 1000 };
+  };
+
+  // Seekbar pointer drag (mouse + touch), 44px-tall touch target, time preview.
+  const onSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const track = e.currentTarget.querySelector("[data-seek-track]") as HTMLElement | null;
+    if (!track) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    scrubbingRef.current = true;
+    const first = scrub(e.clientX, track);
+    if (first) setScrubPreview(first);
+    const move = (ev: PointerEvent) => {
+      const p = scrub(ev.clientX, track);
+      if (p) setScrubPreview(p);
+    };
+    const up = () => {
+      scrubbingRef.current = false;
+      setScrubPreview(null);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      pokeUi();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
+  // --- Touch vs mouse interaction on the video surface ---------------------
+  // Mouse: click = play/pause, double-click = fullscreen.
+  // Touch: double tap left (<40%) / right (>60%) = seek ±10s, repeated taps in
+  //        the same direction within 800ms stack up (10s, 20s, 30s…) like
+  //        YouTube; center zone does nothing (play/pause only via buttons).
+  const lastClickRef = useRef(0);
+  const seekTapRef = useRef(0);
+  const seekDirRef = useRef<"left" | "right" | null>(null);
+  const seekCountRef = useRef(0);
+
+  const seekTap = useCallback(
+    (dir: "left" | "right") => {
+      const now = Date.now();
+      if (now - seekTapRef.current <= 800 && seekDirRef.current === dir) seekCountRef.current += 1;
+      else {
+        seekDirRef.current = dir;
+        seekCountRef.current = 1;
+      }
+      seekTapRef.current = now;
+      const secs = seekCountRef.current * TAP_SEEK_SEC;
+      const video = videoRef.current;
+      if (video) {
+        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + (dir === "right" ? secs : -secs)));
+      }
+      showOsd(`${dir === "right" ? "+" : "-"}${secs}s`, dir);
+      pokeUi();
+    },
+    [pokeUi, showOsd],
+  );
+
+  // Mouse: single click = play/pause; two clicks within 300ms = fullscreen
+  // (the second click reverts the first toggle so play state is unchanged).
+  const onSurfaceClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("[data-ctrl]")) return;
+    // Ignore the synthetic click that follows a touch gesture.
+    if (Date.now() - lastTouchRef.current < 700) return;
+    const now = Date.now();
+    if (now - lastClickRef.current < 300) {
+      lastClickRef.current = 0;
+      togglePlay(); // undo the first click's toggle
+      void toggleFullscreen();
+      return;
+    }
+    lastClickRef.current = now;
+    togglePlay();
+  };
+
+  const onSurfaceTouchStart = () => {
+    lastTouchRef.current = Date.now();
+    // Remember visibility before pokeUi forces it back on, so the single-tap
+    // handler below knows whether this tap should show or hide the controls.
+    touchWasHiddenRef.current = !uiVisibleRef.current;
+    pokeUi();
+  };
+
+  const onSurfaceTouchEnd = (e: React.TouchEvent) => {
+    lastTouchRef.current = Date.now();
+    if ((e.target as HTMLElement).closest("[data-ctrl]")) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const now = Date.now();
+    const x = e.changedTouches[0]?.clientX ?? 0;
+    if (now - lastTapRef.current < DOUBLE_TAP_MS) {
+      lastTapRef.current = 0;
+      if (tapTimer.current) { window.clearTimeout(tapTimer.current); tapTimer.current = null; }
+      const rect = wrap.getBoundingClientRect();
+      const ratio = rect.width > 0 ? (x - rect.left) / rect.width : 0.5;
+      if (ratio < 0.4) seekTap("left");
+      else if (ratio > 0.6) seekTap("right");
+      // Center zone: nothing (play/pause only via buttons), like YouTube.
+    } else {
+      lastTapRef.current = now;
+      if (tapTimer.current) window.clearTimeout(tapTimer.current);
+      tapTimer.current = window.setTimeout(() => {
+        tapTimer.current = null;
+        // UI was hidden before this tap → show it; otherwise hide it.
+        setUiVisible(touchWasHiddenRef.current);
+      }, DOUBLE_TAP_MS);
+    }
   };
 
   const progress = durationMs > 0 ? positionMs / durationMs : 0;
@@ -330,9 +494,11 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   return (
     <div
+      ref={wrapRef}
       data-theater
-      onMouseMove={pokeUi}
-      onTouchStart={pokeUi}
+      onClick={onSurfaceClick}
+      onTouchStart={onSurfaceTouchStart}
+      onTouchEnd={onSurfaceTouchEnd}
       className={
         fullscreen && !document.fullscreenElement
           ? "group fixed inset-0 z-50 flex items-center justify-center bg-black"
@@ -340,7 +506,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       }
     >
       <video
-        ref={videoRef} poster={posterUrl} playsInline onClick={togglePlay}
+        ref={videoRef} poster={posterUrl} playsInline
         onPlay={() => { setPlaying(true); pokeUi(); }}
         onPause={() => { setPlaying(false); setUiVisible(true); }}
         onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
@@ -351,11 +517,14 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         className="h-full w-full object-contain"
       />
 
+      {/* Double-tap seek flash (left/right) + center OSD (volume, speed…) */}
       <AnimatePresence>
         {osd && (
           <motion.div key={osd.id} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 rounded-full bg-[#07080b]/80 px-5 py-2 text-sm font-semibold text-[#e85d3a] tabular-nums backdrop-blur-md">
+            className={`pointer-events-none absolute top-[16%] rounded-full bg-[#07080b]/80 px-5 py-2 text-sm font-semibold text-[#e85d3a] tabular-nums backdrop-blur-md ${
+              osd.side === "left" ? "left-[6%]" : osd.side === "right" ? "right-[6%]" : "left-1/2 -translate-x-1/2"
+            }`}>
             {osd.text}
           </motion.div>
         )}
@@ -364,66 +533,73 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       <AnimatePresence>
         {uiVisible && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-            <div className="pointer-events-auto flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 py-3">
+            <div data-ctrl className="pointer-events-auto flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 py-2 sm:py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">{title}</p>
                 <p className="text-xs text-white/50">{episodeLabel}</p>
               </div>
             </div>
 
-            {/* Center Play / Pause button — spinner replaces the icon while loading/buffering */}
-            <div className="flex flex-1 items-center justify-center">
+            {/* Center button only while paused (YouTube behavior); spinner while loading/buffering */}
+            <div className="flex min-h-0 flex-1 items-center justify-center">
               {loading || buffering ? (
                 <div className="h-16 w-16 animate-spin rounded-full border-[3px] border-[#e85d3a] border-t-transparent" />
-              ) : (
+              ) : !playing ? (
                 <button
-                  type="button"
+                  type="button" data-ctrl
                   onClick={togglePlay}
-                  aria-label={playing ? t("player.pause") : t("player.play")}
+                  aria-label={t("player.play")}
                   className="liquid-glass-pill pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-150 hover:scale-105 hover:bg-white/[0.16] active:scale-95"
                 >
-                  {playing ? (
-                    <Pause size={28} fill="currentColor" />
-                  ) : (
-                    <Play size={28} fill="currentColor" className="translate-x-0.5" />
-                  )}
+                  <Icon name="play-fill" size={28} className="translate-x-0.5" />
                 </button>
-              )}
+              ) : null}
             </div>
 
-            <div className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-6 sm:px-4 sm:pb-3 sm:pt-8">
+            <div data-ctrl className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-3 pt-3 sm:px-4 sm:pt-8"
+              style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}>
+              {/* Seekbar: 44px touch target, buffered track, drag preview bubble */}
               <div
-                onPointerDown={(e) => {
-                  const track = e.currentTarget;
-                  scrub(e.clientX, track);
-                  const move = (ev: PointerEvent) => scrub(ev.clientX, track);
-                  const up = () => {
-                    window.removeEventListener("pointermove", move);
-                    window.removeEventListener("pointerup", up);
-                  };
-                  window.addEventListener("pointermove", move);
-                  window.addEventListener("pointerup", up);
-                }}
-                className="group/bar mb-2.5 h-2 w-full cursor-pointer rounded-full bg-white/15 sm:mb-2 sm:h-1.5">
-                <div className="relative h-full rounded-full bg-[#e85d3a]" style={{ width: `${progress * 100}%` }}>
-                  <span className="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-[#e85d3a] sm:h-3 sm:w-3 sm:opacity-0 sm:transition-opacity sm:group-hover/bar:opacity-100" />
+                onPointerDown={onSeekPointerDown}
+                className="group/bar relative -mx-2 mb-1 flex h-11 w-[calc(100%+1rem)] cursor-pointer items-center px-2"
+                style={{ touchAction: "none" }}>
+                <div data-seek-track className="relative h-1.5 w-full rounded-full bg-white/15 transition-all group-hover/bar:h-2.5">
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-white/25" style={{ width: `${bufferedPct * 100}%` }} />
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-[#e85d3a]" style={{ width: `${progress * 100}%` }}>
+                    <span className="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-[#e85d3a] sm:h-3 sm:w-3 sm:opacity-0 sm:transition-opacity sm:group-hover/bar:opacity-100" />
+                  </div>
                 </div>
+                {scrubPreview && (
+                  <span className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[#07080b]/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white"
+                    style={{ left: `${scrubPreview.pct * 100}%` }}>
+                    {formatDurationMs(scrubPreview.ms)}
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-2.5 text-white sm:gap-3">
-                <button type="button" onClick={togglePlay} aria-label={playing ? t("player.pause") : t("player.play")} className="p-1">{playing ? <Pause size={20} /> : <Play size={20} />}</button>
-                <button type="button" onClick={() => seekBy(-SKIP_SEC)} aria-label={t("player.skipBack")} className="p-1"><SkipBack size={18} /></button>
-                <button type="button" onClick={() => seekBy(SKIP_SEC)} aria-label={t("player.skipForward")} className="p-1"><SkipForward size={18} /></button>
-                <button type="button" onClick={toggleMute} aria-label="Mute" className="p-1">{muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
-                <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume}
+              <div className="flex items-center gap-0.5 text-white sm:gap-2.5">
+                {showBack && (
+                  <button type="button" data-ctrl onClick={() => onBack?.()} disabled={!backEnabled} aria-label="Quay lại phim trước" title="Phim trước" className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${backEnabled ? "hover:bg-white/10" : "cursor-default opacity-30"}`}><Icon name="chevron-left-fill" size={18} /></button>
+                )}
+                {hasPrevEpisode && onPrevEpisode && (
+                  <button type="button" data-ctrl onClick={onPrevEpisode} aria-label="Tập trước" title="Tập trước" className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"><Icon name="skip-previous-fill" size={18} /></button>
+                )}
+                <button type="button" data-ctrl onClick={togglePlay} aria-label={playing ? t("player.pause") : t("player.play")} className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10">{playing ? <Icon name="pause-fill" size={20} /> : <Icon name="play-fill" size={20} />}</button>
+                {hasNextEpisode && (
+                  <button type="button" data-ctrl onClick={onNextEpisode} aria-label="Tập tiếp theo" title={t("player.upNext")} className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"><Icon name="skip-next-fill" size={18} /></button>
+                )}
+                <button type="button" data-ctrl onClick={() => seekBy(-SKIP_BACK_SEC)} aria-label={t("player.skipBack")} className="relative inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"><Icon name="skip-back-fill" size={18} /><span className="absolute bottom-0 right-0 text-[7px] font-bold leading-none">10</span></button>
+                <button type="button" data-ctrl onClick={() => seekBy(SKIP_FWD_SEC)} aria-label={t("player.skipForward")} className="relative inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"><Icon name="skip-forward-fill" size={18} /><span className="absolute bottom-0 right-0 text-[7px] font-bold leading-none">10</span></button>
+                <button type="button" data-ctrl onClick={toggleMute} aria-label="Mute" className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10">{muted || volume === 0 ? <Icon name="volume-mute-fill" size={18} /> : <Icon name="volume-up-fill" size={18} />}</button>
+                <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} data-ctrl
                   onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}
                   className="hidden h-1 w-24 accent-[#e85d3a] sm:block" />
-                <span className="text-[11px] tabular-nums text-white/75 sm:text-xs">{formatDurationMs(positionMs)} / {formatDurationMs(durationMs)}</span>
+                <span className="ml-0.5 whitespace-nowrap text-[10px] tabular-nums text-white/75 sm:ml-1 sm:text-xs">{formatDurationMs(positionMs)} / {formatDurationMs(durationMs)}</span>
                 <div className="flex-1" />
-                <div className="relative">
-                  <button type="button" onClick={() => setMenuOpen(menuOpen === "quality" ? "none" : "quality")} aria-label="Quality" className="p-1"><Gauge size={18} /></button>
+                <div className="relative" data-ctrl>
+                  <button type="button" onClick={() => { setMenuOpen(menuOpen === "quality" ? "none" : "quality"); pokeUi(); }} aria-label="Quality" className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"><Icon name="speed-fill" size={18} /></button>
                   {menuOpen === "quality" && (
-                    <div className={`absolute bottom-9 right-0 z-30 w-28 rounded-lg p-1 text-xs ${ctrlBg}`}>
+                    <div className={`absolute bottom-11 right-0 z-30 w-28 rounded-lg p-1 text-xs ${ctrlBg}`}>
                       <button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80"}`}>Auto</button>
                       {qualities.map((q) => (
                         <button type="button" key={q.index} onClick={() => applyLevel(q.index)} className={`block w-full rounded px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80"}`}>{q.label}</button>
@@ -431,18 +607,18 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     </div>
                   )}
                 </div>
-                <div className="relative">
-                  <button type="button" onClick={() => setMenuOpen(menuOpen === "speed" ? "none" : "speed")} className="px-1 text-xs font-semibold tabular-nums">{speed}x</button>
+                <div className="relative" data-ctrl>
+                  <button type="button" onClick={() => { setMenuOpen(menuOpen === "speed" ? "none" : "speed"); pokeUi(); }} className="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums hover:bg-white/10">{speed}x</button>
                   {menuOpen === "speed" && (
-                    <div className={`absolute bottom-9 right-0 z-30 w-20 rounded-lg p-1 text-xs ${ctrlBg}`}>
+                    <div className={`absolute bottom-11 right-0 z-30 w-20 rounded-lg p-1 text-xs ${ctrlBg}`}>
                       {SPEEDS.map((s) => (
                         <button type="button" key={s} onClick={() => applySpeed(s)} className={`block w-full rounded px-2 py-1.5 text-left ${speed === s ? "text-[#e85d3a]" : "text-white/80"}`}>{s}x</button>
                       ))}
                     </div>
                   )}
                 </div>
-                <button type="button" onClick={() => void togglePip()} aria-label="PiP" className="hidden p-1 sm:inline-flex"><PictureInPicture2 size={18} /></button>
-                <button type="button" onClick={() => void toggleFullscreen()} aria-label="Fullscreen" className="p-1">{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button>
+                <button type="button" data-ctrl onClick={() => void togglePip()} aria-label="PiP" className="hidden h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 sm:inline-flex"><Icon name="pip-fill" size={18} /></button>
+                <button type="button" data-ctrl onClick={() => void toggleFullscreen()} aria-label="Fullscreen" className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10">{fullscreen ? <Icon name="fullscreen-exit-fill" size={19} /> : <Icon name="fullscreen-fill" size={19} />}</button>
               </div>
             </div>
           </motion.div>
@@ -451,21 +627,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
       <AnimatePresence>
         {countdown !== null && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-            className={`absolute bottom-20 right-4 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white ${ctrlBg}`}>
-            <MonitorPlay size={18} className="text-[#e85d3a]" />
+          <motion.div data-ctrl initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
+            className={`absolute bottom-28 right-4 z-30 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white sm:bottom-32 ${ctrlBg}`}>
+            <Icon name="upcoming-fill" size={18} className="text-[#e85d3a]" />
             <span>{t("player.upNext")} <b className="tabular-nums text-[#e85d3a]">{countdown}s</b></span>
             <button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">{t("player.watchNow")}</button>
             <button onClick={() => setCountdown(null)} aria-label={t("player.cancel")} className="text-white/60 hover:text-white"><X size={16} /></button>
           </motion.div>
         )}
       </AnimatePresence>
-
-      {hasNextEpisode && (
-        <button onClick={onNextEpisode} className={`absolute bottom-3 right-16 hidden items-center gap-1 rounded-lg px-2 py-1 text-xs text-white/70 hover:text-white group-hover:flex ${ctrlBg}`}>
-          <SkipForward size={14} /> N
-        </button>
-      )}
     </div>
   );
 }

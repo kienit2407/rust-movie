@@ -2,7 +2,7 @@ import type { JSX, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { detectAudioBadge } from '../utils/format';
+import { detectAudioBadge, detectAudioBadges } from '../utils/format';
 
 /* ---------------------------------- AudioBadge ---------------------------------- */
 
@@ -19,25 +19,36 @@ interface AudioBadgeProps {
 }
 
 export function AudioBadge({ lang, serverName, episodeCurrent }: AudioBadgeProps): JSX.Element {
-  const badge = detectAudioBadge(lang, serverName ?? undefined);
+  // Khi có server đang phát thì server quyết định (1 chip); không thì hiện
+  // tất cả chip mà bộ phim hỗ trợ (vd "Vietsub + Lồng Tiếng" → 2 chip).
+  const badges = serverName
+    ? [detectAudioBadge(lang, serverName)]
+    : detectAudioBadges(lang);
   const rawEp = episodeCurrent != null ? String(episodeCurrent).trim() : "";
   const epDisplay = rawEp && /^\d+$/.test(rawEp) ? `Tập ${rawEp}` : rawEp;
+  // Không hiện chip tên server nếu trùng với nhãn audio (tránh "Thuyết minh | Thuyết Minh").
+  const serverIsRedundant =
+    !!serverName &&
+    badges.some((b) => b.label.toLowerCase() === serverName.trim().toLowerCase());
 
   return (
-    <span className="inline-flex items-center gap-1.5 align-middle">
-      <span
-        className="rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white/95"
-        style={{ backgroundColor: BADGE_COLORS[badge.code] ?? '#2b3040' }}
-      >
-        {badge.label}
-      </span>
-      {serverName ? (
-        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[11px] leading-none text-[var(--text-secondary)]">
+    <span className="inline-flex flex-col items-start gap-1.5 align-middle">
+      {badges.map((badge) => (
+        <span
+          key={badge.code}
+          className="rounded px-2.5 py-1 text-[11px] font-semibold leading-none text-white/95"
+          style={{ backgroundColor: BADGE_COLORS[badge.code] ?? '#2b3040' }}
+        >
+          {badge.label}
+        </span>
+      ))}
+      {serverName && !serverIsRedundant ? (
+        <span className="rounded bg-white/8 px-2.5 py-1 text-[11px] leading-none text-[var(--text-secondary)]">
           {serverName}
         </span>
       ) : null}
       {epDisplay ? (
-        <span className="rounded bg-white/8 px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+        <span className="rounded bg-white/8 px-2.5 py-1 text-[11px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
           {epDisplay}
         </span>
       ) : null}

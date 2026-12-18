@@ -88,7 +88,7 @@ export function HorizontalRail({
         <div
           ref={scrollerRef}
           onScroll={syncScrollState}
-          className="hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10 [&::-webkit-scrollbar]:hidden"
+          className="hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-4 pt-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10 [&::-webkit-scrollbar]:hidden"
         >
           {children}
         </div>
@@ -143,7 +143,7 @@ export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitPro
       className={
         fluid
           ? 'group/card w-full min-w-0'
-          : 'group/card w-[124px] shrink-0 sm:w-[164px] lg:w-[190px]'
+          : 'group/card w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[190px]'
       }
     >
       <Link to={`/phim/${movie.slug}`} className="block">
@@ -160,8 +160,8 @@ export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitPro
               <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden />
             </span>
           </span>
-          {/* Bottom-docked audio badge */}
-          <span className="absolute bottom-2 left-2">
+          {/* Bottom-docked audio badge (z-10: stays above the hover overlay) */}
+          <span className="absolute bottom-2 left-2 z-10">
             <AudioBadge lang={movie.lang} />
           </span>
         </div>
@@ -212,7 +212,7 @@ export function MovieCardLandscape({ movie }: MovieCardLandscapeProps) {
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/card:scale-[1.03]"
           />
-          <span className="absolute bottom-2 left-2">
+          <span className="absolute bottom-2 left-2 z-10">
             <AudioBadge lang={movie.lang} />
           </span>
         </div>
@@ -258,7 +258,7 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
       <div className="mt-2 flex items-start gap-2 sm:mt-3 sm:gap-3">
         <span
           aria-hidden
-          className="w-7 shrink-0 text-center font-display text-3xl font-black italic leading-none tabular-nums text-[var(--accent-hover)] sm:w-10 sm:text-5xl"
+          className="w-10 shrink-0 text-center font-display text-3xl font-black italic leading-none tabular-nums text-[var(--accent-hover)] sm:w-14 sm:text-5xl"
         >
           {rank}
         </span>

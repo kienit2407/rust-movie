@@ -100,7 +100,7 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
+    <div className="mx-auto max-w-[1680px] px-4 pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
       <div className="relative z-30 mx-auto max-w-3xl">
         <form
           onSubmit={(e) => {
@@ -115,17 +115,17 @@ export default function SearchPage() {
             onChange={(e) => setInput(e.target.value)}
             type="search"
             placeholder="Tìm phim, bộ phim, đạo diễn..."
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-4 pl-12 pr-12 text-lg text-white placeholder:text-white/40 outline-none transition focus:border-white/30"
+            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-12 pr-12 text-base text-white placeholder:text-white/40 outline-none transition focus:border-white/30 sm:py-4 sm:text-lg"
           />
           <button
             type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-white px-3.5 py-1.5 text-sm font-semibold text-black transition hover:bg-white/90 sm:px-4 sm:py-2"
           >
             Tìm
           </button>
         </form>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+        <div className="hide-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0">
           <GlassSelect
             ariaLabel="Sắp xếp"
             value={sort}
@@ -165,7 +165,7 @@ export default function SearchPage() {
         </div>
 
         {searchHistory.length > 0 && (
-          <div className="mt-6">
+          <div className="mt-4 sm:mt-6">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs uppercase tracking-wider text-white/60">Tìm kiếm gần đây</span>
               <button
@@ -176,11 +176,11 @@ export default function SearchPage() {
                 Clear all
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {searchHistory.map((h) => (
                 <span
                   key={h.keyword}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 py-1 pl-3 pr-1 text-sm text-white/80"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/5 py-1 pl-3 pr-1 text-sm text-white/80"
                 >
                   <button type="button" onClick={() => submitSearch(h.keyword)} className="transition hover:text-white">
                     {h.keyword}
@@ -200,7 +200,7 @@ export default function SearchPage() {
         )}
       </div>
 
-      <div className="relative z-10 mt-12">
+      <div className="relative z-10 mt-8 sm:mt-12">
         {q && loading && <GridSkeleton count={18} />}
 
         {q && !loading && error && (

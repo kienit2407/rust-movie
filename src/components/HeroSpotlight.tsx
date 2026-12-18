@@ -6,6 +6,7 @@ import { AudioBadge } from './StateViews';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
+import Icon from './Icon';
 
 interface HeroSpotlightProps {
   movies: MovieSummary[];
@@ -48,12 +49,6 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
-  const [progress, setProgress] = useState(0);
-
-  const hoveredRef = useRef(false);
-  useEffect(() => {
-    hoveredRef.current = hovered;
-  }, [hovered]);
 
   const total = movies.length;
   const activeIndex = total > 0 ? index % total : 0;
@@ -74,24 +69,6 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
   }, [loading, total, hovered, tabHidden]);
-
-  // 60fps progress bar for the active queue item, paused while hovered
-  useEffect(() => {
-    setProgress(0);
-    if (loading || total <= 1) return;
-    let raf = 0;
-    let last = performance.now();
-    let elapsed = 0;
-    const tick = (now: number) => {
-      const dt = now - last;
-      last = now;
-      if (!hoveredRef.current) elapsed += dt;
-      setProgress(Math.min(elapsed / AUTO_ADVANCE_MS, 1));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [activeIndex, loading, total]);
 
   const goTo = useCallback((i: number) => setIndex(i), []);
 
@@ -159,7 +136,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       />
 
       {/* Inner aligned container */}
-      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-24 pt-20 lg:items-center lg:px-10 lg:pb-10">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-36 pt-20 lg:items-center lg:px-10 lg:pb-10">
         <motion.div
           key={movie.slug}
           className="w-full max-w-[580px]"
@@ -243,45 +220,59 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
         </motion.div>
       </div>
 
-      {/* Bottom horizontal queue: circular thumbnails */}
+      {/* Bottom queue indicator: single glass pill (arrows + thumbnails) with the
+          hint on its own line below — nothing overlaps or clips the rings. */}
       {queue.length > 1 && (
-        <div className="hide-scrollbar absolute inset-x-0 bottom-8 z-20 flex justify-center gap-3 overflow-x-auto px-6 py-3 lg:justify-end lg:px-10">
-          {queue.map((item, i) => {
-            const isActive = i === activeIndex;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                aria-current={isActive}
-                aria-label={item.name}
-                title={item.name}
-                onClick={() => goTo(i)}
-                className={`relative h-12 w-12 shrink-0 rounded-full transition-all duration-300 ${
-                  isActive
-                    ? 'scale-110 ring-2 ring-[var(--accent-hover)] ring-offset-2 ring-offset-[#0b0c10]'
-                    : 'opacity-55 ring-1 ring-white/25 hover:opacity-100 hover:ring-white/60'
-                }`}
-              >
-                <img
-                  src={item.thumbUrl || item.posterUrl}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full rounded-full object-cover"
-                />
-                {isActive && (
-                  <span
-                    className="absolute -bottom-2 left-1/2 h-[3px] w-8 -translate-x-1/2 overflow-hidden rounded-full bg-white/20"
-                    aria-hidden
+        <div className="absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-1.5 px-4">
+          <div className="flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-black/45 p-1 shadow-2xl backdrop-blur-md">
+            <button
+              type="button"
+              aria-label="Phim trước"
+              onClick={() => setIndex((i) => (i - 1 + total) % total)}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="chevron-left-fill" size={14} />
+            </button>
+            <div className="hide-scrollbar flex items-center gap-2 overflow-x-auto px-1 py-1.5">
+              {queue.map((item, i) => {
+                const isActive = i === activeIndex;
+                return (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    aria-current={isActive}
+                    aria-label={item.name}
+                    title={item.name}
+                    onClick={() => goTo(i)}
+                    className={`relative h-9 w-9 shrink-0 rounded-full transition-all duration-300 lg:h-11 lg:w-11 ${
+                      isActive
+                        ? 'scale-105 ring-2 ring-[var(--accent-hover)]'
+                        : 'opacity-55 ring-1 ring-white/25 hover:opacity-100 hover:ring-white/60'
+                    }`}
                   >
-                    <span
-                      className="block h-full bg-[var(--accent-hover)]"
-                      style={{ width: `${progress * 100}%` }}
+                    <img
+                      src={item.thumbUrl || item.posterUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full rounded-full object-cover"
                     />
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label="Phim sau"
+              onClick={() => setIndex((i) => (i + 1) % total)}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="chevron-right-fill" size={14} />
+            </button>
+          </div>
+          <span className="text-[10px] font-medium uppercase tracking-widest text-white/40">
+            <span className="lg:hidden">Vuốt để đổi phim</span>
+            <span className="hidden lg:inline">Kéo hoặc ← → để đổi phim</span>
+          </span>
         </div>
       )}
     </section>

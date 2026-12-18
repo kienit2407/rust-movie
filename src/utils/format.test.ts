@@ -136,6 +136,24 @@ describe("detectAudioBadge", () => {
   it("tolerates missing or empty inputs", () => {
     expect(detectAudioBadge("", undefined)).toMatchObject({ code: "LT" });
   });
+
+  it("reads the marker from the lang string when no server is given", () => {
+    expect(detectAudioBadge("Vietsub + Lồng Tiếng")).toMatchObject({
+      code: "LT",
+      tone: "lt",
+    });
+  });
+
+  it("lets the active server win over a combined lang string", () => {
+    expect(detectAudioBadge("Vietsub + Thuyết Minh", "Vietsub")).toMatchObject({
+      code: "PD",
+      tone: "pd",
+    });
+    expect(detectAudioBadge("Vietsub + Thuyết Minh", "Thuyết Minh")).toMatchObject({
+      code: "TM",
+      tone: "tm",
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

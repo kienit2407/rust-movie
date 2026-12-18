@@ -55,21 +55,65 @@ export interface AudioBadge {
 export function detectAudioBadge(lang: string, serverName?: string): AudioBadge {
   const language = (lang ?? "").toLowerCase();
   const server = (serverName ?? "").toLowerCase();
+  const has = (src: string, needle: string) => src.includes(needle);
 
-  const isVietnamese = language.includes("vi") || language.includes("viet");
-  const isDubbedServer = server.includes("thuyết minh") || server.includes(" thuyết minh");
-  const isSubbed = server.includes("phụ đề") || server.includes("vietsub") || server.includes("sub");
-
-  if (isDubbedServer) {
+  // 1. The active server name wins (e.g. a "Vietsub" server of a
+  //    "Vietsub + Thuyết Minh" movie must stay Phụ đề, not Thuyết minh).
+  if (has(server, "thuyết minh") || has(server, "thuyet minh")) {
     return { code: "TM", label: "Thuyết minh", tone: "tm" };
   }
-  if (isVietnamese && isSubbed) {
+  if (has(server, "lồng tiếng") || has(server, "long tieng")) {
+    return { code: "LT", label: "Lồng tiếng", tone: "lt" };
+  }
+  if (has(server, "vietsub") || has(server, "phụ đề") || has(server, "phu de")) {
     return { code: "PD", label: "Phụ đề", tone: "pd" };
   }
+  // 2. Fall back to the movie lang string, which can carry the marker too
+  //    (e.g. "Vietsub + Lồng Tiếng" in the lồng-tiếng list).
+  if (has(language, "thuyết minh") || has(language, "thuyet minh")) {
+    return { code: "TM", label: "Thuyết minh", tone: "tm" };
+  }
+  if (has(language, "lồng tiếng") || has(language, "long tieng")) {
+    return { code: "LT", label: "Lồng tiếng", tone: "lt" };
+  }
+  if (has(language, "vietsub") || has(language, "phụ đề") || has(language, "phu de")) {
+    return { code: "PD", label: "Phụ đề", tone: "pd" };
+  }
+  const isVietnamese = language.includes("vi") || language.includes("viet");
   if (isVietnamese) {
     return { code: "PD", label: "Phụ đề", tone: "pd" };
   }
   return { code: "LT", label: "Lồng tiếng", tone: "lt" };
+}
+
+/**
+ * All audio badges a movie supports, parsed from its `lang` string.
+ * A lang like "Vietsub + Lồng Tiếng" yields both Phụ đề and Lồng tiếng chips,
+ * ordered Thuyết minh → Lồng tiếng → Phụ đề, deduplicated by code.
+ */
+export function detectAudioBadges(lang: string): AudioBadge[] {
+  const language = (lang ?? "").toLowerCase();
+  const has = (needle: string) => language.includes(needle);
+  const badges: AudioBadge[] = [];
+  const push = (b: AudioBadge) => {
+    if (!badges.some((x) => x.code === b.code)) badges.push(b);
+  };
+  if (has("thuyết minh") || has("thuyet minh")) {
+    push({ code: "TM", label: "Thuyết minh", tone: "tm" });
+  }
+  if (has("lồng tiếng") || has("long tieng")) {
+    push({ code: "LT", label: "Lồng tiếng", tone: "lt" });
+  }
+  if (has("vietsub") || has("phụ đề") || has("phu de")) {
+    push({ code: "PD", label: "Phụ đề", tone: "pd" });
+  }
+  if (badges.length > 0) return badges;
+  const isVietnamese = language.includes("vi") || language.includes("viet");
+  return [
+    isVietnamese
+      ? { code: "PD", label: "Phụ đề", tone: "pd" }
+      : { code: "LT", label: "Lồng tiếng", tone: "lt" },
+  ];
 }
 
 /**

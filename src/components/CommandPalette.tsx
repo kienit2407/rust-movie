@@ -103,6 +103,17 @@ export default function CommandPalette() {
 
   const close = () => setCommandPaletteOpen(false);
 
+  // Escape closes the palette even when focus has left the input
+  // (e.g. after clicking a result row).
+  useEffect(() => {
+    if (!commandPaletteOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [commandPaletteOpen]);
+
   const goMovie = (m: MovieSummary) => {
     close();
     navigate(`/phim/${m.slug}`);
