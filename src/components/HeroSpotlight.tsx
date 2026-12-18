@@ -2,33 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
-import { AudioBadge } from './StateViews';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
-import Icon from './Icon';
 
 interface HeroSpotlightProps {
   movies: MovieSummary[];
   loading?: boolean;
 }
 
-const HERO_HEIGHT = 'h-[540px] lg:h-[620px]';
+// 75–85vh desktop, compact but cinematic on mobile.
+const HERO_HEIGHT = 'h-[64vh] min-h-[480px] sm:h-[70vh] lg:h-[80vh] lg:max-h-[820px]';
 const AUTO_ADVANCE_MS = 8000;
 
 const contentContainer = {
   hidden: {},
   show: {
-    transition: { staggerChildren: 0.08, delayChildren: 0.15 },
+    transition: { staggerChildren: 0.07, delayChildren: 0.1 },
   },
 };
 
 const contentItem = {
-  hidden: { y: 16, opacity: 0 },
+  hidden: { y: 18, opacity: 0 },
   show: {
     y: 0,
     opacity: 1,
-    transition: { type: 'spring' as const, stiffness: 260, damping: 24 },
+    transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] as const },
   },
 };
 
@@ -38,6 +37,32 @@ function HeroSkeleton() {
       className={`${HERO_HEIGHT} skeleton-shimmer w-full`}
       aria-hidden
     />
+  );
+}
+
+/** Dot-separated metadata line: "IMDb 8.1 • 2026 • FHD • 1 giờ/tập". */
+function HeroMeta({ movie }: { movie: MovieSummary }) {
+  const parts: string[] = [];
+  if (typeof movie.tmdbRating === 'number' && movie.tmdbRating > 0) {
+    parts.push(`IMDb ${movie.tmdbRating.toFixed(1)}`);
+  }
+  if (movie.year != null) parts.push(String(movie.year));
+  if (movie.quality) parts.push(movie.quality.toUpperCase());
+  if (movie.time) parts.push(movie.time);
+  if (movie.category?.[0]?.name) parts.push(movie.category[0].name);
+  if (parts.length === 0) return null;
+  return (
+    <motion.p
+      variants={contentItem}
+      className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-medium text-white/75 sm:text-sm"
+    >
+      {parts.map((p, i) => (
+        <span key={p} className="flex items-center gap-x-2.5">
+          {i > 0 && <span aria-hidden className="text-white/35">•</span>}
+          <span className={/^\d/.test(p) ? 'tabular-nums' : undefined}>{p}</span>
+        </span>
+      ))}
+    </motion.p>
   );
 }
 
@@ -53,8 +78,6 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const total = movies.length;
   const activeIndex = total > 0 ? index % total : 0;
   const movie = total > 0 ? movies[activeIndex] : null;
-
-  const queue = movies.slice(0, 10);
 
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden);
@@ -104,7 +127,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
   return (
     <section
-      className={`relative w-full overflow-hidden bg-[#0b0c10] ${HERO_HEIGHT}`}
+      className={`relative w-full overflow-hidden bg-[var(--bg-base)] ${HERO_HEIGHT}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onPointerDown={onPointerDown}
@@ -112,66 +135,71 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       onPointerCancel={onPointerCancel}
       aria-roledescription="carousel"
     >
-      {/* Backdrop with crossfade + gentle Ken Burns zoom */}
-      <AnimatePresence mode="wait">
+      {/* Backdrop crossfade + ultra-light Ken Burns (scale 1.0 → 1.04, GPU only) */}
+      <AnimatePresence>
         <motion.img
           key={movie.slug}
           src={backdropSrc}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[center_20%]"
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
+          className="absolute inset-0 h-full w-full object-cover object-[center_22%] will-change-transform"
+          initial={{ opacity: 0, scale: 1 }}
+          animate={{ opacity: 1, scale: 1.04 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.75, ease: 'easeOut' }}
+          transition={{
+            opacity: { duration: 0.6, ease: 'easeOut' },
+            scale: { duration: 8.5, ease: 'linear' },
+          }}
         />
       </AnimatePresence>
 
-      {/* Clean full-bleed cinema gradient overlay blending into top header & bottom canvas */}
+      {/* Two-layer cinematic gradient: dark left for text legibility +
+          seamless melt into the page background at the bottom edge. */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(11,12,16,0.68) 0%, transparent 26%, rgba(11,12,16,0.45) 72%, #0b0c10 100%), linear-gradient(90deg, rgba(11,12,16,0.92) 0%, rgba(11,12,16,0.55) 48%, rgba(11,12,16,0.18) 100%)',
+            'linear-gradient(180deg, rgba(10,10,12,0.55) 0%, transparent 22%, transparent 55%, rgba(10,10,12,0.72) 78%, #0a0a0c 100%), linear-gradient(90deg, rgba(10,10,12,0.9) 0%, rgba(10,10,12,0.5) 45%, rgba(10,10,12,0.05) 100%)',
         }}
       />
 
-      {/* Inner aligned container */}
-      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-between px-6 pb-36 pt-20 lg:items-center lg:px-10 lg:pb-10">
+      {/* Content */}
+      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-start px-5 pb-24 pt-24 sm:px-8 lg:items-center lg:px-10 lg:pb-16">
         <motion.div
           key={movie.slug}
-          className="w-full max-w-[580px]"
+          className="w-full max-w-[620px]"
           variants={contentContainer}
           initial="hidden"
           animate="show"
         >
-          <motion.p
-            variants={contentItem}
-            className="font-display text-sm text-white/65"
-          >
-            {movie.originName}
-          </motion.p>
+          {movie.originName && (
+            <motion.p
+              variants={contentItem}
+              className="text-[13px] font-medium tracking-wide text-white/55"
+            >
+              {movie.originName}
+            </motion.p>
+          )}
 
           <motion.h1
             variants={contentItem}
-            className="mt-2 font-display text-3xl font-bold leading-[1.12] tracking-tight text-white line-clamp-2 lg:text-[42px]"
+            className="mt-2 font-display text-[34px] font-bold leading-[1.05] tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.6)] line-clamp-2 sm:text-5xl lg:text-[64px]"
           >
             {movie.name}
           </motion.h1>
 
-          <motion.div
-            variants={contentItem}
-            className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-white/70"
-          >
-            {typeof movie.tmdbRating === 'number' && movie.tmdbRating > 0 && (
-              <span className="tabular-nums">IMDb {movie.tmdbRating.toFixed(1)}</span>
-            )}
-            {movie.year != null && (
-              <span className="tabular-nums">{movie.year}</span>
-            )}
-            {movie.quality && <span className="uppercase">{movie.quality}</span>}
-            <AudioBadge lang={movie.lang} episodeCurrent={movie.episodeCurrent} />
-          </motion.div>
+          <HeroMeta movie={movie} />
 
+          {/* Short synopsis (2 lines) when the feed provides one */}
+          {movie.content && (
+            <motion.p
+              variants={contentItem}
+              className="mt-3 max-w-[540px] text-sm leading-relaxed text-white/70 line-clamp-2 sm:text-[15px]"
+            >
+              {movie.content}
+            </motion.p>
+          )}
+
+          {/* Netflix CTA cluster */}
           <motion.div
             variants={contentItem}
             className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3"
@@ -179,28 +207,28 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
             <button
               type="button"
               onClick={() => navigate(`/xem-phim/${movie.slug}`)}
-              className="cta-copper inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-semibold text-[#0b0c10] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] sm:px-6"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white px-6 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97] sm:h-12 sm:px-7 sm:text-[15px]"
             >
-              <Play className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden />
+              <Play className="h-[18px] w-[18px] shrink-0 fill-black" aria-hidden />
               {t('desktopWatchNow')}
             </button>
 
             <button
               type="button"
               onClick={() => navigate(`/phim/${movie.slug}`)}
-              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-4 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/18 sm:px-5"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white/[0.16] px-5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.26] sm:h-12 sm:px-6 sm:text-[15px]"
             >
-              <Info className="h-4 w-4 shrink-0" aria-hidden />
-              {t('desktopMoreInfo')}
+              <Info className="h-[18px] w-[18px] shrink-0" aria-hidden />
+              Thông tin chi tiết
             </button>
 
             <motion.button
               type="button"
-              aria-label="Yêu thích"
+              aria-label={favorited ? "Bỏ yêu thích" : "Yêu thích"}
               aria-pressed={favorited}
               whileTap={{ scale: 0.88 }}
               onClick={() => toggleFavorite(movie)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur-md transition-colors hover:bg-white/18 hover:text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/40 text-white/85 transition-colors duration-200 hover:border-white hover:text-white sm:h-12 sm:w-12"
             >
               <motion.span
                 key={favorited ? 'on' : 'off'}
@@ -220,59 +248,19 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
         </motion.div>
       </div>
 
-      {/* Bottom queue indicator: single glass pill (arrows + thumbnails) with the
-          hint on its own line below — nothing overlaps or clips the rings. */}
-      {queue.length > 1 && (
-        <div className="absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-1.5 px-4">
-          <div className="flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-black/45 p-1 shadow-2xl backdrop-blur-md">
+      {/* Slim slide indicators — no thumbnail row, no hint text */}
+      {total > 1 && (
+        <div className="absolute inset-x-0 bottom-8 z-20 flex items-center justify-center gap-2 px-6 lg:bottom-10">
+          {movies.slice(0, 10).map((item, i) => (
             <button
+              key={item.slug}
               type="button"
-              aria-label="Phim trước"
-              onClick={() => setIndex((i) => (i - 1 + total) % total)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
-            >
-              <Icon name="chevron-left-fill" size={14} />
-            </button>
-            <div className="hide-scrollbar flex items-center gap-2 overflow-x-auto px-1 py-1.5">
-              {queue.map((item, i) => {
-                const isActive = i === activeIndex;
-                return (
-                  <button
-                    key={item.slug}
-                    type="button"
-                    aria-current={isActive}
-                    aria-label={item.name}
-                    title={item.name}
-                    onClick={() => goTo(i)}
-                    className={`relative h-9 w-9 shrink-0 rounded-full transition-all duration-300 lg:h-11 lg:w-11 ${
-                      isActive
-                        ? 'scale-105 ring-2 ring-[var(--accent-hover)]'
-                        : 'opacity-55 ring-1 ring-white/25 hover:opacity-100 hover:ring-white/60'
-                    }`}
-                  >
-                    <img
-                      src={item.thumbUrl || item.posterUrl}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full rounded-full object-cover"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              aria-label="Phim sau"
-              onClick={() => setIndex((i) => (i + 1) % total)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
-            >
-              <Icon name="chevron-right-fill" size={14} />
-            </button>
-          </div>
-          <span className="text-[10px] font-medium uppercase tracking-widest text-white/40">
-            <span className="lg:hidden">Vuốt để đổi phim</span>
-            <span className="hidden lg:inline">Kéo hoặc ← → để đổi phim</span>
-          </span>
+              aria-current={i === activeIndex}
+              aria-label={item.name}
+              onClick={() => goTo(i)}
+              className={`hero-dot w-7 ${i === activeIndex ? 'hero-dot-active' : 'hover:bg-white/60'}`}
+            />
+          ))}
         </div>
       )}
     </section>

@@ -28,8 +28,9 @@
 
 - **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; frameless custom window chrome on Windows; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
-- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, quality/speed selectors, auto-next countdown, PiP, fullscreen, desktop OSD keyboard shortcuts, and automatic resume playback.
-- **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization.
+- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, quality/speed/timer selectors, auto-next countdown, PiP, fullscreen, lights-off mode, double-tap seek & screen lock on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and automatic resume playback.
+- **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
+- **Mobile web experience** — Floating bottom navigation, 3-column grid, hamburger menu, and a touch-optimized player on iOS Safari and Android Chrome.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
 ## Download & Installation
@@ -63,13 +64,20 @@ Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/r
 | `⌘K` / `Ctrl+K` | Open Command Palette |
 | `⌘[` / `⌘]` or `Alt+←` / `Alt+→` | Back / Forward navigation |
 | `⌘,` / `Ctrl+,` | Open Settings |
-| `Space` / `K` | Play / Pause |
-| `←` / `→` | Seek back / forward |
+| `Space` / `K` | Play / Pause (hold Space to fast-forward) |
+| `←` / `→` | Seek ±5 s |
+| `J` / `L` | Seek ±15 s |
 | `↑` / `↓` | Volume up / down |
 | `M` | Mute |
 | `F` | Fullscreen |
 | `P` | Picture-in-Picture |
+| `T` | Lights-off (theater dim) |
+| `S` | Skip intro (+85 s, during intro window) |
 | `N` | Next episode |
+| `0`–`9` | Jump to 0–90 % of duration |
+| `?` | Toggle shortcuts panel |
+
+On touch devices: single tap shows the player HUD only, double-tap left/right seeks ±15 s, and a lock button prevents accidental taps.
 
 ## Build from Source
 

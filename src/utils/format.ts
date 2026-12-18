@@ -150,3 +150,16 @@ export function truncateText(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max).trimEnd()}…`;
 }
+
+/**
+ * Normalize an episode label to a single canonical form across the app:
+ * "Tập 1", "tap 01", "EP 3", "3" → "Tập 01" (zero-padded to 2 digits).
+ * Labels that carry extra text ("Tập 1 cuối") are returned untouched.
+ */
+export function normalizeEpisodeLabel(name: string): string {
+  if (typeof name !== "string") return "";
+  const trimmed = name.trim();
+  const m = trimmed.match(/^(?:(?:tập|tap|ep|episode)\s*)?(\d{1,4})$/i);
+  if (!m) return trimmed;
+  return `Tập ${m[1].padStart(2, "0")}`;
+}

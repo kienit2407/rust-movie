@@ -67,7 +67,7 @@ import {
 export interface ToastState {
   id: number;
   message: string;
-  tone: "info" | "success" | "error";
+  tone: "info" | "success" | "error" | "warning";
 }
 
 /** Anything with enough fields to build a favorite entry. */
@@ -102,8 +102,10 @@ export interface AppContextValue {
   clearSearchHistory: () => Promise<void>;
   commandPaletteOpen: boolean;
   setCommandPaletteOpen: (open: boolean) => void;
+  isOnline: boolean;
   toast: ToastState | null;
   showToast: (message: string, tone?: ToastState["tone"]) => void;
+  closeToast: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +185,9 @@ export function AppProvider({ children }: AppProviderProps) {
   const [searchHistory, setSearchHistory] = useState<LocalSearchHistoryItem[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
 
   const toastIdRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
@@ -419,11 +424,41 @@ export function AppProvider({ children }: AppProviderProps) {
   }, []);
 
   const showToast = useCallback((message: string, tone: ToastState["tone"] = "info") => {
-    toastIdRef.current += 1;
-    setToast({ id: toastIdRef.current, message, tone });
+    // Dedupe: the same message fired in a burst (double-click, retry loop)
+    // just restarts the existing toast instead of stacking new ones.
+    setToast((current) => {
+      if (current && current.message === message && current.tone === tone) {
+        return { ...current, id: current.id }; // keep identity; timer restarts below
+      }
+      toastIdRef.current += 1;
+      return { id: toastIdRef.current, message, tone };
+    });
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
   }, []);
+
+  const closeToast = useCallback(() => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    setToast(null);
+  }, []);
+
+  // --- Network resilience: online/offline detection -------------------------
+  useEffect(() => {
+    const goOnline = () => {
+      setIsOnline(true);
+      showToast("Đã kết nối lại mạng", "success");
+    };
+    const goOffline = () => {
+      setIsOnline(false);
+      showToast("Mất kết nối mạng — đang chờ kết nối lại…", "warning");
+    };
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [showToast]);
 
   // --- Global Realtime WebSocket toast for incoming comment replies --------
   useEffect(() => {
@@ -463,8 +498,10 @@ export function AppProvider({ children }: AppProviderProps) {
       clearSearchHistory,
       commandPaletteOpen,
       setCommandPaletteOpen,
+      isOnline,
       toast,
       showToast,
+      closeToast,
     }),
     [
       platform,
@@ -493,8 +530,10 @@ export function AppProvider({ children }: AppProviderProps) {
       removeSearchHistory,
       clearSearchHistory,
       commandPaletteOpen,
+      isOnline,
       toast,
       showToast,
+      closeToast,
     ],
   );
 

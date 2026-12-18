@@ -7,6 +7,7 @@ import { getMoviesByFilter } from '../services/tauriApi';
 import type { MovieSummary, TaxonomyItem } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
 import { GlassSelect } from '../components/GlassSelect';
+import { MobileBackButton } from '../components/MobileBackButton';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
@@ -161,9 +162,12 @@ export default function ExplorePage() {
       <header className="relative z-30 mb-8 rounded-3xl p-6">
         <div className="liquid-glass-card pointer-events-none absolute inset-0 rounded-3xl" aria-hidden="true" />
         <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-            {heading}
-          </h1>
+          <div className="flex items-center gap-3">
+            <MobileBackButton />
+            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+              {heading}
+            </h1>
+          </div>
           {!loading && !error && total > 0 && (
             <span className="tabular-nums text-xs text-[var(--text-muted)]">
               {total.toLocaleString('vi-VN')} phim

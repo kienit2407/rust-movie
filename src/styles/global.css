@@ -159,23 +159,163 @@ img {
   opacity: 0.55;
 }
 
-/* --- Top 10 slanted cards -------------------------------------------------- */
-.top10-slant-odd {
-  clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 100%);
+/* --- Top 10 giant outline rank numerals (Netflix-style) -------------------- */
+.top10-num {
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 0.78;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.34);
+  paint-order: stroke fill;
+  font-variant-numeric: tabular-nums;
+  transition: -webkit-text-stroke-color var(--dur-base) var(--ease-cinema);
+  user-select: none;
 }
 
-.top10-slant-even {
-  clip-path: polygon(0 0, 100% 6%, 100% 100%, 0 100%);
+.group\/card:hover .top10-num {
+  -webkit-text-stroke-color: var(--accent-hover);
 }
 
-.top10-slant-odd,
-.top10-slant-even {
-  transition: box-shadow var(--dur-base) var(--ease-spring);
+/* --- Cinematic card hover (pointer devices only, GPU-only transform) ------- */
+@media (hover: hover) and (pointer: fine) {
+  .hover-card {
+    transition:
+      transform var(--dur-base) var(--ease-cinema),
+      box-shadow var(--dur-base) var(--ease-cinema);
+    will-change: transform;
+  }
+
+  .hover-card:hover {
+    transform: scale(1.06);
+    z-index: 20;
+    box-shadow:
+      0 18px 40px -12px rgba(0, 0, 0, 0.85),
+      0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+
+  .hover-card-actions {
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity var(--dur-base) var(--ease-cinema),
+      transform var(--dur-base) var(--ease-cinema);
+  }
+
+  .group\/card:hover .hover-card-actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.top10-slant-odd:hover,
-.top10-slant-even:hover {
-  box-shadow: inset 0 0 0 2px var(--accent-border);
+/* Touch devices: no hover lift, single tap opens detail (no sticky hover).
+   Scoped to the card root so it also covers fluid grid cards whose
+   quick-actions span is not nested inside .hover-card. */
+@media (hover: none) {
+  .group\/card .hover-card-actions {
+    display: none;
+  }
+}
+
+/* --- Fade-up entrance + stagger (content settles after load) --------------- */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: fade-up 380ms var(--ease-cinema) both;
+}
+
+.fade-up-1 { animation-delay: 40ms; }
+.fade-up-2 { animation-delay: 90ms; }
+.fade-up-3 { animation-delay: 140ms; }
+.fade-up-4 { animation-delay: 190ms; }
+.fade-up-5 { animation-delay: 240ms; }
+
+/* --- Per-item stagger entrance for rail lists --------------------------------
+   Each card slides up one after another (35ms apart, capped at 14 items). */
+@keyframes rail-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rail-scroll > * {
+  animation: rail-item-in 420ms var(--ease-cinema) both;
+}
+.rail-scroll > *:nth-child(1)  { animation-delay: 0ms; }
+.rail-scroll > *:nth-child(2)  { animation-delay: 35ms; }
+.rail-scroll > *:nth-child(3)  { animation-delay: 70ms; }
+.rail-scroll > *:nth-child(4)  { animation-delay: 105ms; }
+.rail-scroll > *:nth-child(5)  { animation-delay: 140ms; }
+.rail-scroll > *:nth-child(6)  { animation-delay: 175ms; }
+.rail-scroll > *:nth-child(7)  { animation-delay: 210ms; }
+.rail-scroll > *:nth-child(8)  { animation-delay: 245ms; }
+.rail-scroll > *:nth-child(9)  { animation-delay: 280ms; }
+.rail-scroll > *:nth-child(10) { animation-delay: 315ms; }
+.rail-scroll > *:nth-child(11) { animation-delay: 350ms; }
+.rail-scroll > *:nth-child(12) { animation-delay: 385ms; }
+.rail-scroll > *:nth-child(n+13) { animation-delay: 420ms; }
+
+/* --- Global press feedback: buttons & cards sink slightly on tap/click ----- */
+button,
+a,
+[role="button"] {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: var(--dur-fast, 140ms);
+  transition-timing-function: var(--ease-cinema, ease);
+}
+
+button:active,
+[role="button"]:active {
+  transform: scale(0.96);
+}
+
+@media (hover: none) {
+  /* Touch: cards give tactile feedback on press (hover lift is pointer-only). */
+  .group\/card:active {
+    transform: scale(0.97);
+  }
+}
+
+/* --- Hero slide indicator segments ----------------------------------------- */
+.hero-dot {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition:
+    transform var(--dur-base) var(--ease-cinema),
+    background-color var(--dur-base) var(--ease-cinema),
+    opacity var(--dur-base) var(--ease-cinema);
+  transform-origin: center;
+}
+
+.hero-dot-active {
+  background: var(--text-primary);
+  transform: scaleX(1.9);
+}
+
+/* --- Carousel rails: snap + smooth on touch -------------------------------- */
+.rail-scroll {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rail-scroll > * {
+  scroll-snap-align: start;
 }
 
 /* --- CTA copper shimmer (inspired by CTA.gallery) -------------------------- */

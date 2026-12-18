@@ -48,7 +48,6 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
     user,
     profile,
     setAuthModalOpen,
-    setCommandPaletteOpen,
   } = useApp();
   const { t } = useI18n();
   const location = useLocation();
@@ -58,8 +57,16 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
   const [maximized, setMaximized] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Focus the expandable search input as it opens.
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   const isMacDesktop = isTauriRuntime() && platform.os === "macos";
   const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
@@ -98,6 +105,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
     setDropdown(null);
     setMobileMenuOpen(false);
     setMobileSection(null);
+    setSearchOpen(false);
   }, [location.pathname, location.search]);
 
   const navItems = [
@@ -123,13 +131,14 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
       }}
       className="fixed inset-x-0 top-0 z-40 h-16 select-none"
     >
-      {/* Separate backdrop layer so child Liquid Glass popovers can blur page content behind the header */}
+      {/* Backdrop layer: transparent gradient at top of page, solid blurred
+          cinema black once scrolled (300ms, opacity/backdrop only). */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 transition-all duration-300 ${
+        className={`pointer-events-none absolute inset-0 transition-[background-color,backdrop-filter,box-shadow] duration-300 ${
           scrolled
-            ? "border-b border-white/[0.12] bg-[#0b0c10]/68 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-2xl backdrop-saturate-150"
-            : "bg-gradient-to-b from-[#0b0c10]/85 via-[#0b0c10]/45 to-transparent"
+            ? "bg-[#0a0a0c]/90 shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-md"
+            : "bg-gradient-to-b from-black/80 via-black/35 to-transparent"
         }`}
       />
       <div
@@ -180,7 +189,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden items-center gap-0.5 xl:flex"
+            className="hidden items-center gap-1 xl:flex"
           >
             {navItems.map((item) => {
               const active = isNavActive(item.to);
@@ -188,20 +197,20 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
+                  className={`group relative whitespace-nowrap px-2.5 py-1.5 text-[13px] transition-colors duration-200 2xl:px-3 ${
                     active
-                      ? "text-white"
-                      : "text-white/72 hover:bg-white/[0.07] hover:text-white"
+                      ? "font-semibold text-white"
+                      : "font-medium text-white/65 hover:text-white"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="header-active-pill"
-                      className="liquid-glass-pill absolute inset-0 rounded-full"
-                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    />
-                  )}
-                  <span className="relative z-10">{item.label}</span>
+                  {item.label}
+                  {/* Thin glow underline — transform-only animation */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-2.5 -bottom-0.5 h-px origin-center bg-[var(--accent-hover)] shadow-[0_0_8px_rgba(242,116,82,0.9)] transition-transform duration-300 ease-[var(--ease-cinema)] 2xl:inset-x-3 ${
+                      active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-50"
+                    }`}
+                  />
                 </Link>
               );
             })}
@@ -217,11 +226,11 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "genres" ? null : "genres")
                   }
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
+                  className={`flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
                     location.pathname.startsWith("/kham-pha/genre/") ||
                     dropdown === "genres"
-                      ? "bg-white/[0.1] text-white"
-                      : "text-white/72 hover:bg-white/[0.07] hover:text-white"
+                      ? "text-white"
+                      : "text-white/65 hover:text-white"
                   }`}
                 >
                   <Layers size={14} />
@@ -274,11 +283,11 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                   onClick={() =>
                     setDropdown(dropdown === "countries" ? null : "countries")
                   }
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
+                  className={`flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:px-3 ${
                     location.pathname.startsWith("/kham-pha/country/") ||
                     dropdown === "countries"
-                      ? "bg-white/[0.1] text-white"
-                      : "text-white/72 hover:bg-white/[0.07] hover:text-white"
+                      ? "text-white"
+                      : "text-white/65 hover:text-white"
                   }`}
                 >
                   <Globe size={14} />
@@ -339,20 +348,59 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           </nav>
         </div>
 
-        {/* Right: Search pill + utility icons + account + Windows controls */}
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-            aria-label={t("desktopSearch")}
-            className="liquid-glass-pill flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-white/75 transition-colors hover:bg-white/[0.13] hover:text-white xl:w-[150px] 2xl:w-[200px]"
-          >
-            <Search size={14} className="shrink-0" />
-            <span className="hidden truncate xl:inline">{t("desktopSearch")}</span>
-            <kbd className="ml-auto hidden rounded border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/60 2xl:inline">
-              {platform.os === "macos" ? "⌘K" : "Ctrl K"}
-            </kbd>
-          </button>
+        {/* Right: expandable search + utility icons + account + Windows controls */}
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {/* Expandable search: icon by default, smooth width/opacity expand on
+              click; ESC closes; Enter submits to the search page. ⌘K opens the
+              command palette (handled globally in AppContext). */}
+          <div className="flex items-center">
+            <div
+              className={`overflow-hidden transition-[width,opacity] duration-300 ease-[var(--ease-cinema)] ${
+                searchOpen ? "w-44 opacity-100 sm:w-60" : "w-0 opacity-0"
+              }`}
+            >
+              <input
+                ref={searchInputRef}
+                type="search"
+                name="q"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setSearchOpen(false);
+                    setSearchQuery("");
+                  } else if (e.key === "Enter" && searchQuery.trim()) {
+                    navigate(`/tim-kiem?q=${encodeURIComponent(searchQuery.trim())}`);
+                    setSearchOpen(false);
+                  }
+                }}
+                onBlur={() => {
+                  if (!searchQuery.trim()) setSearchOpen(false);
+                }}
+                placeholder={t("desktopSearchPlaceholder")}
+                aria-label={t("desktopSearch")}
+                className="h-9 w-44 rounded-full bg-white/[0.08] pl-4 pr-3 text-[13px] text-white placeholder:text-white/40 outline-none ring-1 ring-white/10 focus:ring-white/25 sm:w-60"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (searchOpen) {
+                  if (searchQuery.trim()) {
+                    navigate(`/tim-kiem?q=${encodeURIComponent(searchQuery.trim())}`);
+                  }
+                  setSearchOpen(false);
+                } else {
+                  setSearchOpen(true);
+                }
+              }}
+              aria-label={t("desktopSearch")}
+              aria-expanded={searchOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
+            >
+              <Search size={17} />
+            </button>
+          </div>
 
           <Link
             to="/thu-vien"
@@ -396,7 +444,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           {user ? (
             <Link
               to="/ho-so"
-              className="liquid-glass-pill ml-1 flex h-9 items-center gap-2 rounded-full p-1.5 sm:pl-1.5 sm:pr-3 text-[13px] font-medium text-white transition hover:bg-white/[0.14]"
+              className="ml-1 flex h-9 items-center gap-2 rounded-full bg-white/[0.08] p-1.5 text-[13px] font-medium text-white transition hover:bg-white/[0.14] sm:pr-3"
             >
               {(profile?.avatarUrl || user.avatarUrl) ? (
                 <img
@@ -418,7 +466,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="liquid-glass-pill ml-1 h-9 rounded-full px-3.5 text-[12px] font-medium text-white transition hover:bg-white/[0.16] sm:px-4 sm:text-[13px]"
+              className="ml-1 h-9 rounded-full bg-white/[0.1] px-3.5 text-[12px] font-medium text-white transition hover:bg-white/[0.18] sm:px-4 sm:text-[13px]"
             >
               {t("desktopSignIn")}
             </button>
@@ -430,7 +478,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileMenuOpen}
-            className="liquid-glass-pill ml-1 flex h-9 w-9 items-center justify-center rounded-full text-white xl:hidden"
+            className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white xl:hidden"
           >
             {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>

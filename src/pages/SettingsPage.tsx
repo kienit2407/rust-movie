@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { MobileBackButton } from '../components/MobileBackButton';
 import { SUPPORTED_LOCALES, useI18n } from '../i18n';
 import {
   clearApiCache,
@@ -140,9 +141,12 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-[980px] space-y-6 px-6 pb-16 pt-24 lg:px-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t("desktopSettings")}</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("desktopSettingsSubtitle")}</p>
+      <div className="flex items-center gap-3">
+        <MobileBackButton />
+        <div>
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t("desktopSettings")}</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("desktopSettingsSubtitle")}</p>
+        </div>
       </div>
 
       {/* Section 1 — Ngôn ngữ */}

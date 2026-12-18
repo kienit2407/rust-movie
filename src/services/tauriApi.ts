@@ -328,14 +328,79 @@ function filterToQueryString(query?: FilterQuery | string): string {
   return sp.toString();
 }
 
-async function kkphimFetch(path: string): Promise<RawListResponse> {
-  const response = await fetch(`${KKPHIM_API}${path}`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`KKPhim request failed (${response.status}) for ${path}`);
+// ---------------------------------------------------------------------------
+// Network resilience: timeout + retry (exponential backoff) + SWR cache
+// ---------------------------------------------------------------------------
+
+const FETCH_TIMEOUT_MS = 12_000;
+const FETCH_RETRIES = 2;
+
+/** fetch with an AbortController timeout so we never spin forever. */
+async function fetchWithTimeout(url: string, ms = FETCH_TIMEOUT_MS): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { headers: { Accept: "application/json" }, signal: ctrl.signal });
+  } finally {
+    window.clearTimeout(timer);
   }
-  return (await response.json()) as RawListResponse;
+}
+
+async function kkphimFetch(path: string): Promise<RawListResponse> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt <= FETCH_RETRIES; attempt++) {
+    try {
+      const response = await fetchWithTimeout(`${KKPHIM_API}${path}`);
+      if (!response.ok) {
+        throw new Error(`KKPhim request failed (${response.status}) for ${path}`);
+      }
+      const raw = (await response.json()) as RawListResponse;
+      writeListCache(path, raw);
+      return raw;
+    } catch (e) {
+      lastError = e;
+      // Only retry transient failures; 4xx-style thrown errors won't heal.
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/failed \(\d{3}\)/.test(msg) && !/failed \(5\d{2}\)/.test(msg)) break;
+      if (attempt < FETCH_RETRIES) {
+        await new Promise((r) => window.setTimeout(r, 400 * 2 ** attempt));
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+// --- Lightweight SWR cache for list endpoints -------------------------------
+// Back-navigation (or remount) shows cached data instantly, then silently
+// revalidates in the background. Bounded to 40 entries, 10-minute TTL.
+
+interface CacheEntry {
+  data: RawListResponse;
+  ts: number;
+}
+
+const LIST_CACHE = new Map<string, CacheEntry>();
+const LIST_CACHE_MAX = 40;
+const LIST_CACHE_TTL_MS = 10 * 60_000;
+
+/** Synchronous cache read for stale-while-revalidate UIs. */
+export function readListCache(key: string): RawListResponse | null {
+  const hit = LIST_CACHE.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > LIST_CACHE_TTL_MS) {
+    LIST_CACHE.delete(key);
+    return null;
+  }
+  return hit.data;
+}
+
+function writeListCache(key: string, data: RawListResponse): void {
+  if (LIST_CACHE.size >= LIST_CACHE_MAX) {
+    // Drop the oldest entry (Map iterates in insertion order).
+    const oldest = LIST_CACHE.keys().next().value;
+    if (oldest !== undefined) LIST_CACHE.delete(oldest);
+  }
+  LIST_CACHE.set(key, { data, ts: Date.now() });
 }
 
 // ---------------------------------------------------------------------------

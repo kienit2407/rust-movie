@@ -4,6 +4,7 @@ import { Camera, Heart, History, LogIn, LogOut, Settings, UserRound } from 'luci
 import { useApp } from '../context/AppContext';
 import { isSupabaseConfigured, updateProfile, uploadProfileImage } from '../services/supabaseService';
 import { EmptyState } from '../components/StateViews';
+import { MobileBackButton } from '../components/MobileBackButton';
 
 export default function ProfilePage() {
   const {
@@ -112,6 +113,7 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-[1040px] px-6 pb-16 pt-24 lg:px-8">
       {/* Cover banner */}
       <div className="relative">
+        <MobileBackButton />
         <div className="h-48 rounded-2xl bg-gradient-to-r from-[var(--bg-surface)] to-[var(--bg-elevated)] bg-cover bg-center border border-white/10 overflow-hidden">
           {coverUrl && <img src={coverUrl} alt="Ảnh bìa" className="h-full w-full object-cover" />}
         </div>

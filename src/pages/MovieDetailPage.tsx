@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { motion } from "motion/react";
 import {
-  Calendar,
-  Clock,
   Flag,
-  Globe,
   Heart,
-  MonitorPlay,
   Play,
   Share2,
-  Star,
-  Tag,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import {
@@ -22,12 +15,42 @@ import {
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CommentsSection from "../components/CommentsSection";
+import { MobileBackButton } from "../components/MobileBackButton";
 import { MovieCardPortrait } from "../components/MovieCards";
 import { DetailPageSkeleton } from "../components/Skeletons";
-import { ErrorState } from "../components/StateViews";
+import { AudioBadge, ErrorState } from "../components/StateViews";
 import { detectAudioBadge, extractYoutubeId } from "../utils/format";
 
 type DetailTab = "episodes" | "comments" | "cast" | "recommendations" | "trailer";
+
+/** Dot-separated metadata line: "★ 8.1 • 2026 • FHD • 48 tập • 1 giờ/tập". */
+function DetailMetaLine({ movie }: { movie: MovieDetail }) {
+  const parts: string[] = [];
+  if (typeof movie.tmdbRating === "number" && movie.tmdbRating > 0) {
+    parts.push(`★ ${movie.tmdbRating.toFixed(1)}`);
+  }
+  if (movie.year != null) parts.push(String(movie.year));
+  if (movie.quality) parts.push(movie.quality.toUpperCase());
+  if (movie.episodeCurrent) {
+    parts.push(
+      movie.episodeTotal
+        ? `${movie.episodeCurrent}/${movie.episodeTotal} tập`
+        : `${movie.episodeCurrent}`,
+    );
+  }
+  if (movie.time) parts.push(movie.time);
+  if (parts.length === 0) return null;
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-medium text-white/75 sm:text-sm">
+      {parts.map((p, i) => (
+        <span key={p} className="flex items-center gap-x-2.5">
+          {i > 0 && <span aria-hidden className="text-white/35">•</span>}
+          <span className="tabular-nums">{p}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
 
 export default function MovieDetailPage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -41,6 +64,7 @@ export default function MovieDetailPage() {
   const [tab, setTab] = useState<DetailTab>("episodes");
   const [serverIdx, setServerIdx] = useState(0);
   const [epQuery, setEpQuery] = useState("");
+  const [epGroup, setEpGroup] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,6 +72,7 @@ export default function MovieDetailPage() {
     setTab("episodes");
     setServerIdx(0);
     setEpQuery("");
+    setEpGroup(0);
     try {
       const detail = await getMovieDetail(slug);
       setMovie(detail);
@@ -81,11 +106,20 @@ export default function MovieDetailPage() {
   const resume = movie ? getProgressForMovie(movie.slug) : null;
   const ytId = movie ? extractYoutubeId(movie.trailerUrl) : null;
 
+  // Episode grouping for long series (50 per block) + quick search.
+  const EP_GROUP_SIZE = 50;
+  const groupCount = Math.max(1, Math.ceil(episodes.length / EP_GROUP_SIZE));
+  const groupedEpisodes = useMemo(() => {
+    if (groupCount <= 1) return episodes;
+    const start = epGroup * EP_GROUP_SIZE;
+    return episodes.slice(start, start + EP_GROUP_SIZE);
+  }, [episodes, epGroup, groupCount]);
+
   const filteredEpisodes = useMemo(() => {
-    if (!epQuery.trim()) return episodes;
+    if (!epQuery.trim()) return groupedEpisodes;
     const q = epQuery.trim().toLowerCase();
-    return episodes.filter((ep) => ep.name.toLowerCase().includes(q));
-  }, [episodes, epQuery]);
+    return groupedEpisodes.filter((ep) => ep.name.toLowerCase().includes(q));
+  }, [groupedEpisodes, epQuery]);
 
   if (loading) {
     return (
@@ -112,6 +146,7 @@ export default function MovieDetailPage() {
 
   const backdropSrc = movie.thumbUrl || movie.posterUrl;
   const favorited = isFavorite(movie.slug);
+  const watchedUpTo = resume?.lastEpisodeIndex ?? -1;
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -124,123 +159,61 @@ export default function MovieDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] pb-20">
-      {/* Full-bleed cinema backdrop under floating Liquid Glass header */}
-      <div className="relative h-[440px] w-full overflow-hidden lg:h-[520px]">
+    <div className="min-h-screen bg-[var(--bg-base)] pb-20">
+      {/* Backdrop-first: large art melting seamlessly into the dark canvas */}
+      <div className="relative h-[52vh] min-h-[380px] w-full overflow-hidden lg:h-[60vh]">
         <img
           src={backdropSrc}
           alt=""
           aria-hidden
-          className="absolute inset-0 h-full w-full scale-105 object-cover object-[center_20%] opacity-65"
+          className="absolute inset-0 h-full w-full object-cover object-[center_18%]"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(11,12,16,0.7) 0%, rgba(11,12,16,0.28) 38%, rgba(11,12,16,0.85) 82%, #0b0c10 100%)",
+              "linear-gradient(180deg, rgba(10,10,12,0.55) 0%, rgba(10,10,12,0.15) 30%, rgba(10,10,12,0.78) 74%, #0a0a0c 100%), linear-gradient(90deg, rgba(10,10,12,0.85) 0%, rgba(10,10,12,0.35) 50%, rgba(10,10,12,0.1) 100%)",
           }}
         />
+        <div className="absolute left-4 top-4 z-10 sm:left-6 sm:top-5">
+          <MobileBackButton />
+        </div>
       </div>
 
-      {/* Main Apple Liquid Glass content container */}
-      <div className="relative z-10 mx-auto -mt-44 max-w-[1440px] space-y-6 px-4 sm:-mt-56 sm:px-6 lg:px-10">
-        {/* Hero Glass Card */}
-        <section className="liquid-glass rounded-3xl p-5 sm:p-6 lg:p-8">
-          <div className="flex flex-col gap-5 sm:gap-7 md:flex-row">
-            {/* Poster */}
-            <div className="mx-auto shrink-0 md:mx-0">
-              <img
-                src={movie.posterUrl}
-                alt={movie.name}
-                className="aspect-[2/3] w-36 rounded-2xl border border-white/15 object-cover shadow-2xl sm:w-44 md:w-52"
-              />
-            </div>
+      {/* 2-column info block overlapping the backdrop — borderless */}
+      <div className="relative z-10 mx-auto -mt-36 max-w-[1280px] px-5 sm:px-6 lg:-mt-44 lg:px-10">
+        <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
+          {/* Left: poster + title + meta + actions + synopsis */}
+          <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
+            <img
+              src={movie.posterUrl}
+              alt={movie.name}
+              className="mx-auto aspect-[2/3] w-40 shrink-0 rounded-xl object-cover shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]"
+            />
 
-            {/* Metadata + synopsis + primary CTAs */}
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white lg:text-4xl">
+              <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white lg:text-[42px] lg:leading-[1.08]">
                 {movie.name}
               </h1>
               {movie.originName && (
-                <p className="mt-1.5 text-sm font-medium text-white/65">
-                  {movie.originName}
-                </p>
+                <p className="mt-1.5 text-sm font-medium text-white/55">{movie.originName}</p>
               )}
 
-              {/* Metadata glass pills */}
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/85">
-                {typeof movie.tmdbRating === "number" && movie.tmdbRating > 0 && (
-                  <span className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1">
-                    <Star className="h-3.5 w-3.5 text-amber-400" />
-                    <span className="tabular-nums font-medium">
-                      {movie.tmdbRating.toFixed(1)}
-                    </span>
-                  </span>
-                )}
-                {movie.year != null && (
-                  <span className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1 tabular-nums">
-                    <Calendar className="h-3.5 w-3.5 text-white/60" /> {movie.year}
-                  </span>
-                )}
-                {movie.quality && (
-                  <span className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1 uppercase">
-                    <MonitorPlay className="h-3.5 w-3.5 text-white/60" /> {movie.quality}
-                  </span>
-                )}
-                {movie.episodeCurrent && (
-                  <span className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1 tabular-nums">
-                    {movie.episodeCurrent}
-                    {movie.episodeTotal ? ` / ${movie.episodeTotal}` : ""}
-                  </span>
-                )}
-                {movie.time && (
-                  <span className="liquid-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1">
-                    <Clock className="h-3.5 w-3.5 text-white/60" /> {movie.time}
-                  </span>
-                )}
+              <DetailMetaLine movie={movie} />
+
+              {/* Audio badges (deduped) */}
+              <div className="mt-3">
+                <AudioBadge lang={movie.lang} />
               </div>
 
-              {/* Genres & Countries */}
-              {(movie.category.length > 0 || movie.country.length > 0) && (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  {movie.category.map((g) => (
-                    <Link
-                      key={g.slug || g.name}
-                      to={`/kham-pha/genre/${g.slug}`}
-                      className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-medium text-[var(--accent-bright)] transition hover:bg-[var(--accent)]/25"
-                    >
-                      <Tag className="h-3 w-3" /> {g.name}
-                    </Link>
-                  ))}
-                  {movie.country.map((c) => (
-                    <Link
-                      key={c.slug || c.name}
-                      to={`/kham-pha/country/${c.slug}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-xs text-white/80 transition hover:bg-white/[0.12] hover:text-white"
-                    >
-                      <Globe className="h-3 w-3" /> {c.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              {movie.content && (
-                <p
-                  data-selectable="true"
-                  className="mt-4 max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]"
-                >
-                  {movie.content}
-                </p>
-              )}
-
               {/* Primary action row */}
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => navigate(`/xem-phim/${movie.slug}`)}
-                  className="cta-copper inline-flex h-11 items-center gap-2 rounded-full px-7 text-sm font-semibold transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                  className="inline-flex h-12 items-center gap-2 rounded-md bg-white px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
-                  <Play className="h-4 w-4 fill-current" />
+                  <Play className="h-[18px] w-[18px] fill-black" />
                   {resume && resume.lastEpisodeIndex >= 0
                     ? `Tiếp tục · Tập ${resume.lastEpisodeIndex + 1}`
                     : "Xem Ngay"}
@@ -248,25 +221,31 @@ export default function MovieDetailPage() {
 
                 <button
                   type="button"
-                  onClick={() => void toggleFavorite(movie)}
-                  aria-label="Yêu thích"
-                  className={`liquid-glass-pill inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition ${
+                  onClick={() => {
+                    void toggleFavorite(movie).then((added) =>
+                      showToast(
+                        added ? `Đã thêm "${movie.name}" vào danh sách yêu thích.` : `Đã bỏ "${movie.name}" khỏi danh sách yêu thích.`,
+                        added ? "success" : "info",
+                      ),
+                    );
+                  }}
+                  aria-label={favorited ? "Bỏ yêu thích" : "Yêu thích"}
+                  className={`flex h-12 w-12 items-center justify-center rounded-full border-2 transition ${
                     favorited
-                      ? "border-[var(--accent)]/50 bg-[var(--accent)]/20 text-[var(--accent-bright)]"
-                      : "text-white/85 hover:bg-white/[0.14]"
+                      ? "border-[var(--accent-hover)] text-[var(--accent-bright)]"
+                      : "border-white/35 text-white/85 hover:border-white hover:text-white"
                   }`}
                 >
-                  <Heart className={`h-4 w-4 ${favorited ? "fill-current" : ""}`} />
-                  {favorited ? "Đã thích" : "Yêu thích"}
+                  <Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} />
                 </button>
 
                 {ytId && (
                   <button
                     type="button"
                     onClick={() => setTab("trailer")}
-                    className="liquid-glass-pill inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-white/85 transition hover:bg-white/[0.14]"
+                    className="inline-flex h-12 items-center gap-2 rounded-md bg-white/[0.12] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.2]"
                   >
-                    <Play className="h-3.5 w-3.5" /> Trailer
+                    <Play className="h-4 w-4" /> Trailer
                   </button>
                 )}
 
@@ -274,9 +253,9 @@ export default function MovieDetailPage() {
                   type="button"
                   onClick={() => void handleShare()}
                   aria-label="Chia sẻ"
-                  className="liquid-glass-pill inline-flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition hover:bg-white/[0.14] hover:text-white"
+                  className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 text-white/85 transition hover:border-white hover:text-white"
                 >
-                  <Share2 className="h-4 w-4" />
+                  <Share2 className="h-5 w-5" />
                 </button>
 
                 <button
@@ -289,19 +268,89 @@ export default function MovieDetailPage() {
                   }
                   aria-label="Báo lỗi phim qua Gmail"
                   title="Báo lỗi phim qua Gmail"
-                  className="liquid-glass-pill inline-flex h-11 items-center gap-2 rounded-full px-4 text-xs font-medium text-white/75 transition hover:bg-white/[0.14] hover:text-white"
+                  className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 text-white/70 transition hover:border-white hover:text-white"
                 >
-                  <Flag className="h-3.5 w-3.5" /> Báo lỗi
+                  <Flag className="h-5 w-5" />
                 </button>
               </div>
+
+              {movie.content && (
+                <p
+                  data-selectable="true"
+                  className="mt-6 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]"
+                >
+                  {movie.content}
+                </p>
+              )}
             </div>
           </div>
-        </section>
 
-        {/* Segmented Liquid Glass Panel */}
-        <section className="liquid-glass-card rounded-3xl p-6 lg:p-8">
-          {/* Segmented tabs */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-4">
+          {/* Right: compact facts column — plain linked text, no pill spam */}
+          <aside className="w-full shrink-0 space-y-4 text-sm lg:w-72 lg:pt-2">
+            {movie.category.length > 0 && (
+              <p className="leading-relaxed">
+                <span className="text-[var(--text-muted)]">Thể loại: </span>
+                {movie.category.map((g, i) => (
+                  <span key={g.slug || g.name}>
+                    {i > 0 && <span className="text-[var(--text-muted)]"> · </span>}
+                    <Link
+                      to={`/kham-pha/genre/${g.slug}`}
+                      className="text-[var(--text-secondary)] transition hover:text-white"
+                    >
+                      {g.name}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {movie.country.length > 0 && (
+              <p className="leading-relaxed">
+                <span className="text-[var(--text-muted)]">Quốc gia: </span>
+                {movie.country.map((c, i) => (
+                  <span key={c.slug || c.name}>
+                    {i > 0 && <span className="text-[var(--text-muted)]"> · </span>}
+                    <Link
+                      to={`/kham-pha/country/${c.slug}`}
+                      className="text-[var(--text-secondary)] transition hover:text-white"
+                    >
+                      {c.name}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {movie.director.length > 0 && (
+              <p className="leading-relaxed">
+                <span className="text-[var(--text-muted)]">Đạo diễn: </span>
+                <span className="text-[var(--text-secondary)]">{movie.director.join(", ")}</span>
+              </p>
+            )}
+            {movie.actor.length > 0 && (
+              <p className="leading-relaxed">
+                <span className="text-[var(--text-muted)]">Diễn viên: </span>
+                <span className="text-[var(--text-secondary)]">{movie.actor.join(", ")}</span>
+              </p>
+            )}
+            {movie.status && (
+              <p className="leading-relaxed">
+                <span className="text-[var(--text-muted)]">Trạng thái: </span>
+                <span className="text-[var(--text-secondary)]">{movie.status}</span>
+              </p>
+            )}
+            {movie.view != null && movie.view > 0 && (
+              <p className="leading-relaxed tabular-nums">
+                <span className="text-[var(--text-muted)]">Lượt xem: </span>
+                <span className="text-[var(--text-secondary)]">
+                  {movie.view.toLocaleString("vi-VN")}
+                </span>
+              </p>
+            )}
+          </aside>
+        </div>
+
+        {/* Tabs — borderless underline style */}
+        <section className="mt-12">
+          <div className="flex flex-wrap items-center gap-5 border-b border-white/[0.08]">
             {tabs.map((tb) => {
               const active = tab === tb.id;
               return (
@@ -309,20 +358,19 @@ export default function MovieDetailPage() {
                   key={tb.id}
                   type="button"
                   onClick={() => setTab(tb.id)}
-                  className={`relative rounded-full px-4 py-2 text-sm font-medium transition ${
+                  className={`relative -mb-px whitespace-nowrap pb-3 text-sm transition-colors ${
                     active
-                      ? "text-white"
-                      : "text-[var(--text-muted)] hover:bg-white/[0.06] hover:text-white"
+                      ? "font-semibold text-white"
+                      : "font-medium text-[var(--text-muted)] hover:text-white"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="detail-tab-pill"
-                      className="liquid-glass-pill absolute inset-0 rounded-full"
-                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    />
-                  )}
-                  <span className="relative z-10">{tb.label}</span>
+                  {tb.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-[var(--accent-hover)] transition-transform duration-300 ease-[var(--ease-cinema)] ${
+                      active ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -330,9 +378,9 @@ export default function MovieDetailPage() {
 
           <div className="mt-6">
             {tab === "episodes" && (
-              <div className="space-y-6">
-                {servers.length > 0 && (
-                  <div className="flex flex-wrap gap-2.5">
+              <div className="space-y-5">
+                {servers.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-2">
                     {servers.map((s, i) => {
                       const badge = detectAudioBadge(movie.lang, s.serverName);
                       const active = i === serverIdx;
@@ -340,16 +388,19 @@ export default function MovieDetailPage() {
                         <button
                           key={s.serverName + i}
                           type="button"
-                          onClick={() => setServerIdx(i)}
-                          className={`rounded-2xl border px-4 py-2.5 text-left text-sm transition ${
+                          onClick={() => {
+                            setServerIdx(i);
+                            setEpGroup(0);
+                          }}
+                          className={`rounded-md px-4 py-2 text-sm font-medium transition ${
                             active
-                              ? "border-[var(--accent)]/60 bg-[var(--accent)]/15 text-white"
-                              : "border-white/10 bg-white/[0.04] text-[var(--text-secondary)] hover:bg-white/[0.09] hover:text-white"
+                              ? "bg-white text-black"
+                              : "bg-white/[0.07] text-[var(--text-secondary)] hover:bg-white/[0.14] hover:text-white"
                           }`}
                         >
-                          <span className="block font-semibold">{s.serverName}</span>
+                          {s.serverName}
                           {badge && (
-                            <span className="mt-0.5 block text-xs text-white/60">
+                            <span className={`ml-1.5 text-xs ${active ? "text-black/60" : "text-[var(--text-muted)]"}`}>
                               {badge.label}
                             </span>
                           )}
@@ -359,14 +410,33 @@ export default function MovieDetailPage() {
                   </div>
                 )}
 
-                {episodes.length > 24 && (
-                  <div className="flex justify-end">
+                {(episodes.length > 24 || groupCount > 1) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {groupCount > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        {Array.from({ length: groupCount }, (_, g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => setEpGroup(g)}
+                            className={`rounded-md px-3 py-1.5 text-xs font-medium tabular-nums transition ${
+                              g === epGroup
+                                ? "bg-white/[0.16] text-white"
+                                : "text-[var(--text-muted)] hover:bg-white/[0.08] hover:text-white"
+                            }`}
+                          >
+                            {g * EP_GROUP_SIZE + 1}–{Math.min((g + 1) * EP_GROUP_SIZE, episodes.length)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <input
                       type="search"
                       value={epQuery}
                       onChange={(e) => setEpQuery(e.target.value)}
-                      placeholder="Lọc tập..."
-                      className="w-48 rounded-full border border-white/12 bg-white/[0.05] px-4 py-1.5 text-xs text-white outline-none focus:border-[var(--accent)]"
+                      placeholder="Tìm tập…"
+                      aria-label="Tìm tập"
+                      className="h-9 w-44 rounded-md bg-white/[0.07] px-3.5 text-xs text-white placeholder:text-[var(--text-muted)] outline-none ring-1 ring-white/10 focus:ring-white/30"
                     />
                   </div>
                 )}
@@ -377,18 +447,35 @@ export default function MovieDetailPage() {
                   </p>
                 ) : (
                   <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
-                    {filteredEpisodes.map((ep, i) => (
-                      <button
-                        key={ep.name + i}
-                        type="button"
-                        onClick={() =>
-                          navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${i}`)
-                        }
-                        className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-xs font-medium text-white/85 transition hover:border-[var(--accent)]/60 hover:bg-[var(--accent)]/15 hover:text-white"
-                      >
-                        {ep.name}
-                      </button>
-                    ))}
+                    {filteredEpisodes.map((ep, i) => {
+                      const globalIdx = epGroup * EP_GROUP_SIZE + i;
+                      const isCurrent = globalIdx === watchedUpTo;
+                      const isWatched = globalIdx < watchedUpTo;
+                      return (
+                        <button
+                          key={ep.name + i}
+                          type="button"
+                          onClick={() =>
+                            navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${globalIdx}`)
+                          }
+                          className={`relative rounded-md px-2.5 py-2.5 text-xs font-medium tabular-nums transition ${
+                            isCurrent
+                              ? "bg-[var(--accent)] text-white"
+                              : isWatched
+                                ? "bg-white/[0.1] text-[var(--text-secondary)] hover:bg-white/[0.16] hover:text-white"
+                                : "bg-white/[0.05] text-[var(--text-secondary)] hover:bg-white/[0.12] hover:text-white"
+                          }`}
+                        >
+                          {ep.name}
+                          {isWatched && (
+                            <span
+                              aria-hidden
+                              className="absolute inset-x-2.5 bottom-1 h-0.5 rounded-full bg-[var(--accent-hover)]/70"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -397,22 +484,13 @@ export default function MovieDetailPage() {
             {tab === "comments" && <CommentsSection movieSlug={movie.slug} />}
 
             {tab === "cast" && (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {movie.director.length > 0 && (
                   <div>
                     <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       Đạo diễn
                     </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {movie.director.map((d) => (
-                        <span
-                          key={d}
-                          className="liquid-glass-pill rounded-full px-4 py-2 text-sm text-[var(--accent-bright)]"
-                        >
-                          {d}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-sm text-white/85">{movie.director.join(", ")}</p>
                   </div>
                 )}
                 {movie.actor.length > 0 && (
@@ -420,16 +498,7 @@ export default function MovieDetailPage() {
                     <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       Diễn viên
                     </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {movie.actor.map((actor) => (
-                        <span
-                          key={actor}
-                          className="liquid-glass-pill rounded-full px-4 py-2 text-sm text-white/85"
-                        >
-                          {actor}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-sm leading-relaxed text-white/85">{movie.actor.join(", ")}</p>
                   </div>
                 )}
                 {movie.director.length === 0 && movie.actor.length === 0 && (
@@ -448,14 +517,14 @@ export default function MovieDetailPage() {
               ) : (
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                   {related.map((m) => (
-                    <MovieCardPortrait key={m.slug} movie={m} />
+                    <MovieCardPortrait key={m.slug} movie={m} fluid />
                   ))}
                 </div>
               )
             )}
 
             {tab === "trailer" && ytId && (
-              <div className="aspect-video overflow-hidden rounded-2xl border border-white/10 bg-[#07080b]">
+              <div className="aspect-video overflow-hidden rounded-xl bg-[var(--bg-void)]">
                 <iframe
                   src={`https://www.youtube-nocookie.com/embed/${ytId}`}
                   title={`Trailer ${movie.name}`}

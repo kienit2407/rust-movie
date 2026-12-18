@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
@@ -8,13 +8,11 @@ import { HeroSpotlight } from "../components/HeroSpotlight";
 import {
   HorizontalRail,
   MovieCardPortrait,
-  MovieCardLandscape,
   MovieCardTop10,
-  ContinueWatchingCard,
+  ContinueWatchingCardPortrait,
 } from "../components/MovieCards";
 import {
   PortraitRailSkeleton,
-  LandscapeRailSkeleton,
   Top10RailSkeleton,
 } from "../components/Skeletons";
 import { ErrorState } from "../components/StateViews";
@@ -26,6 +24,7 @@ interface CategoryCard {
   image: string;
 }
 
+// Quick-category cards: 3D pop-out character tiles (image + label + subtitle).
 const CATEGORY_CARDS: CategoryCard[] = [
   { to: "/kham-pha/list/phim-le", label: "Phim Lẻ", subtitle: "Điện ảnh tuyển chọn", image: "/categories/phim_le.webp" },
   { to: "/kham-pha/list/phim-bo", label: "Phim Bộ", subtitle: "Cập nhật từng tập", image: "/categories/phim_bo.webp" },
@@ -55,6 +54,17 @@ const EMPTY_RAIL: RailData = {
   chinaMovies: [],
   usukMovies: [],
 };
+
+/** Dedupe by slug and drop anything already shown in an earlier rail. */
+function dedupeAgainst(items: MovieSummary[], seen: Set<string>): MovieSummary[] {
+  const out: MovieSummary[] = [];
+  for (const m of items) {
+    if (seen.has(m.slug)) continue;
+    seen.add(m.slug);
+    out.push(m);
+  }
+  return out;
+}
 
 export default function HomePage() {
   const { watchHistory, removeWatchHistory } = useApp();
@@ -103,17 +113,32 @@ export default function HomePage() {
     };
   }, []);
 
-  const top10 = rails.latest.slice(0, 10);
+  // Top 10 comes from the latest feed; every rail below is deduped against it
+  // (and against earlier rails) so the home page never repeats a poster twice.
+  const { top10, korea, china, usuk, singles, series, anime } = useMemo(() => {
+    const seen = new Set<string>();
+    const top10 = rails.latest.slice(0, 10);
+    top10.forEach((m) => seen.add(m.slug));
+    return {
+      top10,
+      korea: dedupeAgainst(rails.koreaMovies, seen),
+      china: dedupeAgainst(rails.chinaMovies, seen),
+      usuk: dedupeAgainst(rails.usukMovies, seen),
+      singles: dedupeAgainst(rails.singleMovies, seen),
+      series: dedupeAgainst(rails.seriesMovies, seen),
+      anime: dedupeAgainst(rails.animeMovies, seen),
+    };
+  }, [rails]);
 
   return (
     <div className="pb-16">
       <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading} />
 
-      <div className="mx-auto max-w-[1680px] space-y-8 px-4 sm:space-y-10 sm:px-6 lg:px-10">
+      <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 px-4 sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}
-        <div
-          aria-label="Categories"
-          className="hide-scrollbar relative z-20 -mt-6 flex gap-3 overflow-x-auto pb-2 pt-7 sm:gap-4"
+        <nav
+          aria-label="Danh mục nhanh"
+          className="fade-up hide-scrollbar relative z-20 -mt-6 flex gap-3 overflow-x-auto pb-2 pt-7 sm:gap-4"
         >
           {CATEGORY_CARDS.map((cat) => (
             <Link
@@ -133,7 +158,7 @@ export default function HomePage() {
               </span>
             </Link>
           ))}
-        </div>
+        </nav>
 
       {allFailed ? (
         <ErrorState
@@ -143,21 +168,23 @@ export default function HomePage() {
       ) : (
         <>
           {watchHistory.length > 0 && (
-            <HorizontalRail
-              title={t("home.continueWatching") ?? "Xem tiếp"}
-              viewAllTo="/thu-vien"
-            >
-              {watchHistory.map((h) => (
-                <ContinueWatchingCard
-                  key={h.slug}
-                  item={h}
-                  onRemove={() => removeWatchHistory(h.slug)}
-                />
-              ))}
-            </HorizontalRail>
+            <div className="fade-up fade-up-1">
+              <HorizontalRail
+                title={t("home.continueWatching") ?? "Xem tiếp"}
+                viewAllTo="/thu-vien"
+              >
+                {watchHistory.map((h) => (
+                  <ContinueWatchingCardPortrait
+                    key={h.slug}
+                    item={h}
+                    onRemove={() => removeWatchHistory(h.slug)}
+                  />
+                ))}
+              </HorizontalRail>
+            </div>
           )}
 
-          <section aria-label="Top 10">
+          <section aria-label="Top 10" className="fade-up fade-up-1">
             {loading ? (
               <Top10RailSkeleton />
             ) : (
@@ -169,55 +196,53 @@ export default function HomePage() {
             )}
           </section>
 
-          <section
-            aria-label="Country spotlight"
-            className="liquid-glass-card space-y-6 rounded-3xl p-4 sm:space-y-8 sm:p-6 lg:p-8"
-          >
+          {/* Country rails sit directly on the seamless dark canvas — no box. */}
+          <section aria-label="Country spotlight" className="fade-up fade-up-2 space-y-10 sm:space-y-12">
             <div>
               {loading ? (
-                <LandscapeRailSkeleton />
+                <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
                   title={t("home.korea") ?? "Phim Hàn Quốc mới"}
                   viewAllTo="/kham-pha/country/han-quoc"
                 >
-                  {rails.koreaMovies.map((m) => (
-                    <MovieCardLandscape key={m.slug} movie={m} />
+                  {korea.map((m) => (
+                    <MovieCardPortrait key={m.slug} movie={m} />
                   ))}
                 </HorizontalRail>
               )}
             </div>
             <div>
               {loading ? (
-                <LandscapeRailSkeleton />
+                <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
                   title={t("home.china") ?? "Phim Trung Quốc mới"}
                   viewAllTo="/kham-pha/country/trung-quoc"
                 >
-                  {rails.chinaMovies.map((m) => (
-                    <MovieCardLandscape key={m.slug} movie={m} />
+                  {china.map((m) => (
+                    <MovieCardPortrait key={m.slug} movie={m} />
                   ))}
                 </HorizontalRail>
               )}
             </div>
             <div>
               {loading ? (
-                <LandscapeRailSkeleton />
+                <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
                   title={t("home.usuk") ?? "Phim Âu Mỹ mới"}
                   viewAllTo="/kham-pha/country/au-my"
                 >
-                  {rails.usukMovies.map((m) => (
-                    <MovieCardLandscape key={m.slug} movie={m} />
+                  {usuk.map((m) => (
+                    <MovieCardPortrait key={m.slug} movie={m} />
                   ))}
                 </HorizontalRail>
               )}
             </div>
           </section>
 
-          <section aria-label="Single movies">
+          <section aria-label="Single movies" className="fade-up fade-up-3">
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
@@ -225,14 +250,14 @@ export default function HomePage() {
                 title={t("home.singleMovies") ?? "Phim Lẻ Mới"}
                 viewAllTo="/kham-pha/list/phim-le"
               >
-                {rails.singleMovies.map((m) => (
+                {singles.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}
               </HorizontalRail>
             )}
           </section>
 
-          <section aria-label="Series movies">
+          <section aria-label="Series movies" className="fade-up fade-up-4">
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
@@ -240,14 +265,14 @@ export default function HomePage() {
                 title={t("home.seriesMovies") ?? "Phim Bộ Đang Hot"}
                 viewAllTo="/kham-pha/list/phim-bo"
               >
-                {rails.seriesMovies.map((m) => (
+                {series.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}
               </HorizontalRail>
             )}
           </section>
 
-          <section aria-label="Anime">
+          <section aria-label="Anime" className="fade-up fade-up-5">
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
@@ -255,7 +280,7 @@ export default function HomePage() {
                 title={t("home.anime") ?? "Hoạt Hình & Anime"}
                 viewAllTo="/kham-pha/list/hoat-hinh"
               >
-                {rails.animeMovies.map((m) => (
+                {anime.map((m) => (
                   <MovieCardPortrait key={m.slug} movie={m} />
                 ))}
               </HorizontalRail>

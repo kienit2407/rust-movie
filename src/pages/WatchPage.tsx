@@ -8,6 +8,7 @@ import type { MovieDetail, MovieSummary } from "../types/movie";
 import VideoPlayer from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
 import { AudioBadge, ErrorState } from "../components/StateViews";
+import { normalizeEpisodeLabel } from "../utils/format";
 
 const SHORTCUTS: { keys: string; desc: string }[] = [
   { keys: "Space / K", desc: "Tạm dừng / Phát" },
@@ -84,7 +85,8 @@ export default function WatchPage() {
         if (firstCat) {
           void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: 10 })
             .then((res) => {
-              if (!cancelled) setRecommendations(res.items);
+              // Never recommend the movie currently being watched.
+              if (!cancelled) setRecommendations(res.items.filter((m) => m.slug !== d.slug));
             })
             .catch(() => undefined);
         }
@@ -102,6 +104,7 @@ export default function WatchPage() {
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? [];
   const currentEp = episodes[epIdx] ?? null;
+  const currentEpLabel = currentEp ? normalizeEpisodeLabel(currentEp.name) : "";
 
   const navigate = useNavigate();
 
@@ -118,6 +121,12 @@ export default function WatchPage() {
     const prev = watchStack[watchStack.length - 1];
     if (prev) navigate(`/xem-phim/${prev.slug}`);
   }, [navigate]);
+
+  // Always-available back: previous movie on the stack, else browser history.
+  const goBackAlways = useCallback(() => {
+    if (watchStack.length > 1) goBackMovie();
+    else navigate(-1);
+  }, [goBackMovie, navigate]);
 
   const updateUrl = useCallback(
     (s: number, e: number) => {
@@ -194,42 +203,42 @@ export default function WatchPage() {
   const handleEnded = useCallback(() => {
     if (settings.autoNextEpisode && epIdx + 1 < episodes.length) {
       selectEpisode(epIdx + 1);
-      showToast(`Chuyển sang tập ${epIdx + 2}.`);
+      showToast(`Chuyển sang tập ${String(epIdx + 2).padStart(2, "0")}.`);
     }
   }, [settings.autoNextEpisode, epIdx, episodes.length, selectEpisode, showToast]);
 
-  if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+  if (error) return <div className="px-5 py-24"><ErrorState message={error} onRetry={() => window.location.reload()} /></div>;
   if (!movie)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b0c10]">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-base)]">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
       </div>
     );
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] pt-16">
-      {/* Breadcrumb bar */}
-      <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 backdrop-blur">
-        <div className="mx-auto flex max-w-[1540px] items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 lg:px-10">
-          <Link
-            to={`/phim/${movie.slug}`}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-bright)]"
-          >
-            <ChevronLeft className="h-4 w-4 shrink-0" />
-            <span>Quay lại<span className="hidden sm:inline"> chi tiết</span></span>
-          </Link>
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{movie.name}</span>
-          {currentEp && (
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)]/20 px-3 py-1 text-xs text-[var(--accent-bright)]">
-              {currentEp.name}
-            </span>
-          )}
-        </div>
+    <div className="min-h-screen bg-[var(--bg-base)]">
+      {/* Compact theater header: back + title (main navbar is hidden on this route) */}
+      <div className="mx-auto flex max-w-[1540px] items-center gap-3 px-4 pb-3 pt-4 sm:gap-4 sm:px-6 lg:px-10">
+        {/* Nút back đã nằm ở giữa HUD video — header chỉ giữ link Chi tiết phim. */}
+        <Link
+          to={`/phim/${movie.slug}`}
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.07] py-1.5 pl-2 pr-3 text-sm text-[var(--text-secondary)] transition hover:bg-white/[0.12] hover:text-white"
+        >
+          <ChevronLeft className="h-4 w-4 shrink-0" />
+          <span className="hidden sm:inline">Chi tiết phim</span>
+          <span className="sm:hidden">Chi tiết</span>
+        </Link>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">{movie.name}</span>
+        {currentEpLabel && (
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-medium tabular-nums text-[var(--accent-bright)]">
+            {currentEpLabel}
+          </span>
+        )}
       </div>
 
-      {/* Theater */}
-      <div className="mx-auto max-w-[1540px] px-3 pt-4 sm:px-6 sm:pt-5 lg:px-10">
-        <div className="mt-2 overflow-hidden rounded-t-2xl bg-[#07080b] sm:mt-6">
+      {/* Theater: the video is the hero, edge-to-edge on mobile */}
+      <div className="mx-auto max-w-[1540px] px-0 sm:px-6 lg:px-10">
+        <div className="overflow-hidden bg-black sm:rounded-xl">
           {currentEp ? (
             <VideoPlayer
               key={`${activeServer?.serverName ?? "s"}-${epIdx}`}
@@ -237,16 +246,22 @@ export default function WatchPage() {
               embedUrl={currentEp.linkEmbed}
               posterUrl={movie.thumbUrl || movie.posterUrl}
               title={movie.name}
-              episodeLabel={currentEp.name}
+              episodeLabel={currentEpLabel}
               initialPositionMs={resumeMs}
               hasNextEpisode={epIdx + 1 < episodes.length}
               onNextEpisode={handleEnded}
               hasPrevEpisode={epIdx > 0}
               onPrevEpisode={() => selectEpisode(epIdx - 1)}
               showBack
-              backEnabled={watchStack.length > 1}
-              onBack={goBackMovie}
+              backEnabled
+              onBack={goBackAlways}
               onProgress={handleProgress}
+              episodeNames={episodes.map((ep) => normalizeEpisodeLabel(ep.name))}
+              currentEpisodeIdx={epIdx}
+              onSelectEpisode={selectEpisode}
+              serverNames={servers.map((s) => s.serverName)}
+              currentServerIdx={serverIdx}
+              onSelectServer={selectServer}
             />
           ) : (
             <div className="flex aspect-video items-center justify-center text-sm text-[var(--text-muted)]">
@@ -255,24 +270,19 @@ export default function WatchPage() {
           )}
         </div>
 
-        {/* Utility bar */}
-        <div className="flex flex-col gap-2.5 rounded-b-2xl border-x border-b border-[var(--border-subtle)] bg-[#0e1017] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        {/* Utility bar: server switch + actions, borderless */}
+        <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-0">
           <div data-ep-strip className="hide-scrollbar flex w-full items-center gap-2 overflow-x-auto sm:w-auto sm:min-w-0">
-            {currentEp && (
-              <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs text-[var(--accent-bright)]">
-                {currentEp.name}
-              </span>
-            )}
             <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
               {servers.map((s, i) => (
                 <button
                   key={s.serverName + i}
                   type="button"
                   onClick={() => selectServer(i)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs transition ${
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                     i === serverIdx
-                      ? "border border-[var(--accent-hover)] bg-[var(--accent)]/15 text-[var(--accent-bright)]"
-                      : "border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      ? "bg-white text-black"
+                      : "bg-white/[0.07] text-[var(--text-muted)] hover:bg-white/[0.12] hover:text-white"
                   }`}
                 >
                   {s.serverName}
@@ -286,8 +296,8 @@ export default function WatchPage() {
               type="button"
               onClick={() => void toggleFavorite(movie)}
               aria-label="Yêu thích"
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] transition ${
-                isFavorite(movie.slug) ? "text-[var(--accent-bright)]" : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                isFavorite(movie.slug) ? "bg-[var(--accent)]/15 text-[var(--accent-bright)]" : "bg-white/[0.07] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Heart className={`h-4 w-4 ${isFavorite(movie.slug) ? "fill-current" : ""}`} />
@@ -297,10 +307,10 @@ export default function WatchPage() {
               type="button"
               onClick={() => updateSettings({ autoNextEpisode: !settings.autoNextEpisode })}
               aria-pressed={settings.autoNextEpisode}
-              className={`rounded-full px-3 py-1.5 text-xs transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 settings.autoNextEpisode
-                  ? "bg-[var(--accent)]/20 text-[var(--accent-bright)]"
-                  : "border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--accent)]/15 text-[var(--accent-bright)]"
+                  : "bg-white/[0.07] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               Auto-Next {settings.autoNextEpisode ? "Bật" : "Tắt"}
@@ -311,15 +321,15 @@ export default function WatchPage() {
                 type="button"
                 onClick={() => setShowShortcuts((v) => !v)}
                 aria-label="Phím tắt"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.07] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
               >
                 <Keyboard className="h-4 w-4" />
               </button>
               {showShortcuts && (
-                <div className="absolute bottom-11 right-0 z-20 w-56 rounded-xl border border-[var(--border-subtle)] bg-[#0e1017] p-3 shadow-2xl">
+                <div className="absolute bottom-11 right-0 z-20 w-56 rounded-xl bg-[var(--bg-elevated)] p-3 shadow-2xl ring-1 ring-white/10">
                   {SHORTCUTS.map((s) => (
                     <div key={s.keys} className="flex items-center justify-between py-1 text-xs">
-                      <kbd className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[var(--accent-bright)]">
+                      <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[var(--accent-bright)]">
                         {s.keys}
                       </kbd>
                       <span className="text-[var(--text-muted)]">{s.desc}</span>
@@ -337,54 +347,72 @@ export default function WatchPage() {
                   movieSlug: movie.slug,
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent-bright)]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 py-1.5 text-xs text-[var(--text-muted)] transition hover:text-[var(--accent-bright)]"
             >
-              <Flag className="h-3.5 w-3.5" /> Báo lỗi / Góp ý
+              <Flag className="h-3.5 w-3.5" /> Báo lỗi
             </button>
           </div>
         </div>
 
         {/* Below theater: 2-column split */}
-        <div className="mt-8 grid grid-cols-1 gap-8 pb-16 lg:grid-cols-[1fr_360px]">
+        <div className="mt-8 grid grid-cols-1 gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[1fr_360px] lg:px-10">
           {/* Left */}
           <div className="min-w-0 space-y-8">
-            {/* Summary strip */}
-            <div className="flex items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-4">
-              <Link to={`/phim/${movie.slug}`}>
-                <img src={movie.posterUrl} alt={movie.name} className="h-20 w-14 rounded-lg object-cover" />
+            {/* Summary strip — borderless */}
+            <div className="flex items-center gap-4">
+              <Link to={`/phim/${movie.slug}`} className="shrink-0">
+                <img src={movie.posterUrl} alt={movie.name} className="h-20 w-14 rounded-md object-cover" />
               </Link>
               <div className="min-w-0">
                 <Link
                   to={`/phim/${movie.slug}`}
-                  className="block truncate font-medium text-[var(--text-primary)] hover:text-[var(--accent-bright)]"
+                  className="block truncate font-semibold text-[var(--text-primary)] hover:text-white"
                 >
                   {movie.name}
                 </Link>
-                {movie.year != null && <p className="text-xs text-[var(--text-muted)]">{movie.year}</p>}
-                <AudioBadge lang={movie.lang} serverName={activeServer?.serverName} episodeCurrent={epIdx + 1} />
+                {movie.year != null && (
+                  <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">{movie.year}</p>
+                )}
+                <div className="mt-1.5">
+                  <AudioBadge lang={movie.lang} serverName={activeServer?.serverName} episodeCurrent={epIdx + 1} />
+                </div>
               </div>
             </div>
 
-            {/* Episode selector */}
+            {/* Episode selector — uniform row, no wrap, current/watched states */}
             {episodes.length > 0 && (
               <div>
                 <h2 className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Danh sách tập</h2>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-8 lg:grid-cols-12">
-                  {episodes.map((ep, i) => (
-                    <button
-                      key={ep.name + i}
-                      type="button"
-                      onClick={() => selectEpisode(i)}
-                      className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-2 text-xs transition ${
-                        i === epIdx
-                          ? "border-[var(--accent-hover)] bg-[var(--accent)]/20 text-[var(--accent-bright)]"
-                          : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)]"
-                      }`}
-                    >
-                      {i === epIdx && <Play className="h-3 w-3 fill-current" />}
-                      {ep.name}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-10">
+                  {episodes.map((ep, i) => {
+                    const label = normalizeEpisodeLabel(ep.name);
+                    const isCurrent = i === epIdx;
+                    const isWatched = i < epIdx;
+                    return (
+                      <button
+                        key={ep.name + i}
+                        type="button"
+                        aria-current={isCurrent}
+                        onClick={() => selectEpisode(i)}
+                        className={`relative inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-2.5 text-xs font-medium tabular-nums transition ${
+                          isCurrent
+                            ? "bg-[var(--accent)] text-white"
+                            : isWatched
+                              ? "bg-white/[0.1] text-[var(--text-secondary)] hover:bg-white/[0.16] hover:text-white"
+                              : "bg-white/[0.05] text-[var(--text-secondary)] hover:bg-white/[0.12] hover:text-white"
+                        }`}
+                      >
+                        {isCurrent && <Play className="h-3 w-3 fill-current" aria-hidden />}
+                        {label}
+                        {isWatched && (
+                          <span
+                            aria-hidden
+                            className="absolute inset-x-2 bottom-1 h-0.5 rounded-full bg-[var(--accent-hover)]/70"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -399,12 +427,12 @@ export default function WatchPage() {
               <Link
                 key={m.slug}
                 to={`/phim/${m.slug}`}
-                className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60 p-2 transition hover:border-[var(--accent)]"
+                className="group flex items-center gap-3 rounded-lg p-2 transition hover:bg-white/[0.06]"
               >
-                <img src={m.posterUrl} alt={m.name} className="h-16 w-11 rounded-md object-cover" />
+                <img src={m.posterUrl} alt={m.name} className="h-16 w-11 shrink-0 rounded-md object-cover" />
                 <div className="min-w-0">
-                  <p className="truncate text-sm text-[var(--text-primary)]">{m.name}</p>
-                  {m.year != null && <p className="text-xs text-[var(--text-muted)]">{m.year}</p>}
+                  <p className="truncate text-sm text-[var(--text-primary)] group-hover:text-white">{m.name}</p>
+                  {m.year != null && <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">{m.year}</p>}
                 </div>
               </Link>
             ))}

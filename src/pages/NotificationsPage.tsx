@@ -11,6 +11,7 @@ import {
 import { getLatestMovies } from '../services/tauriApi';
 import type { CommentNotification, MovieSummary } from '../types/movie';
 import { EmptyState } from '../components/StateViews';
+import { MobileBackButton } from '../components/MobileBackButton';
 
 type NotifTab = 'comments' | 'movies';
 
@@ -91,11 +92,14 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-[960px] px-6 pb-16 pt-24 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-3">
+          <MobileBackButton />
+          <div>
           <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Thông báo</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             Phản hồi bình luận trực tuyến và phim mới cập nhật hàng ngày.
           </p>
+          </div>
         </div>
         {tab === 'comments' && !showCommentsEmpty && unreadCount > 0 && (
           <button

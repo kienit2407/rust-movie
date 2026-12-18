@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { AudioBadge } from './StateViews';
 import { computeProgressPercent, formatDurationMs } from '../utils/format';
-import { motion } from 'motion/react';
-import { Link } from 'react-router-dom';
-import { Play, ChevronLeft, ChevronRight, X, Heart } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Play, X, Plus, Check, Info } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
-/* HorizontalRail                                                       */
+/* HorizontalRail — borderless swipeable rail (no arrow buttons)       */
 /* ------------------------------------------------------------------ */
 
 interface HorizontalRailProps {
@@ -28,33 +27,6 @@ export function HorizontalRail({
   children,
 }: HorizontalRailProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const [atStart, setAtStart] = useState(true);
-  const [atEnd, setAtEnd] = useState(false);
-  const [scrollable, setScrollable] = useState(false);
-
-  const syncScrollState = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    setScrollable(maxScroll > 8);
-    setAtStart(el.scrollLeft <= 4);
-    setAtEnd(el.scrollLeft >= maxScroll - 4);
-  }, []);
-
-  useEffect(() => {
-    syncScrollState();
-    const el = scrollerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(syncScrollState);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [syncScrollState]);
-
-  const scrollBy = (dir: 1 | -1) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 320), behavior: 'smooth' });
-  };
 
   return (
     <section className="group/rail relative">
@@ -76,7 +48,7 @@ export function HorizontalRail({
           {viewAllTo && (
             <Link
               to={viewAllTo}
-              className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--accent-bright)] transition-colors hover:text-[var(--accent-hover)] sm:text-sm"
+              className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-white sm:text-sm"
             >
               Xem tất cả ›
             </Link>
@@ -85,45 +57,73 @@ export function HorizontalRail({
       )}
 
       <div className="relative">
+        {/* Vertical padding gives hover-scaled cards room so nothing clips. */}
         <div
           ref={scrollerRef}
-          onScroll={syncScrollState}
-          className="hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-4 pt-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10 [&::-webkit-scrollbar]:hidden"
+          className="rail-scroll hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-6 pt-3 sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10"
         >
           {children}
         </div>
 
-        {scrollable && (
-          <>
-            <button
-              type="button"
-              aria-label="Scroll left"
-              onClick={() => scrollBy(-1)}
-              className={`absolute left-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/70 text-[var(--text-primary)] backdrop-blur-md transition-opacity lg:left-4 ${
-                atStart ? 'pointer-events-none opacity-0' : 'opacity-0 group-hover/rail:opacity-100'
-              }`}
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Scroll right"
-              onClick={() => scrollBy(1)}
-              className={`absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/70 text-[var(--text-primary)] backdrop-blur-md transition-opacity lg:right-4 ${
-                atEnd ? 'pointer-events-none opacity-0' : 'opacity-0 group-hover/rail:opacity-100'
-              }`}
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden />
-            </button>
-          </>
-        )}
       </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* MovieCardPortrait                                                    */
+/* Quick-action overlay shared by hover cards (pointer devices only)   */
+/* ------------------------------------------------------------------ */
+
+function CardQuickActions({
+  movie,
+  inList,
+  onToggleList,
+}: {
+  movie: MovieSummary;
+  inList: boolean;
+  onToggleList: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <span className="hover-card-actions absolute inset-x-2 bottom-2 z-10 flex items-center gap-1.5">
+      <button
+        type="button"
+        aria-label={`Phát ${movie.name}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          navigate(`/xem-phim/${movie.slug}`);
+        }}
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black shadow-lg transition-transform duration-150 hover:scale-110"
+      >
+        <Play className="ml-0.5 h-4 w-4 fill-black" aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={inList ? 'Bỏ khỏi danh sách' : 'Thêm vào danh sách'}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onToggleList();
+        }}
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/50 text-white shadow-lg backdrop-blur-sm transition-transform duration-150 hover:scale-110 hover:border-white"
+      >
+        {inList ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
+      </button>
+      <Link
+        to={`/phim/${movie.slug}`}
+        onClick={(e) => e.stopPropagation()}
+        aria-label="Thông tin"
+        className="ml-auto flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/50 text-white shadow-lg backdrop-blur-sm transition-transform duration-150 hover:scale-110 hover:border-white"
+      >
+        <Info className="h-4 w-4" aria-hidden />
+      </Link>
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* MovieCardPortrait — borderless, hover-lift on pointer devices       */
 /* ------------------------------------------------------------------ */
 
 interface MovieCardPortraitProps {
@@ -137,59 +137,45 @@ export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitPro
   const favorited = isFavorite(movie.slug);
 
   return (
-    <motion.div
-      whileHover={{ y: -4 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+    <div
       className={
         fluid
-          ? 'group/card w-full min-w-0'
-          : 'group/card w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[190px]'
+          ? 'group/card relative w-full min-w-0'
+          : 'group/card relative w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[186px]'
       }
     >
-      <Link to={`/phim/${movie.slug}`} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] transition-shadow duration-200 group-hover/card:shadow-[0_0_0_1px_var(--accent-hover),0_8px_24px_-8px_rgba(200,110,50,0.45)]">
-          <img
-            src={movie.posterUrl}
-            alt={movie.name}
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-          {/* Play overlay */}
-          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover/card:bg-black/35 group-hover/card:opacity-100">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-hover)]/90 text-[var(--accent-cta-text)]">
-              <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden />
-            </span>
-          </span>
-          {/* Bottom-docked audio badge (z-10: stays above the hover overlay) */}
-          <span className="absolute bottom-2 left-2 z-10">
-            <AudioBadge lang={movie.lang} />
-          </span>
-        </div>
-      </Link>
-
-      <div className="mt-1.5 flex items-start justify-between gap-1.5 sm:mt-2 sm:gap-2">
-        <div className="min-w-0">
-          <p
-            className="truncate text-xs font-medium text-[var(--text-primary)] sm:text-sm"
-            title={movie.name}
-          >
-            {movie.name}
-          </p>
-          <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-xs">{movie.originName}</p>
-        </div>
-        <button
-          type="button"
-          aria-label="Favorite"
-          aria-pressed={favorited}
-          onClick={() => toggleFavorite(movie)}
-          className={`shrink-0 transition-colors ${
-            favorited ? 'text-[var(--accent-bright)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Heart className="h-4 w-4" fill={favorited ? 'currentColor' : 'none'} aria-hidden />
-        </button>
+      <div className="relative">
+        <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+          <div className="relative aspect-[2/3] overflow-hidden">
+            <img
+              src={movie.posterUrl}
+              alt={movie.name}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+            {/* Soft bottom scrim keeps the title legible over busy posters */}
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity duration-200 group-hover/card:opacity-100" />
+          </div>
+        </Link>
+        <CardQuickActions
+          movie={movie}
+          inList={favorited}
+          onToggleList={() => void toggleFavorite(movie)}
+        />
       </div>
-    </motion.div>
+
+      <div className="mt-2 min-w-0">
+        <p
+          className="truncate text-xs font-medium text-[var(--text-primary)] sm:text-sm"
+          title={movie.name}
+        >
+          {movie.name}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] tabular-nums text-[var(--text-muted)] sm:text-xs">
+          {[movie.year, movie.quality].filter(Boolean).join(' · ') || movie.originName}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -202,33 +188,46 @@ interface MovieCardLandscapeProps {
 }
 
 export function MovieCardLandscape({ movie }: MovieCardLandscapeProps) {
+  const { isFavorite, toggleFavorite } = useApp();
+  const favorited = isFavorite(movie.slug);
+
   return (
-    <div className="group/card w-[215px] shrink-0 sm:w-[290px] lg:w-[340px]">
-      <Link to={`/phim/${movie.slug}`} className="block">
-        <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
-          <img
-            src={movie.thumbUrl}
-            alt={movie.name}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/card:scale-[1.03]"
-          />
-          <span className="absolute bottom-2 left-2 z-10">
-            <AudioBadge lang={movie.lang} />
-          </span>
-        </div>
-      </Link>
-      <div className="mt-2">
+    <div className="group/card relative w-[215px] shrink-0 sm:w-[290px] lg:w-[330px]">
+      <div className="relative">
+        <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+          <div className="relative aspect-video overflow-hidden">
+            <img
+              src={movie.thumbUrl}
+              alt={movie.name}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+            <span className="absolute bottom-2 left-2 z-10 transition-opacity duration-200 lg:group-hover/card:opacity-0">
+              <AudioBadge lang={movie.lang} />
+            </span>
+          </div>
+        </Link>
+        <CardQuickActions
+          movie={movie}
+          inList={favorited}
+          onToggleList={() => void toggleFavorite(movie)}
+        />
+      </div>
+      <div className="mt-2 min-w-0">
         <p className="truncate text-sm font-medium text-[var(--text-primary)]" title={movie.name}>
           {movie.name}
         </p>
-        <p className="truncate text-xs text-[var(--text-muted)]">{movie.originName}</p>
+        <p className="mt-0.5 truncate text-xs tabular-nums text-[var(--text-muted)]">
+          {[movie.year, movie.quality].filter(Boolean).join(' · ') || movie.originName}
+        </p>
       </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* MovieCardTop10                                                       */
+/* MovieCardTop10 — giant outline rank numeral beside a straight 2:3    */
+/* poster (no slant, no clipped artwork).                               */
 /* ------------------------------------------------------------------ */
 
 interface MovieCardTop10Props {
@@ -237,63 +236,52 @@ interface MovieCardTop10Props {
 }
 
 export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
-  const slant = rank % 2 === 1 ? 'top10-slant-odd' : 'top10-slant-even';
-
   return (
     <Link
       to={`/phim/${movie.slug}`}
-      className="group/card flex w-[144px] shrink-0 flex-col sm:w-[196px] lg:w-[222px]"
+      className="group/card flex w-[210px] shrink-0 items-end sm:w-[268px] lg:w-[300px]"
     >
-      <div
-        className={`${slant} relative aspect-[2/3] overflow-hidden rounded-xl bg-[var(--bg-elevated)] transition-shadow duration-200 group-hover/card:shadow-[inset_0_0_0_2px_var(--accent-hover)]`}
+      {/* Outline numeral — left of the poster, baseline-aligned, never clips */}
+      <span
+        aria-hidden
+        className="top10-num -mr-3 shrink-0 text-[92px] sm:-mr-4 sm:text-[120px] lg:text-[138px]"
       >
+        {rank}
+      </span>
+      <div className="hover-card relative aspect-[2/3] min-w-0 flex-1 overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
         <img
           src={movie.posterUrl}
           alt={movie.name}
           loading="lazy"
           className="h-full w-full object-cover"
         />
-      </div>
-
-      <div className="mt-2 flex items-start gap-2 sm:mt-3 sm:gap-3">
-        <span
-          aria-hidden
-          className="w-10 shrink-0 text-center font-display text-3xl font-black italic leading-none tabular-nums text-[var(--accent-hover)] sm:w-14 sm:text-5xl"
-        >
-          {rank}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
+        <span className="absolute inset-x-2 bottom-2 z-10 truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>
+          {movie.name}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm" title={movie.name}>
-            {movie.name}
-          </p>
-          <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-xs">{movie.originName}</p>
-          <p className="mt-0.5 truncate text-[11px] tabular-nums text-[var(--text-muted)] sm:text-xs">
-            {[movie.year, movie.quality, movie.episodeCurrent].filter(Boolean).join(' · ')}
-          </p>
-        </div>
       </div>
     </Link>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* ContinueWatchingCardPortrait                                        */
+/* ContinueWatchingCard (landscape + portrait variants)                 */
 /* ------------------------------------------------------------------ */
 
-interface ContinueWatchingCardPortraitProps {
+interface ContinueWatchingCardProps {
   item: LocalWatchHistory;
   onRemove?: () => void;
 }
 
 /** Portrait (poster) variant of ContinueWatchingCard for the library grid. */
-export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchingCardPortraitProps) {
+export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchingCardProps) {
   const percent = computeProgressPercent(item.positionMs, item.durationMs);
   const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
 
   return (
-    <div className="group/card relative">
-      <Link to={`/xem-phim/${item.slug}`} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
+    <div className="group/card relative w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[186px]">
+      <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+        <div className="relative aspect-[2/3] overflow-hidden">
           <img
             src={item.posterUrl || item.thumbUrl}
             alt={item.name}
@@ -306,13 +294,6 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
             {/^(Tập|Full)\b/i.test(item.lastEpisodeName)
               ? item.lastEpisodeName
               : `Tập ${item.lastEpisodeName}`}
-          </span>
-
-          {/* Hover play icon */}
-          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover/card:bg-black/35 group-hover/card:opacity-100">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-hover)]/90 text-[var(--accent-cta-text)]">
-              <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden />
-            </span>
           </span>
 
           {/* Copper progress bar */}
@@ -349,22 +330,14 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
   );
 }
 
-/* ContinueWatchingCard                                                 */
-/* ------------------------------------------------------------------ */
-
-interface ContinueWatchingCardProps {
-  item: LocalWatchHistory;
-  onRemove?: () => void;
-}
-
 export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardProps) {
   const percent = computeProgressPercent(item.positionMs, item.durationMs);
   const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
 
   return (
     <div className="group/card relative w-[215px] shrink-0 sm:w-[280px]">
-      <Link to={`/xem-phim/${item.slug}`} className="block">
-        <div className="relative aspect-video overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
+      <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+        <div className="relative aspect-video overflow-hidden">
           <img
             src={item.thumbUrl}
             alt={item.name}
@@ -377,13 +350,6 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
             {/^(Tập|Full)\b/i.test(item.lastEpisodeName)
               ? item.lastEpisodeName
               : `Tập ${item.lastEpisodeName}`}
-          </span>
-
-          {/* Hover play icon */}
-          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover/card:bg-black/35 group-hover/card:opacity-100">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-hover)]/90 text-[var(--accent-cta-text)]">
-              <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden />
-            </span>
           </span>
 
           {/* Copper progress bar */}

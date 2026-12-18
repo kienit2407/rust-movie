@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { ContinueWatchingCardPortrait, MovieCardPortrait } from '../components/MovieCards';
 import { EmptyState } from '../components/StateViews';
+import { MobileBackButton } from '../components/MobileBackButton';
 
 type Tab = 'favorites' | 'history';
 
@@ -59,7 +60,10 @@ export default function LibraryPage() {
   return (
     <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold text-white">Thư viện của tôi</h1>
+        <div className="flex items-center gap-3">
+          <MobileBackButton />
+          <h1 className="font-display text-3xl font-bold text-white">Thư viện của tôi</h1>
+        </div>
 
         <div
           className={

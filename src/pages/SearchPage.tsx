@@ -7,6 +7,7 @@ import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
 import { GlassSelect } from '../components/GlassSelect';
+import { MobileBackButton } from '../components/MobileBackButton';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
@@ -102,6 +103,7 @@ export default function SearchPage() {
   return (
     <div className="mx-auto max-w-[1680px] px-4 pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
       <div className="relative z-30 mx-auto max-w-3xl">
+        <MobileBackButton />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -114,6 +116,7 @@ export default function SearchPage() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             type="search"
+            name="q"
             placeholder="Tìm phim, bộ phim, đạo diễn..."
             className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-12 pr-12 text-base text-white placeholder:text-white/40 outline-none transition focus:border-white/30 sm:py-4 sm:text-lg"
           />

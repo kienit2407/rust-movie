@@ -27,6 +27,8 @@ export interface MovieSummary {
   tmdbRating: number | null;
   category: TaxonomyItem[];
   country: TaxonomyItem[];
+  /** Optional short synopsis when the feed provides one (hero banner). */
+  content?: string;
 }
 
 export interface Pagination {
