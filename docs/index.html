@@ -674,6 +674,43 @@
       line-height: 1.6;
     }
 
+    .party-feature {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      align-items: center;
+      gap: clamp(22px, 4vw, 52px);
+    }
+
+    .party-points {
+      margin: 18px 0 22px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .party-points li {
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+      color: var(--ink-2);
+    }
+
+    .party-points strong { color: var(--ink); }
+
+    .party-preview { margin: 0; min-width: 0; }
+
+    .party-preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+    }
+
+    .party-preview figcaption {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
     /* ── Download Section (ytm-rs spotlight card) ───────────── */
     .dl-shell {
       max-width: 920px;
@@ -982,6 +1019,7 @@
     /* ── Responsive ─────────────────────────────────────────── */
     @media (max-width: 960px) {
       .tour-grid,
+      .party-feature,
       .spec-grid {
         grid-template-columns: 1fr;
       }
@@ -1051,6 +1089,7 @@
 
       <nav class="nav-links" aria-label="Điều hướng chính">
         <a href="#tour">Giao diện</a>
+        <a href="#xem-chung">Xem chung</a>
         <a href="#engine">Kiến trúc</a>
         <a href="#download">Tải về</a>
         <a href="#faq">Hỏi đáp</a>
@@ -1200,6 +1239,27 @@
       </div>
     </section>
 
+    <section id="xem-chung" class="section" aria-labelledby="party-title">
+      <div class="container party-feature rise">
+        <div>
+          <div class="eyebrow">// RẠP CỦA BẠN</div>
+          <h2 id="party-title" class="section-title">Phòng xem chung</h2>
+          <p class="section-desc">Mỗi người một ghế, cả phòng cùng một suất chiếu. Tạo phòng riêng cho 2, 3 hoặc 10 người rồi gửi vé mời cho bạn bè.</p>
+          <ul class="party-points">
+            <li><strong>Hẹn giờ hoặc chiếu ngay.</strong> Chọn phim và tập từ kho Rust Movie.</li>
+            <li><strong>Cùng phát, cùng dừng.</strong> Chủ phòng điều khiển phát, tạm dừng, tua và đổi tập cho cả rạp.</li>
+            <li><strong>Chọn ghế, đổi góc nhìn.</strong> Chat trực tiếp, có âm báo tin mới và tùy chọn ẩn chat khi phóng to.</li>
+          </ul>
+          <a class="btn-white" href="https://rustmovie.cv/#/xem-chung" data-web-link="#/xem-chung">Mở sảnh xem chung</a>
+        </div>
+        <figure class="party-preview">
+          <img src="./screenshots/watch-party.webp" width="1440" height="860" loading="lazy"
+            alt="Phòng xem chung Rust Movie với màn chiếu, nút nhắn tin và sơ đồ ghế" />
+          <figcaption>Phòng thử trên bản web với sơ đồ ghế đang mở.</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <!-- Architecture & Specs -->
     <section id="engine" class="section" style="padding-top: 20px;">
       <div class="container">
@@ -1329,6 +1389,10 @@
             <p>Không bắt buộc. Bạn vẫn xem phim và lưu lịch sử cục bộ bằng SQLite bình thường. Nếu muốn đồng bộ tiến độ xem và phim yêu thích giữa máy tính với điện thoại, bạn chỉ cần đăng nhập bằng tài khoản Google.</p>
           </details>
           <details>
+            <summary>Vào phòng xem chung bằng cách nào?</summary>
+            <p>Mở <a href="https://rustmovie.cv/#/xem-chung" data-web-link="#/xem-chung">sảnh xem chung</a> trên web và đăng nhập bằng Google. Chủ phòng có thể tạo suất chiếu, gửi vé mời hoặc quay lại phòng còn mở bằng cùng tài khoản. Khách mở link mời trực tiếp hoặc dán vé ở sảnh.</p>
+          </details>
+          <details>
             <summary>Có bản cài riêng cho iPhone hoặc Android không?</summary>
             <p>Trên điện thoại, bạn mở thẳng địa chỉ <span data-web-domain>trungkinwork.cv</span> bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình cho iOS và Android.</p>
           </details>
@@ -1353,6 +1417,7 @@
           <h4>Sản phẩm</h4>
           <ul>
             <li><a href="#tour">Giao diện thực tế</a></li>
+            <li><a href="#xem-chung">Phòng xem chung</a></li>
             <li><a href="#engine">Kiến trúc</a></li>
             <li><a href="#download">Tải bản Desktop</a></li>
             <li><a href="#" data-web-link target="_blank" rel="noopener">Mở Web App</a></li>
@@ -1689,7 +1754,7 @@
       // ── Gắn domain web app vào mọi chỗ đánh dấu (chỉ phụ thuộc WEB_APP_URL) ──
       const webDomain = WEB_APP_URL.replace(/^https?:\/\//, '');
       document.querySelectorAll('[data-web-link]').forEach((el) => {
-        el.href = WEB_APP_URL;
+        el.href = el.dataset.webLink ? new URL(el.dataset.webLink, WEB_APP_URL).href : WEB_APP_URL;
       });
       document.querySelectorAll('[data-web-domain]').forEach((el) => {
         el.textContent = webDomain;
