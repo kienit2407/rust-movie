@@ -3,6 +3,7 @@ import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+import { getBuildVersion } from "./scripts/build-version.mjs";
 import { filmArtworkMiddleware } from "./server/filmArtwork.mjs";
 
 const filmArtwork: Plugin = {
@@ -16,7 +17,8 @@ const filmArtwork: Plugin = {
 };
 
 // Tauri expects a fixed dev server port.
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: { __RUST_MOVIE_BUILD__: JSON.stringify(command === "build" ? getBuildVersion() : null) },
   plugins: [react(), tailwindcss(), filmArtwork],
   clearScreen: false,
   server: {
@@ -32,4 +34,4 @@ export default defineConfig({
     minify: "esbuild",
     sourcemap: false,
   },
-});
+}));

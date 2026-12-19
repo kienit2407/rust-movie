@@ -1,4 +1,9 @@
 {
+  "buildNoticeTitle": "Phiên bản mới",
+  "buildNoticeDismiss": "Đóng thông báo phiên bản",
+  "buildNoticeDetails": "Xem thay đổi",
+  "buildNoticeCollapse": "Thu gọn thay đổi",
+  "buildNoticeGitHub": "Xem trên GitHub",
   "appTitle": "Rust Movie",
   "appTagline": "Trải nghiệm xem phim mọi lúc mọi nơi",
   "commonAgree": "Đồng ý",

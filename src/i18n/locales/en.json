@@ -1,4 +1,9 @@
 {
+  "buildNoticeTitle": "New version",
+  "buildNoticeDismiss": "Dismiss version notice",
+  "buildNoticeDetails": "See what changed",
+  "buildNoticeCollapse": "Hide changes",
+  "buildNoticeGitHub": "View on GitHub",
   "appTitle": "Rust Movie",
   "appTagline": "Movies anytime, anywhere",
   "commonAgree": "OK",

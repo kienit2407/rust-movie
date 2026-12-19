@@ -26,6 +26,7 @@ import CommandPalette from "./components/CommandPalette";
 import AuthModal from "./components/AuthModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastContainer } from "./components/StateViews";
+import { BuildVersionNotice } from "./components/BuildVersionNotice";
 
 import HomePage from "./pages/HomePage";
 import ExplorePage from "./pages/ExplorePage";
@@ -166,6 +167,7 @@ function AppShell() {
       <CommandPalette />
       <AuthModal />
       <ToastContainer />
+      <BuildVersionNotice canShow={!isWatchPage && !authModalOpen && !commandPaletteOpen} mobileNav={!isWatchPage} />
     </div>
   );
 }
