@@ -303,20 +303,26 @@ button:active,
 
 /* --- Hero slide indicator segments ----------------------------------------- */
 .hero-dot {
-  height: 3px;
+  position: relative;
+  height: 28px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
-  transition:
-    transform var(--dur-base) var(--ease-cinema),
-    background-color var(--dur-base) var(--ease-cinema),
-    opacity var(--dur-base) var(--ease-cinema);
-  transform-origin: center;
 }
 
-.hero-dot-active {
-  background: var(--text-primary);
-  transform: scaleX(1.9);
+.hero-dot::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 3px;
+  top: calc(50% - 1.5px);
+  height: 3px;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, .28);
+  transition: transform var(--dur-base) var(--ease-cinema), background-color var(--dur-base) var(--ease-cinema);
 }
+
+.hero-dot:hover::after { background: rgba(255, 255, 255, .6); }
+.hero-dot-active::after { background: var(--text-primary); transform: scaleX(1.4); }
+@media (prefers-reduced-motion: reduce) { .hero-dot::after { transition: none; } }
 
 /* --- Carousel rails: snap + smooth on touch -------------------------------- */
 .rail-scroll {

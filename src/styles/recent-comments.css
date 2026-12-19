@@ -1,0 +1,59 @@
+.recent-comments {
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.15rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.recent-comments__heading {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .55rem;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  font-weight: 650;
+}
+.recent-comments__heading svg { flex: none; color: var(--accent-bright); }
+.recent-comments__list { list-style: none; margin: 0; padding: 0; }
+.recent-comments__list > li + li { border-top: 1px solid var(--border-subtle); }
+.recent-comments__link {
+  display: flex;
+  align-items: start;
+  gap: .7rem;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  padding: .65rem .35rem;
+  text-decoration: none;
+}
+.recent-comments__link:hover { background: var(--bg-interactive); }
+.recent-comments__link:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+.recent-comments__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 650;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+}
+.recent-comments__body { min-width: 0; display: grid; gap: .17rem; }
+.recent-comments__author, .recent-comments__film { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-comments__author { font-size: .84rem; color: var(--text-primary); }
+.recent-comments__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: .81rem;
+}
+.recent-comments__film { font-size: .73rem; color: var(--accent-bright); }
+@media (min-width: 48rem) {
+  .recent-comments__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .recent-comments__list > li + li { border-top: 0; }
+  .recent-comments__link { height: 100%; padding-inline: .65rem; background: var(--bg-elevated); }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Flag,
   Heart,
@@ -24,7 +24,8 @@ import { ErrorState } from "../components/StateViews";
 import { SourcePicker } from "../components/SourcePicker";
 import { extractYoutubeId } from "../utils/format";
 
-type DetailTab = "episodes" | "comments" | "cast" | "recommendations" | "trailer";
+const DETAIL_TABS = ["episodes", "comments", "cast", "recommendations", "trailer"] as const;
+type DetailTab = typeof DETAIL_TABS[number];
 
 const fullLabel = (label: string | undefined) => /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(label?.trim() ?? "");
 
@@ -66,7 +67,17 @@ export default function MovieDetailPage() {
   const [related, setRelated] = useState<MovieSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<DetailTab>("episodes");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
+  const tab = DETAIL_TABS.find((candidate) => candidate === searchParams.get("tab")) ?? "episodes";
+  const setTab = (next: DetailTab) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === "episodes") params.delete("tab");
+      else params.set("tab", next);
+      return params;
+    }, { replace: true, preventScrollReset: true });
+  };
   const [serverChoice, setServerChoice] = useState<number | null>(null);
   const [epQuery, setEpQuery] = useState("");
   const [epGroup, setEpGroup] = useState(0);
@@ -74,7 +85,6 @@ export default function MovieDetailPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setTab("episodes");
     setServerChoice(null);
     setEpQuery("");
     setEpGroup(0);
@@ -104,6 +114,11 @@ export default function MovieDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (loading || !movie || tab !== "comments" || hash !== "#binh-luan") return;
+    document.getElementById("binh-luan")?.scrollIntoView({ block: "start" });
+  }, [hash, loading, movie, tab]);
 
   const servers = movie?.episodes ?? [];
   const playableSources = servers.flatMap((server, index) => server.serverData.length > 0 ? [index] : []);
@@ -237,11 +252,11 @@ export default function MovieDetailPage() {
               <DetailMetaLine movie={movie} standalone={standalone} />
 
               {/* Primary action row */}
-              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <div className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => navigate(watchTarget)}
-                  className="inline-flex h-12 items-center gap-2 rounded-md bg-white px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
+                  className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-4 sm:h-12 sm:px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
                   <Play className="h-[18px] w-[18px] fill-black" />
                   {standalone
@@ -260,7 +275,7 @@ export default function MovieDetailPage() {
                     );
                   }}
                   aria-label={favorited ? "Bỏ yêu thích" : "Yêu thích"}
-                  className={`flex h-12 w-12 items-center justify-center rounded-full border-2 transition ${
+                  className={`flex size-11 items-center justify-center rounded-full border-2 sm:size-12 transition ${
                     favorited
                       ? "border-[var(--accent-hover)] text-[var(--accent-bright)]"
                       : "border-white/35 text-white/85 hover:border-white hover:text-white"
@@ -273,7 +288,7 @@ export default function MovieDetailPage() {
                   <button
                     type="button"
                     onClick={() => setTab("trailer")}
-                    className="inline-flex h-12 items-center gap-2 rounded-md bg-white/[0.12] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.2]"
+                    className="inline-flex h-11 items-center gap-2 rounded-md bg-white/[0.12] px-3.5 sm:h-12 sm:px-5 text-sm font-semibold text-white transition hover:bg-white/[0.2]"
                   >
                     <Play className="h-4 w-4" /> Trailer
                   </button>
@@ -283,7 +298,7 @@ export default function MovieDetailPage() {
                   type="button"
                   onClick={() => void handleShare()}
                   aria-label="Chia sẻ"
-                  className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 text-white/85 transition hover:border-white hover:text-white"
+                  className="flex size-11 items-center justify-center rounded-full border-2 sm:size-12 border-white/35 text-white/85 transition hover:border-white hover:text-white"
                 >
                   <Share2 className="h-5 w-5" />
                 </button>
@@ -298,7 +313,7 @@ export default function MovieDetailPage() {
                   }
                   aria-label="Báo lỗi phim qua Gmail"
                   title="Báo lỗi phim qua Gmail"
-                  className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/35 text-white/70 transition hover:border-white hover:text-white"
+                  className="flex size-11 items-center justify-center rounded-full border-2 sm:size-12 border-white/35 text-white/70 transition hover:border-white hover:text-white"
                 >
                   <Flag className="h-5 w-5" />
                 </button>
@@ -488,7 +503,11 @@ export default function MovieDetailPage() {
               </div>
             )}
 
-            {tab === "comments" && <CommentsSection movieSlug={movie.slug} />}
+            {tab === "comments" && (
+              <div id="binh-luan" className="scroll-mt-24">
+                <CommentsSection movieSlug={movie.slug} />
+              </div>
+            )}
 
             {tab === "cast" && (
               <div className="space-y-5">

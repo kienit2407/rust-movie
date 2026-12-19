@@ -3,6 +3,8 @@
   --watch-film-accent: var(--film-accent, #f2f1ed);
   --watch-film-ink: var(--film-ink, #161619);
   --watch-film-rim: var(--film-rim, #80808a);
+  --text-secondary: #dedee5;
+  --text-muted: #dadae1;
   position: relative;
   isolation: isolate;
   background-color: #0a0a0c;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
 import '../styles/hero-spotlight.css';
@@ -73,7 +73,9 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const { t } = useI18n();
 
   const [index, setIndex] = useState(0);
-  const [hovered, setHovered] = useState(false);
+  const [controlsHovered, setControlsHovered] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
 
   const total = movies.length;
@@ -87,12 +89,12 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   }, []);
 
   useEffect(() => {
-    if (loading || total <= 1 || hovered || tabHidden) return;
+    if (loading || total <= 1 || controlsHovered || dragging || keyboardFocus || tabHidden) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % total);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
-  }, [loading, total, hovered, tabHidden]);
+  }, [activeIndex, loading, total, controlsHovered, dragging, keyboardFocus, tabHidden]);
 
   const goTo = useCallback((i: number) => setIndex(i), []);
 
@@ -105,11 +107,13 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
     swipedRef.current = false;
     if (e.target instanceof Element && e.target.closest('button')) return;
     dragRef.current = { x: e.clientX, y: e.clientY };
+    setDragging(true);
   }, []);
   const onPointerUp = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
       const d = dragRef.current;
       dragRef.current = null;
+      setDragging(false);
       if (!d) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
@@ -121,6 +125,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   );
   const onPointerCancel = useCallback(() => {
     dragRef.current = null;
+    setDragging(false);
   }, []);
 
   if (loading || !movie) {
@@ -136,35 +141,17 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   return (
     <section
       className={`hero-spotlight relative w-full overflow-hidden bg-[var(--bg-base)] ${HERO_HEIGHT}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerLeave={onPointerCancel}
+      onFocus={(event) => setKeyboardFocus(event.target.matches(":focus-visible"))}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false);
+      }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       aria-roledescription="carousel"
     >
-      {/* Backdrop crossfade + ultra-light Ken Burns (scale 1.0 → 1.04, GPU only) */}
-      <AnimatePresence>
-        <motion.img
-          key={movie.slug}
-          src={backdropSrc}
-          onError={(event) => {
-            const image = event.currentTarget;
-            if (!providerBackdrop || image.getAttribute('src') === providerBackdrop) return;
-            image.src = providerBackdrop;
-          }}
-          alt=""
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover object-[center_22%] will-change-transform"
-          initial={{ opacity: 0, scale: 1 }}
-          animate={{ opacity: 1, scale: 1.04 }}
-          exit={{ opacity: 0 }}
-          transition={{
-            opacity: { duration: 0.6, ease: 'easeOut' },
-            scale: { duration: 8.5, ease: 'linear' },
-          }}
-        />
-      </AnimatePresence>
+      <HeroBackdrop src={backdropSrc} fallback={providerBackdrop} />
 
       {/* Two-layer cinematic gradient: dark left for text legibility +
           seamless melt into the page background at the bottom edge. */}
@@ -226,7 +213,10 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
           {/* Netflix CTA cluster */}
           <motion.div
             variants={contentItem}
+            data-hero-actions
             className="mt-6 flex flex-wrap items-center gap-2 sm:gap-3"
+            onMouseEnter={() => setControlsHovered(true)}
+            onMouseLeave={() => setControlsHovered(false)}
           >
             <button
               type="button"
@@ -276,7 +266,11 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
       {/* Slim slide indicators — no thumbnail row, no hint text */}
       {total > 1 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex items-center justify-center gap-2 px-6 lg:bottom-10">
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex items-center justify-center gap-1 px-3 sm:gap-2 sm:px-6 lg:bottom-7"
+          onMouseEnter={() => setControlsHovered(true)}
+          onMouseLeave={() => setControlsHovered(false)}
+        >
           {movies.slice(0, 10).map((item, i) => (
             <button
               key={item.slug}
@@ -284,12 +278,53 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
               aria-current={i === activeIndex}
               aria-label={item.name}
               onClick={() => goTo(i)}
-              className={`hero-dot w-7 ${i === activeIndex ? 'hero-dot-active' : 'hover:bg-white/60'}`}
+              className={`hero-dot w-6 shrink-0 sm:w-7 ${i === activeIndex ? 'hero-dot-active' : ''}`}
             />
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function HeroBackdrop({ src, fallback }: { src: string; fallback: string }) {
+  const reduceMotion = useReducedMotion();
+  const [visibleSrc, setVisibleSrc] = useState("");
+  const fade = reduceMotion ? 0 : 0.65;
+
+  useEffect(() => {
+    if (!src) return;
+    const preloader = new Image();
+    preloader.onload = () => setVisibleSrc(preloader.src);
+    preloader.onerror = () => {
+      if (!fallback || fallback === src) return;
+      // The provider is the last stop; don't retry after a second failure.
+      preloader.onerror = null;
+      preloader.src = fallback;
+    };
+    preloader.src = src;
+    return () => { preloader.onload = null; preloader.onerror = null; };
+  }, [src, fallback]);
+
+  return (
+    <AnimatePresence>
+      {visibleSrc && <motion.img
+        key={visibleSrc}
+        src={visibleSrc}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover object-[center_22%] will-change-transform"
+        initial={{ opacity: 0, scale: 1 }}
+        animate={{ opacity: 1, scale: reduceMotion ? 1 : 1.04 }}
+        // Hold the outgoing frame at full opacity underneath until the new
+        // frame covers it, so a slow image or overlapping fades can't flash black.
+        exit={{ opacity: 0, transition: { opacity: { duration: 0, delay: fade } } }}
+        transition={{
+          opacity: { duration: fade, ease: "easeInOut" },
+          scale: { duration: 8.5, ease: "linear" },
+        }}
+      />}
+    </AnimatePresence>
   );
 }
 

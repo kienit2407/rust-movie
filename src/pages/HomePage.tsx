@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { getLatestMovies, getMoviesByFilter } from "../services/tauriApi";
 import type { MovieListResponse, MovieSummary } from "../types/movie";
 import { HeroSpotlight } from "../components/HeroSpotlight";
+import { RecentComments } from "../components/RecentComments";
 import {
   HorizontalRail,
   MovieCardPortrait,
@@ -193,6 +194,8 @@ export default function HomePage() {
               ))}
             </HorizontalRail>
           </section>
+
+          <RecentComments />
 
           {/* Country rails sit directly on the seamless dark canvas — no box. */}
           <section aria-label="Country spotlight" className="space-y-10 sm:space-y-12">
