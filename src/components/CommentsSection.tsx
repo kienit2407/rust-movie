@@ -69,7 +69,8 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
 }) {
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   useEffect(() => { if (target) input.current?.focus(); }, [target]);
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -78,12 +79,14 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
     try { if (await onSubmit(draft.trim())) setDraft(""); }
     finally { setPosting(false); }
   }
-  return <form className="film-discussion-composer" onSubmit={(event) => void send(event)}>
+  return <form className="film-discussion-composer" data-reply={target ? "" : undefined} onSubmit={(event) => void send(event)}>
     <CommentAvatar name={name} src={avatar} />
     <div>
-      {target && <label className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
-      <textarea ref={input} name={target ? "movie-reply" : "movie-comment"} rows={2} aria-label={label} placeholder={label}
-        value={draft} onChange={(event) => setDraft(event.target.value)} />
+      {target && <label htmlFor={inputId} className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
+      <input ref={input} id={inputId} type="text" name={target ? "movie-reply" : "movie-comment"}
+        autoComplete="off" enterKeyHint="send" aria-label={label} placeholder={label}
+        value={draft} onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
       <div className="film-discussion-composer-actions">
         {target && <button type="button" className="film-discussion-action" onClick={onCancel}>Hủy</button>}
         <button type="submit" className="film-discussion-action film-discussion-submit" disabled={posting || !draft.trim()}>
@@ -206,7 +209,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     const state = threads[id];
     const opened = target ? true : !state?.opened;
     setThreads((prev) => ({ ...prev, [id]: { ...prev[id], opened, target: opened ? (target ?? state?.target) : undefined } }));
-    if (opened && !state?.page) void load(id);
+    if (opened && !state?.page && comment.replyCount > 0) void load(id);
   };
   const reply = (root: ThreadComment, target: ThreadComment) => {
     if (!user) { setAuthModalOpen(true); return; }
@@ -285,14 +288,14 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
           const expanded = !!thread?.opened;
           return <li key={root.id} className="film-discussion-root">
             {entry(root, root)}
-            <div className="film-discussion-thread">
-              <button type="button" className="film-discussion-action film-discussion-toggle film-discussion-disclosure" aria-expanded={expanded}
+            {(count > 0 || thread?.target) && <div className="film-discussion-thread">
+              {count > 0 && <button type="button" className="film-discussion-action film-discussion-toggle film-discussion-disclosure" aria-expanded={expanded}
                 aria-controls={expanded ? id : undefined} onClick={() => open(root)}>
                 <span className="film-discussion-disclosure-icon" aria-hidden="true">
                   {expanded ? <CaretUpIcon size={13} /> : <CaretDownIcon size={13} />}
                 </span>
-                {count > 0 ? `${expanded ? "Ẩn" : "Xem"} ${count} phản hồi` : expanded ? "Ẩn phản hồi" : "Xem phản hồi"}
-              </button>
+                {`${expanded ? "Ẩn" : "Xem"} ${count} phản hồi`}
+              </button>}
               {expanded && <div id={id} className="film-discussion-open">
                 {rows.length > 0 && <ol className="film-discussion-replies" data-motion-group>
                   {flattenCommentThread(root.id, rows).map(({ comment, depth, missingTarget }) => <li key={comment.id} data-depth={depth}>
@@ -302,7 +305,6 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
                 {pending[root.id] && <p className="film-discussion-status" role="status">Đang tải phản hồi…</p>}
                 {errors[root.id] && <button type="button" className="film-discussion-action film-discussion-toggle"
                   onClick={() => void load(root.id, thread?.page?.cursor)}>Lỗi tải phản hồi · Thử lại</button>}
-                {!errors[root.id] && !pending[root.id] && thread?.page && !rows.length && <p className="film-discussion-status">Chưa có phản hồi.</p>}
                 {!errors[root.id] && thread?.page?.hasMore && <button type="button" disabled={pending[root.id]} className="film-discussion-action film-discussion-toggle"
                   onClick={() => void load(root.id, thread?.page?.cursor)}>Xem thêm phản hồi</button>}
                 {user && thread?.target && <Composer name={name} avatar={avatar} target={thread.target} label={`Trả lời @${thread.target.name}…`}
@@ -310,7 +312,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
                     ...prev, [root.id]: { ...prev[root.id], target: undefined },
                   }))} />}
               </div>}
-            </div>
+            </div>}
           </li>;
         })}
       </ul>}

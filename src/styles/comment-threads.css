@@ -108,13 +108,20 @@
 .film-discussion-status { color: var(--thread-secondary); font-size: .78rem; padding: .45rem 0; }
 .film-discussion-composer { padding: .25rem 0 .5rem; }
 .film-discussion-open .film-discussion-composer { --root-avatar: 28px; margin-top: .4rem; }
-.film-discussion-composer textarea {
-  width: 100%; min-width: 0; resize: vertical; min-height: 44px;
-  border: 0; border-bottom: 1px solid var(--thread-edge); border-radius: 10px;
-  padding: .55rem .65rem; color: var(--thread-text); background: rgb(128 128 128 / .07); font-size: .875rem;
+.film-discussion-composer input {
+  display: block; width: 100%; min-width: 0; min-height: 44px;
+  border: 0; border-bottom: 1px solid var(--thread-edge); border-radius: 0;
+  padding: .38rem 0; color: var(--thread-text); background: transparent; font-size: 1rem;
 }
-.film-discussion-composer textarea:focus { outline: 1px solid var(--thread-accent); outline-offset: 1px; }
-.film-discussion-composer-actions { justify-content: flex-end; margin-top: .2rem; }
+.film-discussion-composer input::placeholder { color: var(--thread-secondary); }
+.film-discussion-composer input:focus {
+  outline: none; border-bottom-color: var(--thread-accent);
+  box-shadow: 0 1px 0 var(--thread-accent);
+}
+.film-discussion-composer-actions { justify-content: flex-end; margin-top: .3rem; }
+.film-discussion-composer:not([data-reply]):not(:focus-within) input:placeholder-shown + .film-discussion-composer-actions {
+  display: none;
+}
 .film-discussion-submit { background: var(--thread-accent); color: #151217; }
 .film-discussion-submit:not(:disabled):hover { background: #ffd9cb; color: #151217; }
 .film-discussion-reply-to { display: block; margin-bottom: .22rem; font-size: .75rem; color: var(--thread-secondary); }
