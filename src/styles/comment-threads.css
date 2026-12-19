@@ -177,12 +177,19 @@
 }
 .film-discussion-gif-row input::placeholder { color: var(--thread-secondary); }
 .film-discussion-gif-trigger { flex: none; min-width: 44px; min-height: 44px; color: var(--thread-accent); }
-.film-discussion-gif-suggestion {
-  margin-block-start: .4rem; color: var(--thread-accent);
-  background: color-mix(in srgb, var(--thread-accent) 9%, transparent);
-  padding-inline: .6rem;
+.film-discussion-inline-gifs { margin-block-start: .45rem; max-width: 395px; }
+.film-discussion-gif-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.film-discussion-gif-thumb {
+  display: grid; place-items: center; min-width: 0; min-height: 48px;
+  aspect-ratio: 4 / 3; overflow: hidden; border-radius: .55rem;
+  background: color-mix(in srgb, var(--thread-edge) 60%, transparent);
+  border: 1px solid var(--thread-edge);
 }
-.film-discussion-gif-suggestion svg { flex: none; }
+.film-discussion-gif-thumb:hover { border-color: var(--thread-accent); }
+.film-discussion-gif-thumb:focus-visible { outline: 2px solid var(--thread-accent); outline-offset: 2px; }
+.film-discussion-gif-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.film-discussion-gif-thumb span { padding: .15rem; font-size: .65rem; overflow-wrap: anywhere; }
+.film-discussion-inline-credit { display: block; width: 94px; height: auto; margin-block-start: .35rem; }
 .film-discussion-gif-preview { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; margin-block-start: .35rem; }
 .film-discussion-gif { display: block; max-width: min(100%, 240px); max-height: 224px; width: auto; height: auto; margin-top: .35rem; border-radius: .65rem; }
 .film-discussion-gif-status { color: var(--thread-secondary); font-size: .78rem; margin-top: .35rem; }

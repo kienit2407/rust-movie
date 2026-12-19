@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, ImagesSquareIcon, PaperPlaneTiltIcon, SparkleIcon, ThumbsUpIcon, TrashIcon,
+  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, SmileyStickerIcon, ThumbsUpIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { useReducedMotion } from "motion/react";
 import { useApp } from "../context/AppContext";
@@ -12,7 +12,8 @@ import {
 import { flattenCommentThread, type ThreadRow } from "../utils/commentThreads";
 import { getTrustedCommentGifUrl } from "../utils/commentGif";
 import { suggestCommentGif } from "../utils/commentGifSuggestion";
-import { GifPicker, isGiphyConfigured } from "./GifPicker";
+import { GifPicker } from "./GifPicker";
+import { fetchGiphy, isGiphyConfigured, type GiphyResult } from "../utils/giphy";
 import { EmptyState, ErrorState } from "./StateViews";
 import "../styles/comment-threads.css";
 
@@ -96,27 +97,61 @@ function CommentGif({ url, preview = false }: { url: string; preview?: boolean }
     referrerPolicy="no-referrer" alt={preview ? "GIF đã chọn" : "GIF đính kèm"} onError={() => setFailed(true)} />;
 }
 
+function InlineGifSuggestions({ label, query, onPick }: {
+  label: string; query: string; onPick: (url: string) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [items, setItems] = useState<GiphyResult[]>([]);
+  useEffect(() => {
+    const request = new AbortController();
+    const timer = window.setTimeout(() => {
+      void fetchGiphy(query, request.signal, 4).then((results) => {
+        if (!request.signal.aborted) setItems(results);
+      }).catch(() => { /* Manual search stays available when suggestions fail. */ });
+    }, 420);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [query]);
+  if (!items.length) return null;
+  return <section className="film-discussion-inline-gifs" aria-label={`GIF gợi ý: ${label}`}>
+    <div className="film-discussion-gif-strip">
+      {items.map((item) => {
+        const preview = reduceMotion ? item.still : item.url;
+        return <button key={item.id} className="film-discussion-gif-thumb" type="button"
+          aria-label={`Đính kèm GIF: ${item.label}`} title={item.label}
+          onClick={() => onPick(item.url)}>
+          {preview ? <img src={preview} alt="" decoding="async" referrerPolicy="no-referrer" /> : <span>{item.label}</span>}
+        </button>;
+      })}
+    </div>
+    <img className="film-discussion-inline-credit"
+      src={`${import.meta.env.BASE_URL}powered-by-giphy.png`} alt="Powered by GIPHY" />
+  </section>;
+}
+
 function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
   name: string; avatar?: string | null; target?: Target; onCancel?: () => void;
   onSubmit: (text: string, gifUrl?: string) => Promise<boolean>; label: string;
 }) {
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<string>();
-  const [gifSearch, setGifSearch] = useState<string | null>(null);
+  const [pickingGif, setPickingGif] = useState(false);
   const [posting, setPosting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const gifTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const hasDraft = Boolean(draft.trim() || attachment);
-  const suggestion = isGiphyConfigured && !attachment ? suggestCommentGif(draft) : null;
+  const suggestion = isGiphyConfigured && !attachment && !posting ? suggestCommentGif(draft) : null;
   useEffect(() => { if (target) input.current?.focus(); }, [target]);
   const closePicker = () => {
-    setGifSearch(null);
+    setPickingGif(false);
     requestAnimationFrame(() => gifTrigger.current?.focus({ preventScroll: true }));
   };
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (posting || gifSearch !== null || !hasDraft) return;
+    if (posting || pickingGif || !hasDraft) return;
     setPosting(true);
     try {
       if (await onSubmit(draft.trim(), attachment)) {
@@ -138,14 +173,15 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
             onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
           <button ref={gifTrigger} className="film-discussion-action film-discussion-gif-trigger" type="button"
             aria-label={attachment ? "Đổi GIF" : "Thêm GIF"} title={attachment ? "Đổi GIF" : "Tìm GIF"}
-            aria-haspopup="dialog" aria-expanded={gifSearch !== null} onClick={() => setGifSearch("")} disabled={posting}>
-            <ImagesSquareIcon size={21} weight="duotone" aria-hidden />
+            aria-haspopup="dialog" aria-expanded={pickingGif} onClick={() => setPickingGif(true)} disabled={posting}>
+            <SmileyStickerIcon size={22} weight="duotone" aria-hidden />
           </button>
         </div>
-        {suggestion && <button type="button" className="film-discussion-action film-discussion-gif-suggestion"
-          aria-haspopup="dialog" disabled={posting} onClick={() => setGifSearch(suggestion.query)}>
-          <SparkleIcon size={14} weight="fill" aria-hidden /> Gợi ý GIF: {suggestion.label}
-        </button>}
+        {suggestion && <InlineGifSuggestions key={suggestion.query} label={suggestion.label} query={suggestion.query}
+          onPick={(url) => {
+            setAttachment(url);
+            input.current?.focus({ preventScroll: true });
+          }} />}
         {attachment && <div className="film-discussion-gif-preview">
           <CommentGif key={attachment} url={attachment} preview />
           <button className="film-discussion-action" type="button" onClick={() => setAttachment(undefined)} disabled={posting}>Bỏ GIF</button>
@@ -158,7 +194,7 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
         </div>
       </div>
     </form>
-    {gifSearch !== null && <GifPicker initialQuery={gifSearch} onClose={closePicker} onPick={(url) => {
+    {pickingGif && <GifPicker onClose={closePicker} onPick={(url) => {
       const trusted = getTrustedCommentGifUrl(url);
       if (trusted) setAttachment(trusted);
       closePicker();

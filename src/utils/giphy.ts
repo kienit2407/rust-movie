@@ -14,9 +14,9 @@ type GifResponse = {
   }[];
 };
 
-export async function fetchGiphy(query: string, signal: AbortSignal): Promise<GiphyResult[]> {
+export async function fetchGiphy(query: string, signal: AbortSignal, limit = 18): Promise<GiphyResult[]> {
   if (!apiKey) throw new Error("GIPHY not configured");
-  const params = new URLSearchParams({ api_key: apiKey, limit: "18", rating: "pg" });
+  const params = new URLSearchParams({ api_key: apiKey, limit: String(limit), rating: "pg" });
   if (query) params.set("q", query);
   const response = await fetch(`https://api.giphy.com/v1/gifs/${query ? "search" : "trending"}?${params}`, {
     signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",

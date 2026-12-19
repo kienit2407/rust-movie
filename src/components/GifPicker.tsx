@@ -4,15 +4,11 @@ import { createPortal } from "react-dom";
 import { fetchGiphy, isGiphyConfigured, type GiphyResult } from "../utils/giphy";
 import "../styles/gif-picker.css";
 
-export { isGiphyConfigured } from "../utils/giphy";
-
-export function GifPicker({ onPick, onClose, initialQuery = "" }: {
-  onPick: (url: string) => void; onClose: () => void; initialQuery?: string;
-}) {
+export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const title = useId();
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState("");
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{
     query: string; retry: number; items: GiphyResult[]; failed: boolean;
