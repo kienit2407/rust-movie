@@ -18,6 +18,7 @@ import type {
   MovieEngagement,
   UserProfile,
 } from "../types/movie";
+import { getTrustedCommentGifUrl } from "../utils/commentGif";
 import { isTauriRuntime, openExternalUrl, startOAuthListener } from "./tauriApi";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
@@ -435,6 +436,7 @@ interface RawCommentRow {
   reply_to_user_id?: string | null;
   reply_to_comment_id?: string | null;
   body: string;
+  gif_url?: string | null;
   created_at: string;
   children?: { count: number }[];
   likes?: { count: number }[];
@@ -465,6 +467,7 @@ function toComment(row: RawCommentRow): ThreadComment {
     replyToUserId: row.reply_to_user_id ?? null,
     replyToCommentId: row.reply_to_comment_id ?? null,
     content: row.body,
+    gifUrl: getTrustedCommentGifUrl(row.gif_url),
     likeCount: row.likes?.[0]?.count ?? 0,
     replyCount: row.children?.[0]?.count ?? 0,
     createdAt: row.created_at,
@@ -488,6 +491,12 @@ function toComment(row: RawCommentRow): ThreadComment {
 const COMMENT_SELECT =
   "id, movie_slug, user_id, parent_id, reply_to_user_id, reply_to_comment_id, body, created_at, author:profiles!movie_comments_user_id_fkey(id, display_name, avatar_url), replyToAuthor:profiles!movie_comments_reply_to_user_id_fkey(id, display_name)";
 
+const COMMENT_GIF_UNAVAILABLE_MS = 60_000;
+let skipCommentGifUntil = 0;
+function missingCommentGifColumn(error: { code?: string; message?: string } | null) {
+  return !!error && (error.code === "42703" || error.code === "PGRST204") && /\bgif_url\b/i.test(error.message ?? "");
+}
+
 export interface CommentPage { items: ThreadComment[]; hasMore: boolean; cursor?: ThreadComment }
 
 export async function fetchCommentPage(
@@ -497,16 +506,25 @@ export async function fetchCommentPage(
   if (!supabase) return { items: [], hasMore: false };
   const limit = rootId ? 10 : 20;
   const direction = rootId ? "gt" : "lt";
-  const columns = COMMENT_SELECT + ",likes:comment_reactions(count)" + (rootId ? "" : ",children:movie_comments!parent_id(count)");
-  let query = supabase.from("movie_comments").select(columns).eq("movie_slug", movieSlug)
-    .is("deleted_at", null).eq("likes.reaction", 1)
-    .order("created_at", { ascending: !!rootId }).order("id", { ascending: !!rootId })
-    .limit(limit + 1);
-  query = rootId ? query.eq("parent_id", rootId) : query.is("parent_id", null).is("children.deleted_at", null);
-  if (cursor) {
-    query = query.or(`created_at.${direction}.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.${direction}.${cursor.id})`);
+  const queryPage = (withGif: boolean) => {
+    const columns = COMMENT_SELECT + (withGif ? ",gif_url" : "") +
+      ",likes:comment_reactions(count)" + (rootId ? "" : ",children:movie_comments!parent_id(count)");
+    let query = supabase!.from("movie_comments").select(columns).eq("movie_slug", movieSlug)
+      .is("deleted_at", null).eq("likes.reaction", 1)
+      .order("created_at", { ascending: !!rootId }).order("id", { ascending: !!rootId })
+      .limit(limit + 1);
+    query = rootId ? query.eq("parent_id", rootId) : query.is("parent_id", null).is("children.deleted_at", null);
+    if (cursor) {
+      query = query.or(`created_at.${direction}.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.${direction}.${cursor.id})`);
+    }
+    return query;
+  };
+  const withGif = Date.now() >= skipCommentGifUntil;
+  let { data, error } = await queryPage(withGif);
+  if (withGif && missingCommentGifColumn(error)) {
+    skipCommentGifUntil = Date.now() + COMMENT_GIF_UNAVAILABLE_MS;
+    ({ data, error } = await queryPage(false));
   }
-  const { data, error } = await query;
   if (error) throw new Error("Không tải được bình luận.");
   const rows = ((data ?? []) as unknown as RawCommentRow[]);
   const items = rows.slice(0, limit).map(toComment);
@@ -527,8 +545,12 @@ export async function postComment(
   content: string,
   parentCommentId: string | null = null,
   replyTo?: { userId: string; commentId: string } | null,
+  gifUrl?: string,
 ): Promise<MovieComment | null> {
   if (!supabase) return null;
+  const gif = getTrustedCommentGifUrl(gifUrl);
+  if (gifUrl != null && !gif) throw new Error("Ảnh GIF không phải liên kết GIPHY hợp lệ.");
+  if (!content.trim() && !gif) throw new Error("Nhập bình luận hoặc chọn một GIF.");
   const { data, error } = await supabase
     .from("movie_comments")
     .insert({
@@ -538,13 +560,21 @@ export async function postComment(
       reply_to_user_id: replyTo?.userId ?? null,
       reply_to_comment_id: replyTo?.commentId ?? null,
       body: content,
+      ...(gif ? { gif_url: gif } : {}),
     })
-    .select(COMMENT_SELECT)
+    .select(gif ? `${COMMENT_SELECT},gif_url` : COMMENT_SELECT)
     .single();
   if (error || !data) {
+    if (gif && missingCommentGifColumn(error)) {
+      throw new Error("Máy chủ chưa hỗ trợ gửi GIF trong bình luận.");
+    }
+    if (gif && !content.trim() && error?.code === "23514") {
+      throw new Error("Máy chủ chưa cho phép bình luận chỉ có GIF. Hãy thêm một lời nhắn.");
+    }
     console.warn("[supabase] postComment failed:", error?.message);
     throw new Error(error?.message ?? "Không gửi được bình luận");
   }
+  if (gif) skipCommentGifUntil = 0;
   return toComment(data as unknown as RawCommentRow);
 }
 

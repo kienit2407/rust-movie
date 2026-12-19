@@ -1,0 +1,52 @@
+.gif-picker {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 2rem), 31rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: auto;
+  color: var(--text-primary, #fff7f3);
+  background: #1c181b;
+  border: 1px solid rgb(244 210 196 / .22);
+  border-radius: 1rem;
+  box-shadow: 0 20px 60px rgb(0 0 0 / .4);
+}
+.gif-picker::backdrop { background: rgb(12 9 11 / .7); }
+.gif-picker__body { padding: .85rem 1rem; }
+.gif-picker__header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.gif-picker__header h2 { font: 700 1.2rem/1.25 var(--font-display, sans-serif); }
+.gif-picker__close {
+  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+}
+.gif-picker__close:hover { background: rgb(255 255 255 / .08); }
+.gif-picker__search {
+  display: flex; align-items: center; gap: .6rem;
+  min-height: 44px; margin-block: .45rem;
+  padding-inline: .65rem;
+  border: 1px solid rgb(244 210 196 / .2);
+  border-radius: .65rem;
+  background: rgb(255 255 255 / .045);
+}
+.gif-picker__search:focus-within { border-color: var(--accent-bright, #ffa187); }
+.gif-picker__search input { flex: 1; min-width: 0; height: 44px; outline: none; font-size: 1rem; }
+.gif-picker__results { min-height: 6rem; max-height: min(44dvh, 20rem); overflow: auto; overscroll-behavior: contain; padding: .25rem; }
+.gif-picker p { padding: .7rem .15rem; font-size: .9rem; color: #e7dbdf; }
+.gif-picker__retry { min-height: 44px; color: var(--accent-bright, #ffa187); }
+.gif-picker__grid { display: grid; gap: .4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.gif-picker__tile {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; min-height: 44px;
+  color: #f2e4e9; background: #32292f; border-radius: .38rem; overflow: hidden;
+}
+.gif-picker__tile img { width: 100%; height: 100%; object-fit: contain; }
+.gif-picker__tile span { padding: .4rem; font-size: .75rem; overflow-wrap: anywhere; }
+.gif-picker :is(button, a):focus-visible { outline: 2px solid var(--accent-bright, #ffa187); outline-offset: 2px; }
+.gif-picker__credit { display: flex; justify-content: flex-end; padding-top: .65rem; }
+.gif-picker__credit img { width: 110px; height: auto; }
+@media (max-width: 30rem) {
+  .gif-picker { margin-block: auto 0; width: 100%; max-height: calc(100dvh - 1rem); border-radius: 1rem 1rem 0 0; }
+  .gif-picker__credit { padding-bottom: env(safe-area-inset-bottom); }
+}

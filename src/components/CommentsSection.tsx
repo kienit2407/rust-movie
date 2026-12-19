@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import {
   CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, ThumbsUpIcon, TrashIcon,
 } from "@phosphor-icons/react";
+import { useReducedMotion } from "motion/react";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import {
@@ -9,6 +10,8 @@ import {
   subscribeMovieComments, toggleCommentReaction, type CommentPage, type ThreadComment,
 } from "../services/supabaseService";
 import { flattenCommentThread, type ThreadRow } from "../utils/commentThreads";
+import { getTrustedCommentGifUrl } from "../utils/commentGif";
+import { GifPicker } from "./GifPicker";
 import { EmptyState, ErrorState } from "./StateViews";
 import "../styles/comment-threads.css";
 
@@ -78,38 +81,81 @@ function CommentBody({ comment, missing }: { comment: ThreadComment; missing: bo
   </>;
 }
 
+function CommentGif({ url, preview = false }: { url: string; preview?: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const [play, setPlay] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) return <p className="film-discussion-gif-status">Không tải được GIF.</p>;
+  if (reduceMotion && !play) return (
+    <button className="film-discussion-action film-discussion-gif-toggle" type="button" onClick={() => setPlay(true)}>
+      {preview ? "Xem trước GIF" : "Xem GIF"}
+    </button>
+  );
+  return <img className="film-discussion-gif" src={url} loading={preview ? "eager" : "lazy"} decoding="async"
+    referrerPolicy="no-referrer" alt={preview ? "GIF đã chọn" : "GIF đính kèm"} onError={() => setFailed(true)} />;
+}
+
 function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
   name: string; avatar?: string | null; target?: Target; onCancel?: () => void;
-  onSubmit: (text: string) => Promise<boolean>; label: string;
+  onSubmit: (text: string, gifUrl?: string) => Promise<boolean>; label: string;
 }) {
   const [draft, setDraft] = useState("");
+  const [attachment, setAttachment] = useState<string>();
+  const [pickingGif, setPickingGif] = useState(false);
   const [posting, setPosting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const gifTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
+  const hasDraft = Boolean(draft.trim() || attachment);
   useEffect(() => { if (target) input.current?.focus(); }, [target]);
+  const closePicker = () => {
+    setPickingGif(false);
+    requestAnimationFrame(() => gifTrigger.current?.focus({ preventScroll: true }));
+  };
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (posting || !draft.trim()) return;
+    if (posting || pickingGif || !hasDraft) return;
     setPosting(true);
-    try { if (await onSubmit(draft.trim())) setDraft(""); }
-    finally { setPosting(false); }
+    try {
+      if (await onSubmit(draft.trim(), attachment)) {
+        setDraft("");
+        setAttachment(undefined);
+      }
+    } finally { setPosting(false); }
   }
-  return <form className="film-discussion-composer" data-reply={target ? "" : undefined} onSubmit={(event) => void send(event)}>
-    <CommentAvatar name={name} src={avatar} />
-    <div>
-      {target && <label htmlFor={inputId} className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
-      <input ref={input} id={inputId} type="text" name={target ? "movie-reply" : "movie-comment"}
-        autoComplete="off" enterKeyHint="send" aria-label={label} placeholder={label}
-        value={draft} onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
-      <div className="film-discussion-composer-actions">
-        {target && <button type="button" className="film-discussion-action" onClick={onCancel}>Hủy</button>}
-        <button type="submit" className="film-discussion-action film-discussion-submit" disabled={posting || !draft.trim()}>
-          <PaperPlaneTiltIcon size={15} aria-hidden />{posting ? "Đang gửi…" : target ? "Trả lời" : "Bình luận"}
-        </button>
+  return <>
+    <form className="film-discussion-composer" data-reply={target ? "" : undefined}
+      data-has-draft={hasDraft ? "" : undefined} onSubmit={(event) => void send(event)}>
+      <CommentAvatar name={name} src={avatar} />
+      <div>
+        {target && <label htmlFor={inputId} className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
+        <div className="film-discussion-gif-row">
+          <input ref={input} id={inputId} type="text" name={target ? "movie-reply" : "movie-comment"}
+            autoComplete="off" enterKeyHint="send" aria-label={label} placeholder={label}
+            value={draft} onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
+          <button ref={gifTrigger} className="film-discussion-action film-discussion-gif-trigger" type="button"
+            aria-label={attachment ? "Đổi GIF" : "Thêm GIF"} aria-haspopup="dialog" aria-expanded={pickingGif}
+            onClick={() => setPickingGif(true)} disabled={posting}>GIF</button>
+        </div>
+        {attachment && <div className="film-discussion-gif-preview">
+          <CommentGif key={attachment} url={attachment} preview />
+          <button className="film-discussion-action" type="button" onClick={() => setAttachment(undefined)} disabled={posting}>Bỏ GIF</button>
+        </div>}
+        <div className="film-discussion-composer-actions">
+          {target && <button type="button" className="film-discussion-action" onClick={onCancel}>Hủy</button>}
+          <button type="submit" className="film-discussion-action film-discussion-submit" disabled={posting || !hasDraft}>
+            <PaperPlaneTiltIcon size={15} aria-hidden />{posting ? "Đang gửi…" : target ? "Trả lời" : "Bình luận"}
+          </button>
+        </div>
       </div>
-    </div>
-  </form>;
+    </form>
+    {pickingGif && <GifPicker onClose={closePicker} onPick={(url) => {
+      const trusted = getTrustedCommentGifUrl(url);
+      if (trusted) setAttachment(trusted);
+      closePicker();
+    }} />}
+  </>;
 }
 
 function CommentEntry({ comment, missing = false, own, react, reply, remove, report }: {
@@ -118,6 +164,7 @@ function CommentEntry({ comment, missing = false, own, react, reply, remove, rep
 }) {
   const name = authorName(comment);
   const stamp = new Date(comment.createdAt);
+  const gifUrl = getTrustedCommentGifUrl(comment.gifUrl);
   const validDate = !Number.isNaN(stamp.getTime());
   return <article className="film-discussion-entry" data-comment-id={comment.id}>
     <CommentAvatar name={name} src={comment.author?.avatarUrl} />
@@ -129,7 +176,8 @@ function CommentEntry({ comment, missing = false, own, react, reply, remove, rep
             {stamp.toLocaleDateString("vi-VN", { day: "numeric", month: "short", ...(stamp.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}
           </time></>}
       </header>
-      <CommentBody comment={comment} missing={missing} />
+      {(comment.content || comment.replyToAuthor || missing) && <CommentBody comment={comment} missing={missing} />}
+      {gifUrl && <CommentGif key={gifUrl} url={gifUrl} />}
       <div className="film-discussion-actions">
         <button type="button" className="film-discussion-action" aria-label={comment.viewerLiked ? "Bỏ thích bình luận" : "Thích bình luận"}
           aria-pressed={!!comment.viewerLiked} onClick={react}>
@@ -255,10 +303,10 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
       showToast(error instanceof Error ? error.message : "Không thể thực hiện thao tác.");
     } finally { if (kind === "like") reactions.current.delete(comment.id); }
   };
-  const publish = async (text: string, id?: string, target?: Target) => {
+  const publish = async (text: string, id?: string, target?: Target, gifUrl?: string) => {
     if (!user) return false;
     try {
-      const added = await postComment(movieSlug, user.id, text, id ?? null, target);
+      const added = await postComment(movieSlug, user.id, text, id ?? null, target, gifUrl);
       if (!added) return false;
       const row = { ...added, author: added.author ?? { id: user.id, displayName: name, username: null, avatarUrl: avatar ?? null } };
       if (id) {
@@ -300,7 +348,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
       <h2 id={rootId}><span className="film-discussion-heading-icon" aria-hidden="true"><ChatCircleIcon size={19} /></span> Bình luận</h2>
       {!user && <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
     </div>
-    {user && <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text) => publish(text)} />}
+    {user && <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text, gifUrl) => publish(text, undefined, undefined, gifUrl)} />}
     {(!roots && !errors[ROOT]) ? <p className="film-discussion-status" role="status">Đang tải bình luận…</p> :
      (!roots && errors[ROOT]) ? <ErrorState message="Không tải được bình luận." onRetry={() => void load(ROOT)} /> :
      (!roots?.items.length) ? <EmptyState icon={<ChatCircleIcon size={23} aria-hidden />} title="Chưa có bình luận"
@@ -331,7 +379,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
                 {!errors[root.id] && thread?.page?.hasMore && <button type="button" disabled={pending[root.id]} className="film-discussion-action film-discussion-toggle"
                   onClick={() => void load(root.id, thread?.page?.cursor)}>Xem thêm phản hồi</button>}
                 {user && thread?.target && <Composer name={name} avatar={avatar} target={thread.target} label={`Trả lời @${thread.target.name}…`}
-                  onSubmit={(text) => publish(text, root.id, thread.target)} onCancel={() => setThreads((prev) => ({
+                  onSubmit={(text, gifUrl) => publish(text, root.id, thread.target, gifUrl)} onCancel={() => setThreads((prev) => ({
                     ...prev, [root.id]: { ...prev[root.id], target: undefined },
                   }))} />}
               </div>}

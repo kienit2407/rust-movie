@@ -214,6 +214,7 @@ export interface MovieComment {
   replyToUserId?: string | null;
   replyToCommentId?: string | null;
   content: string;
+  gifUrl?: string | null;
   likeCount: number;
   replyCount: number;
   createdAt: string;

@@ -163,18 +163,26 @@
 .film-discussion-status { color: var(--thread-secondary); font-size: .78rem; padding: .45rem 0; }
 .film-discussion-composer { padding: .25rem 0 .5rem; }
 .film-discussion-open .film-discussion-composer { --root-avatar: 28px; margin-top: .4rem; }
-.film-discussion-composer input {
-  display: block; width: 100%; min-width: 0; min-height: 44px;
-  border: 0; border-bottom: 1px solid var(--thread-edge); border-radius: 0;
-  padding: .38rem 0; color: var(--thread-text); background: transparent; font-size: 1rem;
+.film-discussion-gif-row {
+  display: flex; align-items: center; gap: .3rem; border-bottom: 1px solid var(--thread-edge);
 }
-.film-discussion-composer input::placeholder { color: var(--thread-secondary); }
-.film-discussion-composer input:focus {
-  outline: none; border-bottom-color: var(--thread-accent);
+.film-discussion-gif-row:focus-within {
+  border-bottom-color: var(--thread-accent);
   box-shadow: 0 1px 0 var(--thread-accent);
 }
+.film-discussion-gif-row input {
+  display: block; flex: 1; min-width: 0; min-height: 44px;
+  border: 0; border-radius: 0; outline: none;
+  padding: .38rem 0; color: var(--thread-text); background: transparent; font-size: 1rem;
+}
+.film-discussion-gif-row input::placeholder { color: var(--thread-secondary); }
+.film-discussion-gif-trigger { flex: none; font-size: .67rem; letter-spacing: .04em; color: var(--thread-accent); }
+.film-discussion-gif-preview { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; margin-block-start: .35rem; }
+.film-discussion-gif { display: block; max-width: min(100%, 240px); max-height: 224px; width: auto; height: auto; margin-top: .35rem; border-radius: .65rem; }
+.film-discussion-gif-status { color: var(--thread-secondary); font-size: .78rem; margin-top: .35rem; }
+.film-discussion-gif-toggle { color: var(--thread-accent); }
 .film-discussion-composer-actions { justify-content: flex-end; margin-top: .3rem; }
-.film-discussion-composer:not([data-reply]):not(:focus-within) input:placeholder-shown + .film-discussion-composer-actions {
+.film-discussion-composer:not([data-reply]):not(:focus-within):not([data-has-draft]) .film-discussion-composer-actions {
   display: none;
 }
 .film-discussion-submit { background: var(--thread-accent); color: #151217; }
