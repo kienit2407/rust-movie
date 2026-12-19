@@ -338,7 +338,7 @@ export default function SettingsPage() {
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               {[platform.os, platform.arch].filter(Boolean).join(" · ")}
             </p>
-            <p className="mt-3 text-sm text-[var(--text-secondary)]">
+            <p className="mt-3 text-sm text-[var(--text-secondary)] [overflow-wrap:anywhere]">
               Gặp lỗi hay có ý tưởng? Gửi đánh giá trực tiếp đến{' '}
               <span className="font-medium text-[var(--text-primary)]">trungkien24072005@gmail.com</span>.
             </p>
