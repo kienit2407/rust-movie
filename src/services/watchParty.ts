@@ -76,7 +76,7 @@ async function read(rpc: string, params: Record<string, unknown>, signal?: Abort
 }
 
 export function createParty(input: { movieSlug: string; movieTitle: string; episodeSlug: string; sourceKey: string; startsAt: string; capacity: PartyCapacity }) {
-  return call<string>("watch_party_create", {
+  return call<string>("watch_party_create_single", {
     p_movie_slug: input.movieSlug, p_movie_title: input.movieTitle, p_episode_slug: input.episodeSlug,
     p_source_key: input.sourceKey, p_starts_at: input.startsAt, p_capacity: input.capacity,
   });
