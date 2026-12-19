@@ -260,6 +260,9 @@ export default function WatchPage() {
           >
             <ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span>
           </Link>
+          {currentEp?.linkM3u8 && <Link
+            to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
+            className="watch-action ml-auto gap-2 px-3">Xem chung</Link>}
         </header>
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">

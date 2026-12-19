@@ -1,7 +1,7 @@
 // App shell: providers, hash-based routing and a full-bleed desktop layout
 // with a floating Apple Liquid Glass top header above the scrolling canvas.
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   HashRouter,
   Navigate,
@@ -39,11 +39,14 @@ import LibraryPage from "./pages/LibraryPage";
 import ProfilePage from "./pages/ProfilePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import SettingsPage from "./pages/SettingsPage";
+import { isPartyCode } from "./services/watchParty";
+
+const WatchPartyPage = lazy(() => import("./pages/WatchPartyPage"));
 
 function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { platform, authModalOpen, commandPaletteOpen } = useApp();
+  const { platform, authModalOpen, commandPaletteOpen, user } = useApp();
   const isMacWebView = platform.os === "macos" && isTauriRuntime();
   const scrollRef = useRef<HTMLElement | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
@@ -56,6 +59,22 @@ function AppShell() {
   }, [christmas]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
+  const theater = isWatchPage || location.pathname.startsWith("/xem-chung/");
+
+  // OAuth currently returns to the origin. Keep a room invitation in this tab.
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const key = "rustmovie:watch-party-return";
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+      sessionStorage.removeItem(key);
+      const { path, time } = JSON.parse(raw) as { path: string; time: number };
+      if (typeof path !== "string" || !Number.isFinite(time) || Date.now() - time > 15 * 60_000 || location.pathname !== "/") return;
+      const code = path.startsWith("/xem-chung/") ? path.slice("/xem-chung/".length) : undefined;
+      if (path === "/xem-chung" || path.startsWith("/xem-chung?") || isPartyCode(code)) navigate(path, { replace: true });
+    } catch { /* Session storage can be blocked by the browser. */ }
+  }, [user, location.pathname, navigate]);
 
   // Scroll the content pane to top on every route change.
   useEffect(() => {
@@ -130,10 +149,10 @@ function AppShell() {
   }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
 
   return (
-    <div data-page-mesh={isWatchPage ? undefined : ""}
+    <div data-page-mesh={theater ? undefined : ""}
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
-      {!isWatchPage && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
-      {!isWatchPage && <AppHeader scrolled={scrolled} />}
+      {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
+      {!theater && <AppHeader scrolled={scrolled} />}
 
       <main
         id="app-scroll-container"
@@ -156,6 +175,7 @@ function AppShell() {
                 <Route path="/tim-kiem" element={<SearchPage />} />
                 <Route path="/phim/:slug" element={<MovieDetailPage />} />
                 <Route path="/xem-phim/:slug" element={<WatchPage />} />
+                <Route path="/xem-chung/:code?" element={<Suspense fallback={<p className="px-6 py-24" role="status">Đang mở cửa rạp…</p>}><WatchPartyPage /></Suspense>} />
                 <Route path="/thu-vien" element={<LibraryPage />} />
                 <Route path="/yeu-thich" element={<Navigate to="/thu-vien" replace />} />
                 <Route path="/lich-su" element={<Navigate to="/thu-vien" replace />} />
@@ -173,14 +193,14 @@ function AppShell() {
       </main>
 
       {christmas && <>
-        <ChristmasAtmosphere theater={isWatchPage} />
+        <ChristmasAtmosphere theater={theater} />
         {location.pathname === "/" && <ChristmasLights placement="header" />}
       </>}
-      {!isWatchPage && <MobileBottomNav />}
+      {!theater && <MobileBottomNav />}
       <CommandPalette />
       <AuthModal />
       <ToastContainer />
-      <BuildVersionNotice canShow={!isWatchPage && !authModalOpen && !commandPaletteOpen} mobileNav={!isWatchPage} />
+      <BuildVersionNotice canShow={!theater && !authModalOpen && !commandPaletteOpen} mobileNav={!theater} />
     </div>
   );
 }

@@ -162,6 +162,11 @@ export default function HomePage() {
           ))}
         </nav>
 
+      <Link to="/xem-chung" className="liquid-glass-card flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 px-4 py-3 text-sm text-white sm:px-6">
+        <span><strong className="mr-2">Xem chung</strong><small className="text-white/65">Đặt suất chiếu riêng cùng bạn bè</small></span>
+        <span aria-hidden>›</span>
+      </Link>
+
       {allFailed ? (
         <ErrorState
           message={t("home.loadError") ?? "Không tải được dữ liệu trang chủ"}

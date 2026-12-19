@@ -133,6 +133,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
     { to: "/kham-pha/list/phim-bo", label: t("desktopNavSeries") },
     { to: "/kham-pha/list/hoat-hinh", label: t("desktopNavAnime") },
     { to: "/kham-pha/list/tv-shows", label: t("desktopNavTvShows") },
+    { to: "/xem-chung", label: "Xem chung" },
   ];
 
   const isNavActive = (to: string) =>

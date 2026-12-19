@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+// Optional test tool only; this module is never bundled into RustMovie.
+const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
+const db = new PGlite();
+const host = "10000000-0000-4000-8000-000000000001";
+const guest = "10000000-0000-4000-8000-000000000002";
+const third = "10000000-0000-4000-8000-000000000003";
+const outsider = "10000000-0000-4000-8000-000000000004";
+const synthetic = [host,guest,third,outsider,...Array.from({ length: 12 }, (_, index) =>
+  "10000000-0000-4000-8000-" + (5 + index).toString().padStart(12, "0"))];
+
+let checks = 0;
+function equal(actual, expected) { assert.deepEqual(actual, expected); checks++; }
+async function rejects(promise, pattern) { await assert.rejects(promise, pattern); checks++; }
+
+try {
+  await db.exec("\
+    create role anon; create role authenticated; create schema auth;\
+    create table auth.users(id uuid primary key);\
+    create table public.profiles(id uuid primary key, display_name text);\
+    create function auth.uid() returns uuid language sql stable as $$\
+      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid\
+    $$;\
+    alter default privileges in schema public grant all on tables to anon, authenticated;\
+    alter default privileges in schema public grant all on sequences to anon, authenticated;\
+    alter default privileges in schema public grant execute on functions to anon, authenticated;\
+    create publication supabase_realtime;");
+
+  const migration = new URL("../supabase/migrations/20261219120000_watch_parties.sql", import.meta.url);
+  await db.exec(await readFile(migration, "utf8"));
+  for (const id of synthetic) await db.query("insert into auth.users values ($1)", [id]);
+  await db.query("insert into public.profiles values ($1,'Chủ phòng'),($2,'Khách mời')", [host,guest]);
+
+  function as(id, fn) {
+    return db.transaction(async (tx) => {
+      await tx.exec(id ? "set local role authenticated" : "set local role anon");
+      if (id) await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [id]);
+      return await fn(tx);
+    });
+  }
+
+  async function rpc(id, name, ...args) {
+    return as(id, async (tx) => {
+      const params = args.map((_, i) => "$" + (i+1)).join(",");
+      return (await tx.query("select public.watch_party_" + name + "(" + params + ") as value", args)).rows[0].value;
+    });
+  }
+
+  const future = () => new Date(Date.now() + 120_000).toISOString();
+  const create = (id, capacity = 2, startsAt = future(), title = "Đêm chiếu", slug = "conan") =>
+    rpc(id, "create", slug, title, "index-0", "1", startsAt, capacity);
+
+  const code = await create(host);
+  assert.match(code, /^[0-9a-f-]{36}$/); checks++;
+  await rejects(create(null), /permission denied/);
+  await rejects(create(host, 4), /watch_party_invalid_capacity/);
+  await rejects(create(host, 2, new Date(Date.now() - 120_000).toISOString()), /watch_party_invalid_time/);
+  await rejects(create(host, 2, future(), "Đêm chiếu", "/xem-phim/?x=1"), /watch_party_invalid_movie/);
+  await rejects(rpc(outsider, "snapshot", code), /watch_party_not_member/);
+  await rejects(rpc(outsider, "snapshot", "00000000-0000-4000-8000-000000000001"), /watch_party_not_member/);
+  await rejects(rpc(outsider, "seat", code, 1), /watch_party_not_member/);
+  await rejects(rpc(outsider, "send", code, "test"), /watch_party_not_member/);
+  await rejects(as(null, tx=>tx.query("select * from public.watch_party_rooms")), /permission denied/);
+  await rejects(as(outsider, tx=>tx.query("select * from public.watch_party_members")), /permission denied/);
+  await rejects(as(outsider, tx=>tx.query("select * from public.watch_party_messages")), /permission denied/);
+  await rejects(as(outsider, tx=>tx.query("select * from public.watch_party_messages_id_seq")), /permission denied/);
+  await rejects(as(outsider, tx=>tx.query("select watch_party_private.display_name($1)", [host])), /permission denied/);
+
+  equal((await as(outsider, tx=>tx.query("select code from public.watch_party_rooms"))).rows, []);
+  equal((await as(host, tx=>tx.query("select code from public.watch_party_rooms"))).rows, [{ code }]);
+  await rejects(as(host, tx=>tx.query("update public.watch_party_rooms set capacity = 10 where code = $1", [code])), /permission denied/);
+  const publish = await db.query("select tablename from pg_publication_tables where pubname = 'supabase_realtime'");
+  equal(publish.rows, [{ tablename: "watch_party_rooms" }]);
+
+  let snapshot = await rpc(host, "snapshot", code);
+  equal(snapshot.members, [{ userId: host, name: "Chủ phòng", seat: null }]);
+  equal(snapshot.capacity, 2);
+  equal(snapshot.sourceKey, "1");
+  equal(snapshot.episodeSlug,"index-0");
+  equal(snapshot.movieSlug,"conan");
+  equal(snapshot.movieTitle,"Đêm chiếu");
+  equal(snapshot.playback, { playing: false, positionSeconds: 0, updatedAt: snapshot.startsAt });
+  equal(new Date(snapshot.serverNow).getTime() < new Date(snapshot.startsAt).getTime(), true);
+  await rejects(rpc(host, "playback", code, true, 5), /watch_party_not_started/);
+
+  snapshot = await rpc(guest, "join", code);
+  equal(snapshot.members.map(x=>x.userId), [host, guest]);
+  equal((await rpc(guest, "join", code)).members.length, 2);
+  await rejects(rpc(third, "join", code), /watch_party_full/);
+  await rejects(rpc(guest, "seat", code, 3), /watch_party_invalid_seat/);
+  await rpc(host, "seat", code, 1);
+  await rejects(rpc(guest, "seat", code, 1), /watch_party_seat_taken/);
+  await rpc(guest, "seat", code, 2);
+  await rejects(rpc(host, "seat", code, 2), /watch_party_seat_taken/);
+  equal((await rpc(host, "snapshot", code)).members.map(x=>x.seat), [1,2]);
+  const revBefore = (await as(host, tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[code]))).rows[0].revision;
+  await rejects(rpc(guest, "send", code, " "), /watch_party_invalid_message/);
+  await rejects(rpc(guest, "send", code, "a".repeat(281)), /watch_party_invalid_message/);
+  await rejects(rpc(guest, "send", code, "test\nnext"), /watch_party_invalid_message/);
+  snapshot = await rpc(guest, "send", code, " Hay quá! ");
+  equal(snapshot.messages[0].body, "Hay quá!");
+  equal(snapshot.messages[0].name, "Khách mời");
+  equal(typeof snapshot.messages[0].id, "string");
+  equal((await rpc(host, "snapshot", code)).messages[0].body, "Hay quá!");
+  await rejects(rpc(guest, "send", code, "Spam"), /watch_party_chat_rate/);
+  const revAfter = (await as(host,tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[code]))).rows[0].revision;
+  equal(BigInt(revAfter) > BigInt(revBefore), true);
+
+  // Simulate reaching showtime in the fixture without waiting two minutes.
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '20 seconds' where code = $1", [code]);
+  snapshot = await rpc(guest, "snapshot", code);
+  equal(snapshot.playback, { playing: true, positionSeconds: 0, updatedAt: snapshot.startsAt });
+  await rejects(rpc(guest, "playback", code, false, 700), /watch_party_not_host/);
+  await rejects(rpc(host, "playback", code, false, -1), /watch_party_invalid_position/);
+  await rejects(rpc(host, "playback", code, true, "NaN"), /watch_party_invalid_position/);
+  snapshot = await rpc(host, "playback", code, false, 90.5);
+  equal(snapshot.playback.playing, false);
+  equal(snapshot.playback.positionSeconds, 90.5);
+  equal((await rpc(guest, "snapshot", code)).playback, snapshot.playback);
+
+  await rpc(guest, "leave", code);
+  equal((await rpc(host, "snapshot", code)).members.length, 1);
+  await rejects(rpc(guest, "snapshot", code), /watch_party_not_member/);
+  equal((await as(guest, tx=>tx.query("select code from public.watch_party_rooms"))).rows, []);
+  await db.query("update public.watch_party_messages set created_at = clock_timestamp() where room_code = $1 and user_id = $2", [code, guest]);
+  await rpc(guest, "join", code);
+  await rejects(rpc(guest, "send", code, "Still rate-limited after rejoin"), /watch_party_chat_rate/);
+  await rpc(guest, "leave", code);
+  equal((await rpc(third, "join", code)).members.length, 2);
+  equal((await rpc(third, "seat", code, 2)).members.map(x=>x.seat), [1,2]);
+
+  // Test bounded history with a seeded backlog and normal guest send.
+  await db.query("insert into public.watch_party_messages(room_code,user_id,author_name,body,created_at) select $1,$2,'Khách',concat('Đoạn ',g),clock_timestamp() - interval '1 minute' from generate_series(1,90) g",[code, third]);
+  const history = (await rpc(third, "send", code, "Gần nhất")).messages;
+  equal(history.length, 40);
+  equal(history.at(-1).body, "Gần nhất");
+  equal(Number((await db.query("select count(*) from public.watch_party_messages where room_code = $1", [code])).rows[0].count), 80);
+  await rpc(host, "leave", code);
+  await rejects(rpc(third, "snapshot", code), /watch_party_closed/);
+  await rejects(rpc(guest, "join", code), /watch_party_closed/);
+
+  // Accepted capacities and bounds under distinct test identities.
+  const room3 = await create(host, 3);
+  await rpc(guest, "join", room3);
+  await rpc(third, "join", room3);
+  equal((await rpc(third, "seat", room3, 3)).capacity, 3);
+  await rejects(rpc(outsider, "join", room3), /watch_party_full/);
+  const room10 = await create(host, 10);
+  for (const id of synthetic.slice(1,10)) await rpc(id, "join", room10);
+  equal((await rpc(synthetic[9], "seat", room10, 10)).members.length, 10);
+  await rejects(rpc(synthetic[10], "join", room10), /watch_party_full/);
+  await rejects(rpc(host, "seat", room10, 11), /watch_party_invalid_seat/);
+
+  for (let i = 0; i < 12; i++) {
+    const limited = await create(outsider, 2);
+    await rpc(outsider, "leave", limited);
+  }
+  await rejects(create(outsider, 2), /watch_party_room_limit/);
+
+  console.log("Watch party SQL: " + checks + " assertions passed.");
+} finally {
+  await db.close();
+}
