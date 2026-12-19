@@ -64,6 +64,7 @@ test("shows committed release notes for an untagged preview without relabeling a
   git("init", "-q");
   git("config", "user.name", "Fixture");
   git("config", "user.email", "fixture@example.test");
+  git("remote", "add", "origin", "https://github.com/fixture/rust.git");
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ version: "1.0.6" }));
   writeFileSync(join(cwd, "CHANGELOG.md"), "# Notes\n## [Unreleased]\n- New design\n## [1.0.6]\n- Published package");
   git("add", "package.json", "CHANGELOG.md");
@@ -72,6 +73,7 @@ test("shows committed release notes for an untagged preview without relabeling a
   writeFileSync(join(cwd, "CHANGELOG.md"), "## [Unreleased]\n- Edited but not committed");
   assert.equal(getBuildVersion(cwd, {}).label, `v1.0.6 · ${sha.slice(0, 7)}`);
   assert.deepEqual(getBuildVersion(cwd, {}).notes, ["New design"]);
+  assert.equal(getBuildVersion(cwd, {}).url, `https://github.com/fixture/rust/commit/${sha}`);
   assert.equal(getBuildVersion(cwd, { RUSTMOVIE_LOCAL_BUILD: "1" }).url, null);
   git("tag", "v1.0.6");
   assert.equal(getBuildVersion(cwd, {}).label, "v1.0.6");
