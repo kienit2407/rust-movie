@@ -43,9 +43,21 @@ export function getBuildVersion(cwd = process.cwd(), env = process.env) {
     ? env.VERCEL_DEPLOYMENT_ID : undefined;
 
   const tag = git("tag", "--points-at", sha, "--sort=-version:refname").split("\n").find((line) => TAG.test(line));
-  const label = tag || sha.slice(0, 7);
+  const shortSha = sha.slice(0, 7);
+  const changelogText = localSha ? git("show", `${sha}:CHANGELOG.md`) : "";
+  const unreleased = tag ? [] : matchingChangelog(changelogText, "Unreleased");
+  let packageVersion = "";
+  if (unreleased.length) {
+    try {
+      const version = `v${JSON.parse(git("show", `${sha}:package.json`)).version}`;
+      if (TAG.test(version)) packageVersion = version;
+    } catch {
+      // A detached source bundle need not provide package metadata.
+    }
+  }
+  const label = tag || (packageVersion ? `${packageVersion} · ${shortSha}` : shortSha);
   const base = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", tag ? `${sha}^` : sha);
-  const changelog = localSha ? matchingChangelog(git("show", `${sha}:CHANGELOG.md`), label) : [];
+  const changelog = unreleased.length ? unreleased : matchingChangelog(changelogText, tag || shortSha);
   const annotation = tag && git("cat-file", "-t", `refs/tags/${tag}`) === "tag"
     ? bullets(git("for-each-ref", "--format=%(contents)", `refs/tags/${tag}`)) : [];
   const previous = env.VERCEL === "1" ? env.VERCEL_GIT_PREVIOUS_SHA : undefined;

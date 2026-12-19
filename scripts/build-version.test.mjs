@@ -56,3 +56,23 @@ test("no-Git Vercel uses only its own valid Git metadata; offline non-Git stays 
   });
   assert.equal(getBuildVersion(cwd, { ...vercel, VERCEL_GIT_COMMIT_MESSAGE: "" }), null);
 });
+
+test("shows committed release notes for an untagged preview without relabeling a published version", ({ onTestFinished }) => {
+  const cwd = mkdtempSync(join(tmpdir(), "rust-preview-notes-"));
+  onTestFinished(() => rmSync(cwd, { force: true, recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  git("init", "-q");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.test");
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ version: "1.0.6" }));
+  writeFileSync(join(cwd, "CHANGELOG.md"), "# Notes\n## [Unreleased]\n- New design\n## [1.0.6]\n- Published package");
+  git("add", "package.json", "CHANGELOG.md");
+  git("commit", "-qm", "Write release notes");
+  const sha = git("rev-parse", "HEAD");
+  writeFileSync(join(cwd, "CHANGELOG.md"), "## [Unreleased]\n- Edited but not committed");
+  assert.equal(getBuildVersion(cwd, {}).label, `v1.0.6 · ${sha.slice(0, 7)}`);
+  assert.deepEqual(getBuildVersion(cwd, {}).notes, ["New design"]);
+  git("tag", "v1.0.6");
+  assert.equal(getBuildVersion(cwd, {}).label, "v1.0.6");
+  assert.deepEqual(getBuildVersion(cwd, {}).notes, ["Published package"]);
+});
