@@ -3,7 +3,7 @@ import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { motion, AnimatePresence } from 'motion/react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
 import '../styles/hero-spotlight.css';
 
@@ -97,21 +97,25 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const goTo = useCallback((i: number) => setIndex(i), []);
 
   // Drag with mouse / swipe with touch to move between hero movies.
-  const dragRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
   const SWIPE_MIN = 60;
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    dragRef.current = { x: e.clientX, y: e.clientY, active: true };
+    swipedRef.current = false;
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    dragRef.current = { x: e.clientX, y: e.clientY };
   }, []);
   const onPointerUp = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
       const d = dragRef.current;
       dragRef.current = null;
-      if (!d || !d.active || total <= 1) return;
+      if (!d) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
-      setIndex((i) => (i + (dx < 0 ? 1 : -1) + total) % total);
+      swipedRef.current = true;
+      if (total > 1) setIndex((i) => (i + (dx < 0 ? 1 : -1) + total) % total);
     },
     [total],
   );
@@ -124,6 +128,10 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   }
 
   const favorited = isFavorite(movie.slug);
+  const providerBackdrop = movie.thumbUrl || movie.posterUrl;
+  const backdropSrc = movie.slug === 'dem-nhac-pop-lich-su'
+    ? 'https://image.tmdb.org/t/p/original/2YAsgcRDuISJbp2Fum9wvMCkLZe.jpg'
+    : providerBackdrop;
 
   return (
     <section
@@ -135,7 +143,28 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       onPointerCancel={onPointerCancel}
       aria-roledescription="carousel"
     >
-      <HeroArtwork key={movie.slug} thumbnail={movie.thumbUrl} poster={movie.posterUrl} />
+      {/* Backdrop crossfade + ultra-light Ken Burns (scale 1.0 → 1.04, GPU only) */}
+      <AnimatePresence>
+        <motion.img
+          key={movie.slug}
+          src={backdropSrc}
+          onError={(event) => {
+            const image = event.currentTarget;
+            if (!providerBackdrop || image.getAttribute('src') === providerBackdrop) return;
+            image.src = providerBackdrop;
+          }}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover object-[center_22%] will-change-transform"
+          initial={{ opacity: 0, scale: 1 }}
+          animate={{ opacity: 1, scale: 1.04 }}
+          exit={{ opacity: 0 }}
+          transition={{
+            opacity: { duration: 0.6, ease: 'easeOut' },
+            scale: { duration: 8.5, ease: 'linear' },
+          }}
+        />
+      </AnimatePresence>
 
       {/* Two-layer cinematic gradient: dark left for text legibility +
           seamless melt into the page background at the bottom edge. */}
@@ -147,8 +176,18 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
         }}
       />
 
+      <Link
+        to={`/phim/${movie.slug}`}
+        aria-label={`Thông tin chi tiết: ${movie.name}`}
+        className="hero-spotlight-link absolute inset-0 z-[1]"
+        draggable={false}
+        onClick={(event) => {
+          if (event.detail !== 0 && swipedRef.current) event.preventDefault();
+        }}
+      />
+
       {/* Content */}
-      <div className="relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-start px-5 pb-24 pt-24 sm:px-8 lg:items-center lg:px-10 lg:pb-16">
+      <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-start px-5 pb-24 pt-24 sm:px-8 lg:items-center lg:px-10 lg:pb-16">
         <motion.div
           key={movie.slug}
           className="w-full max-w-[620px]"
@@ -237,7 +276,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
       {/* Slim slide indicators — no thumbnail row, no hint text */}
       {total > 1 && (
-        <div className="absolute inset-x-0 bottom-8 z-20 flex items-center justify-center gap-2 px-6 lg:bottom-10">
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex items-center justify-center gap-2 px-6 lg:bottom-10">
           {movies.slice(0, 10).map((item, i) => (
             <button
               key={item.slug}
@@ -255,82 +294,3 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 }
 
 export default HeroSpotlight;
-type Artwork = { src: string; width: number; height: number };
-type Frame = { width: number; height: number };
-
-function useArtwork(src: string) {
-  const [candidate, setCandidate] = useState<Artwork | null>();
-  useEffect(() => {
-    if (!src) return;
-    const image = new Image();
-    image.onload = () => setCandidate({
-      src,
-      width: image.naturalWidth,
-      height: image.naturalHeight,
-    });
-    image.onerror = () => setCandidate(null);
-    image.src = src;
-    return () => {
-      image.onload = null;
-      image.onerror = null;
-    };
-  }, [src]);
-  return src && (candidate === null || candidate?.src === src) ? candidate : undefined;
-}
-
-function fillsFrame(artwork: Artwork, frame: Frame) {
-  return frame.width > 0 && frame.height > 0 &&
-    artwork.width / artwork.height >= 1.3 &&
-    artwork.width >= frame.width && artwork.height >= frame.height;
-}
-
-function HeroArtwork({ thumbnail, poster }: { thumbnail: string; poster: string }) {
-  const frameRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<Frame>({ width: 0, height: 0 });
-  useEffect(() => {
-    const host = frameRef.current;
-    if (!host) return;
-    const measure = () => setFrame({ width: host.clientWidth, height: host.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, []);
-
-  const primaryUrl = thumbnail || poster;
-  const primary = useArtwork(primaryUrl);
-  const alternateUrl = primaryUrl !== poster && (primary === null ||
-    (primary && (primary.width / primary.height < 1.3 || (frame.width >= 640 && !fillsFrame(primary, frame)))))
-    ? poster : '';
-  const alternate = useArtwork(alternateUrl);
-
-  // An oversized hero frame doesn't make a small provider image sharper.
-  // Favor real full-size art; otherwise keep a readable, unscaled inset.
-  const coverage = (asset: Artwork) => Math.min(asset.width / Math.max(1, frame.width), asset.height / Math.max(1, frame.height));
-  const alternateIsBetter = alternate && (!primary ||
-    (alternate.width / alternate.height >= 1.3 &&
-     (primary.width / primary.height < 1.3 || coverage(alternate) > coverage(primary))));
-  const artwork = alternateIsBetter ? alternate : primary;
-  const placement = artwork && fillsFrame(artwork, frame) ? 'cover' : 'native';
-
-  return (
-    <div ref={frameRef} className="hero-spotlight-art" aria-hidden>
-      <AnimatePresence initial={false}>
-        {artwork && <motion.img
-          key={artwork.src}
-          className="hero-spotlight-art-image"
-          data-placement={placement}
-          src={artwork.src}
-          width={artwork.width}
-          height={artwork.height}
-          alt=""
-          draggable={false}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ opacity: { duration: 0.25 } }}
-        />}
-      </AnimatePresence>
-    </div>
-  );
-}
