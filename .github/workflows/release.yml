@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag to release, e.g. v1.0.1 (optional)"
-        required: false
+        description: "Existing v-tag to release, e.g. v1.0.7"
+        required: true
         type: string
 
 permissions:
@@ -24,19 +24,23 @@ jobs:
     runs-on: macos-latest
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
+      VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag || github.ref }}
           fetch-depth: 0
 
       - name: Resolve version
         id: ver
         shell: bash
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.release_tag || github.ref_name }}"
           TAG="${TAG#refs/tags/}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           VERSION="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -114,11 +118,13 @@ jobs:
     name: Windows (x64)
     runs-on: windows-latest
     env:
+      VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag || github.ref }}
           fetch-depth: 0
 
       - name: Install Rust toolchain
@@ -164,6 +170,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -174,10 +182,17 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           TAG="${TAG#refs/tags/}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          NOTES_FILE="$(mktemp)"
+          awk -v heading="## [${TAG#v}]" '
+            $0 == heading { section=1; next }
+            section && /^## / { exit }
+            section && /^- / { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
           cd release-files
           sha256sum * > SHA256SUMS.txt
           ls -lh
@@ -200,9 +215,10 @@ jobs:
           EOF
           )
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" * --clobber
-            gh release edit "$TAG" --notes "$BODY" --draft=false
-          else
-            gh release create "$TAG" * --title "Rust Movie ${TAG}" --notes "$BODY"
+          if [ -s "$NOTES_FILE" ]; then
+            printf '\n\n### Thay đổi trong bản này\n\n' >> "$NOTES_FILE.body"
+            cat "$NOTES_FILE" >> "$NOTES_FILE.body"
+            BODY="$BODY$(cat "$NOTES_FILE.body")"
           fi
+          # Never overwrite a release; a tag uniquely names one public build.
+          gh release create "$TAG" * --verify-tag --title "Rust Movie ${TAG}" --notes "$BODY"

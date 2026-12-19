@@ -1,6 +1,6 @@
 # Thay đổi của Rust Movie
 
-## [Unreleased]
+## [1.0.7]
 
 - Giao diện mới: banner giữ khung rộng và chuyển phim mượt, nền đổi màu theo poster, nút kính mờ và bố cục mobile gọn hơn.
 - Card phim hiển thị nguồn Vietsub, Thuyết minh hoặc Lồng tiếng và số tập mới nhất; trang chi tiết chọn nguồn bằng poster phim.

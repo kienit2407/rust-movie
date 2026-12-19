@@ -14,7 +14,7 @@
 
 ## Screenshots
 
-Preview of the new cinematic interface, captured in Chrome from the local web build. These screenshots do not represent the published v1.0.6 installers. The watch screen uses a local sample clip. See the [changelog](CHANGELOG.md) for what changed.
+Cinematic interface introduced in v1.0.7, captured in Chrome. The watch screen uses a local sample clip. See the [changelog](CHANGELOG.md) for what changed.
 
 | Desktop Home | Top 10 & Discovery |
 | --- | --- |

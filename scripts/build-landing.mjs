@@ -1,6 +1,6 @@
 // Build landing page tĩnh tại docs/: inject domain web app từ .env (VITE_WEB_APP_URL).
 // Đổi domain = sửa VITE_WEB_APP_URL trong .env rồi chạy: npm run build:landing
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -11,8 +11,10 @@ function loadEnv() {
   if (process.env.VITE_WEB_APP_URL) {
     return { VITE_WEB_APP_URL: process.env.VITE_WEB_APP_URL };
   }
+  const file = join(root, ".env");
+  if (!existsSync(file)) return {};
   return Object.fromEntries(
-    readFileSync(join(root, ".env"), "utf8")
+    readFileSync(file, "utf8")
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("#"))
