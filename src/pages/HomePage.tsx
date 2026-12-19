@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
 import { getLatestMovies, getMoviesByFilter } from "../services/tauriApi";
 import type { MovieListResponse, MovieSummary } from "../types/movie";
 import { HeroSpotlight } from "../components/HeroSpotlight";
-import { RecentComments } from "../components/RecentComments";
+import { CommunityBoard } from "../components/CommunityBoard";
 import {
   HorizontalRail,
   MovieCardPortrait,
@@ -287,7 +287,7 @@ export default function HomePage() {
           </section>
         </>
       )}
-        <RecentComments />
+        <CommunityBoard />
       </div>
     </div>
   );

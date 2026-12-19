@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { Mail } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { GlassSelect } from './GlassSelect';
 import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';
 import { FEEDBACK_EMAIL, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
 
@@ -16,7 +17,7 @@ export default function AppFooter(): JSX.Element {
 
   return (
     <footer className="mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]">
-      <div className="mx-auto flex max-w-[1680px] flex-col gap-5 px-5 py-10 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[1680px] flex-col gap-4 px-5 pt-6 pb-20 sm:px-8 md:gap-5 md:py-10 lg:px-10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
           <div className="flex items-center gap-2.5">
             <img src="/app-icon.png" alt="" width={22} height={22} className="rounded-md opacity-80" />
@@ -24,27 +25,19 @@ export default function AppFooter(): JSX.Element {
             <span className="text-xs text-[var(--text-muted)]">·KKPhim</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <label className="sr-only" htmlFor="footer-lang">
-              Ngôn ngữ
-            </label>
-            <select
-              id="footer-lang"
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-xs md:gap-x-4 md:gap-y-2">
+            <GlassSelect
               value={locale}
-              onChange={(e) => setLocale(e.target.value as LocaleCode)}
-              className="rounded-md bg-transparent px-1.5 py-1 text-xs text-[var(--text-secondary)] outline-none transition hover:text-[var(--text-primary)]"
-            >
-              {SUPPORTED_LOCALES.map((code) => (
-                <option key={code.code} value={code.code}>
-                  {code.code.toUpperCase()}
-                </option>
-              ))}
-            </select>
+              ariaLabel={`Ngôn ngữ: ${locale.toUpperCase()}`}
+              options={SUPPORTED_LOCALES.map(({ code }) => ({ value: code, label: code.toUpperCase() }))}
+              onChange={(value) => setLocale(value as LocaleCode)}
+              className="[&>button]:h-11 [&>button]:rounded-md [&>button]:px-2 [&>button]:text-xs md:[@media(pointer:fine)]:[&>button]:h-8"
+            />
 
             <button
               type="button"
               onClick={() => void openExternalUrl(GITHUB_URL)}
-              className="text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+              className="min-h-11 min-w-11 md:[@media(pointer:fine)]:min-h-0 md:[@media(pointer:fine)]:min-w-0 text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
             >
               GitHub
             </button>
@@ -53,7 +46,7 @@ export default function AppFooter(): JSX.Element {
               type="button"
               title={`Gửi góp ý qua Gmail tới ${FEEDBACK_EMAIL}`}
               onClick={() => void openFeedbackGmail()}
-              className="inline-flex items-center gap-1.5 text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-11 items-center gap-1.5 md:[@media(pointer:fine)]:min-h-0 text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
             >
               <Mail size={13} aria-hidden="true" />
               Góp ý
@@ -71,7 +64,7 @@ export default function AppFooter(): JSX.Element {
                   showToast('Không sao chép được email.', 'error');
                 }
               }}
-              className="max-w-full truncate text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+              className="min-h-11 max-w-full truncate md:[@media(pointer:fine)]:min-h-0 text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
             >
               {FEEDBACK_EMAIL}
             </button>

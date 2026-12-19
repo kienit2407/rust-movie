@@ -266,9 +266,9 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
           />
         )}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/85 to-transparent" />
-        <div className="absolute inset-x-2 bottom-2 flex min-w-0 flex-col gap-1">
-          <CatalogBadges lang={movie.lang} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} layout="stack" />
+        <div className="absolute inset-x-[5px] bottom-[5px] flex min-w-0 flex-col gap-1">
           <span className="truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>{movie.name}</span>
+          <CatalogBadges lang={movie.lang} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} layout="stack" />
         </div>
       </div>
     </Link>

@@ -15,9 +15,9 @@ export function MobileBackButton() {
       onClick={() => navigate(-1)}
       aria-label="Quay lại"
       title="Quay lại"
-      className="liquid-glass-pill inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-white"
+      className="liquid-glass-pill inline-flex size-11 shrink-0 md:[@media(pointer:fine)]:size-9 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-white"
     >
-      <ChevronLeft className="h-5 w-5" />
+      <ChevronLeft className="size-4 md:size-5" />
     </button>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { normalizePlaybackSeekSeconds, PLAYBACK_SEEK_STEPS } from '../utils/playbackSeek';
 import { MobileBackButton } from '../components/MobileBackButton';
+import { GlassSelect } from '../components/GlassSelect';
 import { SUPPORTED_LOCALES, useI18n } from '../i18n';
 import {
   clearApiCache,
@@ -74,34 +75,22 @@ function Toggle({ checked, label, onChange }: { checked: boolean; label: string;
   );
 }
 
-function Select({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string;
-  label?: string;
+function PlaybackSelect({ label, value, options, onChange }: {
+  label: string;
   value: string;
   options: readonly string[];
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
 }) {
+  const selected = options.includes(value) ? value : options[0];
+  const currentLabel = selected === "auto" ? "Tự động" : selected;
   return (
-    <select
-      id={id}
-      aria-label={label}
-      name={id}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="min-h-11 max-w-full rounded-lg border border-white/15 bg-[var(--bg-elevated)] px-2.5 sm:[@media(pointer:fine)]:min-h-9 sm:px-3 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
-    >
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
+    <GlassSelect
+      ariaLabel={`${label}: ${currentLabel}`}
+      value={selected}
+      options={options.map((option) => ({ value: option, label: option === "auto" ? "Tự động" : option }))}
+      onChange={onChange}
+      className="w-28 max-w-full [&>button]:h-11 [&>button]:w-full [&>button]:px-2.5 sm:[@media(pointer:fine)]:[&>button]:h-10"
+    />
   );
 }
 
@@ -199,10 +188,10 @@ export default function SettingsPage() {
           />
           <Row
             label="Chất lượng mặc định"
-            hint="Độ phân giải ưu tiên khi phát."
+            hint="Chỉ áp dụng cho nguồn HLS có nhiều độ phân giải."
             control={
-              <Select
-                id="default-quality"
+              <PlaybackSelect
+                label="Chất lượng mặc định"
                 value={settings.defaultQuality ?? 'auto'}
                 options={QUALITY_OPTIONS}
                 onChange={(v) => void updateSettings({ defaultQuality: v })}
@@ -211,10 +200,10 @@ export default function SettingsPage() {
           />
           <Row
             label="Tốc độ phát mặc định"
-            hint="Tốc độ áp dụng cho mọi phim."
+            hint="Tốc độ khi phát bằng trình phát RustMovie."
             control={
-              <Select
-                id="playback-speed"
+              <PlaybackSelect
+                label="Tốc độ phát mặc định"
                 value={`${settings.playbackSpeed}x`}
                 options={SPEED_OPTIONS}
                 onChange={(v) => void updateSettings({ playbackSpeed: parseFloat(v) })}
@@ -225,8 +214,7 @@ export default function SettingsPage() {
             label="Bước tua"
             hint="Dùng cho phím mũi tên, J/L và chạm hai lần lên video."
             control={
-              <Select
-                id="playback-seek-step"
+              <PlaybackSelect
                 label="Bước tua"
                 value={`${settings.playbackSeekSeconds} giây`}
                 options={PLAYBACK_SEEK_STEPS.map((seconds) => `${seconds} giây`)}

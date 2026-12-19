@@ -2,7 +2,7 @@
 // hero banners, with taxonomy popovers, quick search, account & window controls.
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion, type HTMLMotionProps } from "motion/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -34,6 +34,11 @@ import {
   windowToggleMaximize,
 } from "../services/tauriApi";
 
+function HeaderPresenceLayer(props: HTMLMotionProps<"div">) {
+  const present = useIsPresent();
+  return <motion.div {...props} inert={!present} aria-hidden={!present || undefined} />;
+}
+
 type DropdownKey = "genres" | "countries" | null;
 
 export interface AppHeaderProps {
@@ -41,6 +46,11 @@ export interface AppHeaderProps {
 }
 
 export function AppHeader({ scrolled }: AppHeaderProps) {
+  const reducedMotion = useReducedMotion();
+  const menuTransition = { duration: reducedMotion ? 0 : 0.28, ease: [0.17, 0.8, 0.17, 1] as [number, number, number, number] };
+  const taxonomyInitial = reducedMotion ? false : { opacity: 0, y: -17, scale: 0.965 };
+  const taxonomyExit = { opacity: 0, y: reducedMotion ? 0 : -10, scale: reducedMotion ? 1 : 0.985, transition: { duration: reducedMotion ? 0 : 0.2 } };
+
   const {
     platform,
     genres,
@@ -60,6 +70,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
   const [maximized, setMaximized] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const genresBtnRef = useRef<HTMLButtonElement | null>(null);
   const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
   const isMacDesktop = isTauriRuntime() && platform.os === "macos";
   const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
@@ -84,7 +96,10 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDropdown(null);
+      if (e.key === "Escape") {
+        setDropdown(null);
+        (dropdown === "genres" ? genresBtnRef : countriesBtnRef).current?.focus();
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKey);
@@ -93,6 +108,17 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
       document.removeEventListener("keydown", onKey);
     };
   }, [dropdown]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || commandPaletteOpen) return;
+      setMobileMenuOpen(false);
+      mobileMenuButtonRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen, commandPaletteOpen]);
 
   useEffect(() => {
     setDropdown(null);
@@ -152,7 +178,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
               aria-hidden="true"
               className="h-8 w-8 rounded-lg shadow-md"
             />
-            <span className="font-display text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+            <span className="max-[359px]:hidden font-display text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
               Rust Movie
             </span>
           </Link>
@@ -213,6 +239,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
               <div className="relative">
                 <button
                   type="button"
+                  ref={genresBtnRef}
                   aria-label={t("desktopNavGenres")}
                   aria-expanded={dropdown === "genres"}
                   onClick={() =>
@@ -236,11 +263,12 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 </button>
                 <AnimatePresence>
                   {dropdown === "genres" && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    <HeaderPresenceLayer
+                      initial={taxonomyInitial}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                      transition={{ type: "spring", stiffness: 480, damping: 34 }}
+                      exit={taxonomyExit}
+                      transition={menuTransition}
+                      data-overlay-motion="taxonomy"
                       className="liquid-glass absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
                     >
                       {genres.length === 0 ? (
@@ -260,7 +288,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                           ))}
                         </div>
                       )}
-                    </motion.div>
+                    </HeaderPresenceLayer>
                   )}
                 </AnimatePresence>
               </div>
@@ -293,11 +321,12 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 </button>
                 <AnimatePresence>
                   {dropdown === "countries" && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    <HeaderPresenceLayer
+                      initial={taxonomyInitial}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                      transition={{ type: "spring", stiffness: 480, damping: 34 }}
+                      exit={taxonomyExit}
+                      transition={menuTransition}
+                      data-overlay-motion="taxonomy"
                       style={
                         countriesBtnRef.current
                           ? {
@@ -332,7 +361,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                           ))}
                         </div>
                       )}
-                    </motion.div>
+                    </HeaderPresenceLayer>
                   )}
                 </AnimatePresence>
               </div>
@@ -431,6 +460,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           {/* Compact / Mobile menu toggle */}
           <button
             type="button"
+            ref={mobileMenuButtonRef}
+            aria-controls="app-mobile-menu"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileMenuOpen}
@@ -473,11 +504,13 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
       {/* Mobile Liquid Glass Navigation Sheet */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+          <HeaderPresenceLayer
+            initial={reducedMotion ? false : { opacity: 0, x: 24, y: -16, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+            exit={{ opacity: 0, x: reducedMotion ? 0 : 16, y: reducedMotion ? 0 : -10, transition: { duration: reducedMotion ? 0 : 0.2 } }}
+            transition={menuTransition}
+            data-overlay-motion="navigation"
+            id="app-mobile-menu"
             className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 xl:hidden"
           >
             <nav className="space-y-1">
@@ -499,6 +532,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
               <div>
                 <button
                   type="button"
+                  aria-expanded={mobileSection === "genres"}
                   onClick={() =>
                     setMobileSection(mobileSection === "genres" ? null : "genres")
                   }
@@ -512,7 +546,16 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                     className={`transition-transform ${mobileSection === "genres" ? "rotate-180" : ""}`}
                   />
                 </button>
+                <AnimatePresence initial={false}>
                 {mobileSection === "genres" && (
+                  <HeaderPresenceLayer
+                    initial={reducedMotion ? false : { opacity: 0, height: 0, y: -6 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={{ opacity: 0, height: 0, y: reducedMotion ? 0 : -6 }}
+                    transition={menuTransition}
+                    data-overlay-motion="accordion"
+                    className="overflow-hidden"
+                  >
                   <div className="mt-1 grid grid-cols-2 gap-1 px-2 pb-2">
                     {genres.map((g) => (
                       <Link
@@ -524,13 +567,16 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                       </Link>
                     ))}
                   </div>
+                  </HeaderPresenceLayer>
                 )}
+                </AnimatePresence>
               </div>
 
               {/* Mobile Countries accordion */}
               <div>
                 <button
                   type="button"
+                  aria-expanded={mobileSection === "countries"}
                   onClick={() =>
                     setMobileSection(mobileSection === "countries" ? null : "countries")
                   }
@@ -544,7 +590,16 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                     className={`transition-transform ${mobileSection === "countries" ? "rotate-180" : ""}`}
                   />
                 </button>
+                <AnimatePresence initial={false}>
                 {mobileSection === "countries" && (
+                  <HeaderPresenceLayer
+                    initial={reducedMotion ? false : { opacity: 0, height: 0, y: -6 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={{ opacity: 0, height: 0, y: reducedMotion ? 0 : -6 }}
+                    transition={menuTransition}
+                    data-overlay-motion="accordion"
+                    className="overflow-hidden"
+                  >
                   <div className="mt-1 grid grid-cols-2 gap-1 px-2 pb-2">
                     {countries.map((c) => (
                       <Link
@@ -556,7 +611,9 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                       </Link>
                     ))}
                   </div>
+                  </HeaderPresenceLayer>
                 )}
+                </AnimatePresence>
               </div>
             </nav>
 
@@ -583,7 +640,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 <span>{t("desktopSettings")}</span>
               </Link>
             </div>
-          </motion.div>
+          </HeaderPresenceLayer>
         )}
       </AnimatePresence>
     </header>

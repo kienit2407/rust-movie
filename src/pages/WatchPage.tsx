@@ -14,6 +14,7 @@ import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
 import { EpisodePicker } from "../components/EpisodePicker";
 import { SourcePicker } from "../components/SourcePicker";
+import { CatalogPosterThumbnail } from "../components/CatalogBadges";
 import { FilmAmbient } from "../components/FilmAmbient";
 import "../styles/watch-film-theme.css";
 import { episodeNumber } from "../utils/episodeGroups";
@@ -336,7 +337,8 @@ export default function WatchPage() {
                 {recommendations.map((m) => (
                   <Link key={m.slug} to={`/phim/${m.slug}`} replace
                     className="group flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.06]">
-                    {m.posterUrl && <img src={m.posterUrl} alt="" loading="lazy" className="h-16 w-11 shrink-0 rounded object-cover" />}
+                    <CatalogPosterThumbnail src={m.posterUrl || m.thumbUrl} lang={m.lang}
+                      episodeCurrent={m.episodeCurrent} movieType={m.movieType} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{m.name}</p>
                       {m.year != null && <p className="mt-1 text-xs text-[var(--text-secondary)]">{m.year}</p>}

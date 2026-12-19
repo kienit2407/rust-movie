@@ -239,7 +239,7 @@ export default function MovieDetailPage() {
           <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
             <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-motion-item data-detail-poster>
               <img src={movie.posterUrl || movie.thumbUrl} alt={movie.name} className="h-full w-full object-cover" />
-              <CatalogBadges lang={posterFormats} movieType={movie.movieType} layout="poster" />
+              <CatalogBadges lang={posterFormats} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} />
             </div>
 
             <div data-motion-group="panel" className="min-w-0 flex-1">
@@ -253,7 +253,7 @@ export default function MovieDetailPage() {
               <DetailMetaLine movie={movie} standalone={standalone} />
 
               {/* Primary action row */}
-              <div className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div data-detail-actions className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => navigate(watchTarget, { state: watchOrigin })}

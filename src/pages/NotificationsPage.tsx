@@ -1,4 +1,4 @@
-import { CatalogBadges } from "../components/CatalogBadges";
+import { CatalogPosterThumbnail } from "../components/CatalogBadges";
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, Film, MessageSquare, Sparkles } from 'lucide-react';
@@ -116,17 +116,17 @@ export default function NotificationsPage() {
       </div>
 
       {/* Liquid Glass Segmented Tabs */}
-      <div className="mt-6 inline-flex rounded-full border border-white/10 bg-white/[0.04] p-1">
+      <div className="mt-5 inline-flex max-w-full rounded-full sm:mt-6 border border-white/10 bg-white/[0.04] p-1">
         <button
           type="button"
           onClick={() => setTab('comments')}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium transition sm:gap-2 sm:px-4 sm:text-sm ${
             tab === 'comments'
               ? 'bg-white/[0.14] text-white'
               : 'text-white/65 hover:text-white'
           }`}
         >
-          <MessageSquare className="h-3.5 w-3.5" />
+          <MessageSquare className="size-3.5 shrink-0" />
           Bình luận
           {unreadCount > 0 && (
             <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
@@ -137,14 +137,16 @@ export default function NotificationsPage() {
         <button
           type="button"
           onClick={() => setTab('movies')}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+          aria-label="Phim mới cập nhật"
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium transition sm:gap-2 sm:px-4 sm:text-sm ${
             tab === 'movies'
               ? 'bg-white/[0.14] text-white'
               : 'text-white/65 hover:text-white'
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          Phim mới cập nhật
+          <Sparkles className="size-3.5 shrink-0" />
+          <span className="min-[360px]:hidden">Phim mới</span>
+          <span className="hidden min-[360px]:inline">Phim mới cập nhật</span>
           {latestMovies.length > 0 && (
             <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] tabular-nums text-white/80">
               {latestMovies.length}
@@ -233,12 +235,8 @@ export default function NotificationsPage() {
                     to={`/phim/${m.slug}`}
                     className="liquid-glass-card flex items-center gap-4 rounded-2xl p-3.5 transition hover:border-[var(--accent)]/50"
                   >
-                    <img
-                      src={m.posterUrl || m.thumbUrl}
-                      alt={m.name}
-                      loading="lazy"
-                      className="h-16 w-12 shrink-0 rounded-xl object-cover"
-                    />
+                    <CatalogPosterThumbnail src={m.posterUrl || m.thumbUrl} lang={m.lang}
+                      episodeCurrent={m.episodeCurrent} movieType={m.movieType} className="w-12" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-semibold text-white">
@@ -254,7 +252,6 @@ export default function NotificationsPage() {
                         <p className="mt-0.5 truncate text-xs text-white/55">{m.originName}</p>
                       )}
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/60">
-                        <CatalogBadges lang={m.lang} episodeCurrent={m.episodeCurrent} movieType={m.movieType} layout="inline" />
                         {m.quality && <span>{m.quality}</span>}
                         {m.year != null && <span className="tabular-nums">· {m.year}</span>}
                       </div>

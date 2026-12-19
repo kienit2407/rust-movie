@@ -72,7 +72,7 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="cta-copper mt-6 inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition hover:brightness-110"
+            className="cta-copper mt-5 inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 sm:mt-6 sm:px-6 sm:py-2.5 text-sm font-semibold transition hover:brightness-110"
           >
             <LogIn className="h-4 w-4" />
             Đăng nhập với Google

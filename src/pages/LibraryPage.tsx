@@ -78,19 +78,19 @@ export default function LibraryPage() {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="ml-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-black transition hover:bg-white/90"
+              className="ml-1 min-h-11 rounded-full px-0.5 text-[11px] font-semibold text-black sm:[@media(pointer:fine)]:min-h-0"
             >
-              Đăng nhập Google
+              <span className="block rounded-full bg-white px-2.5 py-0.5 transition hover:bg-white/90">Đăng nhập Google</span>
             </button>
           )}
         </div>
       </header>
 
-      <div data-motion-group="compact" className="mb-8 inline-flex rounded-full border border-white/10 bg-white/5 p-1">
+      <div data-motion-group="compact" className="mb-6 inline-flex max-w-full rounded-full border border-white/10 bg-white/5 p-1 sm:mb-8">
         <button
           type="button"
           onClick={() => setTab('favorites')}
-          className="relative rounded-full px-5 py-2 text-sm font-medium text-white/80 transition"
+          className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
           {tab === 'favorites' && (
             <motion.span
@@ -99,10 +99,10 @@ export default function LibraryPage() {
               transition={{ type: 'spring', stiffness: 400, damping: 30 }}
             />
           )}
-          <span className="relative flex items-center gap-2">
-            <Heart className="h-4 w-4" />
+          <span className="relative flex items-center gap-1 whitespace-nowrap sm:gap-2">
+            <Heart className="size-3.5 shrink-0 sm:size-4" />
             Yêu thích
-            <span className="tabular-nums rounded-full bg-white/10 px-2 py-0.5 text-xs">
+            <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs">
               {favorites.length}
             </span>
           </span>
@@ -110,7 +110,7 @@ export default function LibraryPage() {
         <button
           type="button"
           onClick={() => setTab('history')}
-          className="relative rounded-full px-5 py-2 text-sm font-medium text-white/80 transition"
+          className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
           {tab === 'history' && (
             <motion.span
@@ -119,9 +119,9 @@ export default function LibraryPage() {
               transition={{ type: 'spring', stiffness: 400, damping: 30 }}
             />
           )}
-          <span className="relative flex items-center gap-2">
+          <span className="relative flex items-center gap-1 whitespace-nowrap sm:gap-2">
             Lịch sử xem tiếp
-            <span className="tabular-nums rounded-full bg-white/10 px-2 py-0.5 text-xs">
+            <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs">
               {watchHistory.length}
             </span>
           </span>

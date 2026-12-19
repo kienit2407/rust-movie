@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -17,7 +16,8 @@ import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { searchMovies } from "../services/tauriApi";
 import type { MovieSummary } from "../types/movie";
-import { CatalogBadges } from "./CatalogBadges";
+import { CatalogPosterThumbnail } from "./CatalogBadges";
+import "../styles/shared-overlay-motion.css";
 
 type QuickJump = {
   label: string;
@@ -165,22 +165,19 @@ export default function CommandPalette() {
     <dialog
       ref={dialogRef}
       id="movie-search-popup"
+      data-native-overlay="search"
       aria-label={t("desktopSearch")}
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClose={() => { if (!dialogRef.current?.open) close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
       className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent px-3 pt-[max(12px,env(safe-area-inset-top))] text-inherit backdrop:bg-black/65 backdrop:backdrop-blur-sm sm:pt-[12vh]"
     >
-      {commandPaletteOpen && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: [0.18, 0.78, 0.25, 1] }}
+          <div data-native-overlay-panel
             className="liquid-glass mx-auto flex max-h-[min(650px,calc(100dvh-24px))] w-full max-w-[620px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#151519] sm:max-h-[73dvh]"
           >
             {/* Input row */}
             <div
-              className="flex items-center gap-3 px-4"
+              className="flex items-center gap-2 px-3 sm:gap-3 sm:px-4"
               style={{ borderBottom: "1px solid var(--border-subtle)" }}
             >
               <Search size={17} className="shrink-0 text-[var(--text-muted)]" />
@@ -194,7 +191,7 @@ export default function CommandPalette() {
                 enterKeyHint="search"
                 aria-label={t("desktopSearchPlaceholder")}
                 placeholder={t("desktopSearchPlaceholder")}
-                className="min-h-[54px] min-w-0 flex-1 bg-transparent text-base text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
+                className="min-h-12 min-w-0 sm:min-h-[54px] flex-1 bg-transparent text-base text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
               />
               {query && (
                 <button
@@ -204,13 +201,13 @@ export default function CommandPalette() {
                     setQuery("");
                     inputRef.current?.focus();
                   }}
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--text-primary)]"
+                  className="flex size-11 shrink-0 sm:[@media(pointer:fine)]:size-10 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--text-primary)]"
                 >
                   <X size={14} />
                 </button>
               )}
               <button type="button" aria-label={tr("desktopSearchClose", "Đóng tìm kiếm")} onClick={close}
-                className="min-h-11 shrink-0 px-1 text-sm text-white/70 hover:text-white">
+                className="min-h-11 min-w-11 shrink-0 px-1 text-sm text-white/70 hover:text-white">
                 {tr("desktopSearchClose", "Đóng")}
               </button>
             </div>
@@ -258,19 +255,8 @@ export default function CommandPalette() {
                           : "hover:bg-white/[0.08]"
                       }`}
                     >
-                      {m.posterUrl ? (
-                        <img
-                          src={m.posterUrl}
-                          alt=""
-                          loading="lazy"
-                          className="h-[46px] w-[34px] shrink-0 rounded object-cover"
-                        />
-                      ) : (
-                        <div
-                          className="h-[46px] w-[34px] shrink-0 rounded"
-                          style={{ background: "var(--bg-elevated)" }}
-                        />
-                      )}
+                      <CatalogPosterThumbnail src={m.posterUrl || m.thumbUrl} lang={m.lang}
+                        episodeCurrent={m.episodeCurrent} movieType={m.movieType} className="h-[58px] w-10" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13.5px] font-medium text-[var(--text-primary)]">
                           {m.name}
@@ -279,9 +265,6 @@ export default function CommandPalette() {
                           {m.originName}
                           {m.year ? ` · ${m.year}` : ""}
                           {m.quality ? ` · ${m.quality}` : ""}
-                        </div>
-                        <div className="mt-1">
-                          <CatalogBadges lang={m.lang} episodeCurrent={m.episodeCurrent} movieType={m.movieType} layout="inline" />
                         </div>
                       </div>
 
@@ -401,8 +384,7 @@ export default function CommandPalette() {
                 {tr("desktopSearchClose", "Đóng")}
               </span>
             </div>
-          </motion.div>
-      )}
+          </div>
     </dialog>,
     document.body,
   );

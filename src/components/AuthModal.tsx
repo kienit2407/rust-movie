@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type JSX } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { CloudOff, Loader2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isSupabaseConfigured } from '../services/supabaseService';
+import '../styles/shared-overlay-motion.css';
 
 function GoogleLogo(): JSX.Element {
   return (
@@ -30,6 +31,7 @@ function GoogleLogo(): JSX.Element {
 export default function AuthModal(): JSX.Element | null {
   const { authModalOpen, setAuthModalOpen, authLoading, signInWithGoogle, settings } = useApp();
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const close = useCallback(() => {
     setAuthModalOpen(false);
@@ -37,13 +39,11 @@ export default function AuthModal(): JSX.Element | null {
   }, [setAuthModalOpen]);
 
   useEffect(() => {
-    if (!authModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [authModalOpen, close]);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (authModalOpen && !dialog.open) dialog.showModal();
+    if (!authModalOpen && dialog.open) dialog.close();
+  }, [authModalOpen]);
 
   const handleGoogleSignIn = async (forceAccountPicker: boolean): Promise<void> => {
     setError(null);
@@ -56,35 +56,25 @@ export default function AuthModal(): JSX.Element | null {
 
   const savedAccounts = settings.savedAccounts;
 
-  return (
-    <AnimatePresence>
-      {authModalOpen ? (
-        <motion.div
-          key="auth-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          onClick={close}
-        >
-          <motion.div
-            key="auth-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Đăng nhập Rust Movie"
-            className="liquid-glass w-full max-w-sm rounded-3xl p-6"
-            initial={{ opacity: 0, scale: 0.92, y: 18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            onClick={(e) => e.stopPropagation()}
-          >
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      aria-label="Đăng nhập Rust Movie"
+      data-native-overlay="auth"
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-4 text-inherit backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClose={() => { if (!dialogRef.current?.open) close(); }}
+      onClick={(event) => { if (event.currentTarget === event.target) close(); }}
+    >
+      <div
+        data-native-overlay-panel
+        className="liquid-glass mx-auto w-full max-w-sm max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain rounded-3xl p-4 sm:p-6"
+      >
             <button
               type="button"
               onClick={close}
               aria-label="Đóng"
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-white/5 hover:text-[var(--text-primary)]"
+              className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg sm:right-4 sm:top-4 sm:[@media(pointer:fine)]:size-9 text-[var(--text-muted)] transition-colors hover:bg-white/5 hover:text-[var(--text-primary)]"
             >
               <X size={16} />
             </button>
@@ -113,7 +103,7 @@ export default function AuthModal(): JSX.Element | null {
               type="button"
               disabled={authLoading}
               onClick={() => void handleGoogleSignIn(false)}
-              className="mt-5 flex w-full items-center justify-center gap-3 rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#1f1f1f] shadow-lg shadow-black/30 transition hover:bg-neutral-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-3 py-2 sm:mt-5 sm:gap-3 sm:px-4 sm:py-3 text-sm font-semibold text-[#1f1f1f] shadow-lg shadow-black/30 transition hover:bg-neutral-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {authLoading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <GoogleLogo />}
               <span>{authLoading ? 'Đang đăng nhập…' : 'Tiếp tục với Google'}</span>
@@ -137,7 +127,7 @@ export default function AuthModal(): JSX.Element | null {
                       type="button"
                       disabled={authLoading}
                       onClick={() => void handleGoogleSignIn(false)}
-                      className="flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs text-[var(--text-primary)] transition hover:bg-white/10 disabled:opacity-60"
+                      className="flex min-h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 sm:[@media(pointer:fine)]:min-h-8 text-xs text-[var(--text-primary)] transition hover:bg-white/10 disabled:opacity-60"
                     >
                       <span
                         aria-hidden="true"
@@ -159,9 +149,8 @@ export default function AuthModal(): JSX.Element | null {
                 </div>
               </div>
             ) : null}
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+      </div>
+    </dialog>,
+    document.body,
   );
 }

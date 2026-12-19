@@ -488,3 +488,9 @@ button:active,
     cursor: pointer;
   }
 }
+
+@media (pointer: coarse) and (max-height: 500px) {
+  [data-detail-actions] > button { height: 44px; }
+  [data-detail-actions] > button.rounded-full { width: 44px; }
+  [data-detail-actions] > button:not(.rounded-full) { padding-inline: 16px; }
+}

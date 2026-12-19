@@ -10,7 +10,7 @@ export interface RecentComment {
   createdAt: string;
 }
 
-interface RecentCommentRow {
+export interface RecentCommentRow {
   id: string;
   movie_slug: string;
   body: string;
@@ -22,14 +22,20 @@ const url = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
 const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
 let publicClient: SupabaseClient | null = null;
 let feedSequence = 0;
-const titleCache = new Map<string, { title: string; expires: number }>();
-const titleInFlight = new Map<string, Promise<string>>();
+export type CommunityFilm = {
+  title: string;
+  poster: string;
+  genres: { name: string; slug: string }[];
+};
+const filmCache = new Map<string, { film: CommunityFilm | null; expires: number }>();
+const filmInFlight = new Map<string, Promise<CommunityFilm | null>>();
+export const isCommunitySlug = (value: string) => /^[a-z0-9][a-z0-9-]{0,179}$/i.test(value);
 const FEED_SIZE = 4;
 
 export const isRecentCommentsConfigured = Boolean(url && key);
 
 /** Anonymous by design: signed-in privileges must not broaden a public preview. */
-function getPublicClient() {
+export function getPublicCommunityClient() {
   if (!isRecentCommentsConfigured) return null;
   return publicClient ??= createClient(url, key, { accessToken: async () => null });
 }
@@ -40,31 +46,36 @@ export function publicCommentExcerpt(input: string, max = 160) {
   return chars.length > max ? chars.slice(0, max - 1).join("").trimEnd() + "…" : clean;
 }
 
-function publicAuthorName(author: RecentCommentRow["author"]) {
+export function publicAuthorName(author: RecentCommentRow["author"]) {
   const profile = Array.isArray(author) ? author[0] : author;
   return publicCommentExcerpt(profile?.display_name ?? "", 48) || "Người dùng";
 }
 
-async function resolveTitle(slug: string): Promise<string> {
-  const cached = titleCache.get(slug);
-  if (cached && cached.expires > Date.now()) return cached.title;
-  const pending = titleInFlight.get(slug);
+export function resolveCommunityFilm(slug: string): Promise<CommunityFilm | null> {
+  if (!isCommunitySlug(slug)) return Promise.resolve(null);
+  const cached = filmCache.get(slug);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.film);
+  const pending = filmInFlight.get(slug);
   if (pending) return pending;
   const request = getMovieDetail(slug)
-    .then((movie) => movie.slug === slug ? movie.name.trim() : "")
-    .catch(() => "")
-    .then((title) => {
-      if (titleCache.size >= 50) titleCache.delete(titleCache.keys().next().value!);
-      titleCache.set(slug, { title, expires: Date.now() + (title ? 900_000 : 30_000) });
-      return title;
+    .then((movie) => movie.slug === slug && movie.name.trim() ? {
+      title: movie.name.trim(),
+      poster: movie.posterUrl || movie.thumbUrl,
+      genres: movie.category,
+    } : null)
+    .catch(() => null)
+    .then((film) => {
+      if (filmCache.size >= 50) filmCache.delete(filmCache.keys().next().value!);
+      filmCache.set(slug, { film, expires: Date.now() + (film ? 900_000 : 30_000) });
+      return film;
     })
-    .finally(() => titleInFlight.delete(slug));
-  titleInFlight.set(slug, request);
+    .finally(() => filmInFlight.delete(slug));
+  filmInFlight.set(slug, request);
   return request;
 }
 
 export async function fetchRecentComments(signal: AbortSignal): Promise<RecentComment[]> {
-  const client = getPublicClient();
+  const client = getPublicCommunityClient();
   if (!client) return [];
   const { data, error } = await client.from("movie_comments")
     .select("id, movie_slug, body, created_at, author:profiles!movie_comments_user_id_fkey(display_name)")
@@ -77,15 +88,15 @@ export async function fetchRecentComments(signal: AbortSignal): Promise<RecentCo
   if (error) throw error;
   const rows = (data ?? []) as unknown as RecentCommentRow[];
   return (await Promise.all(rows.map(async (row) => {
-    if (!/^[a-z0-9][a-z0-9-]{0,179}$/i.test(row.movie_slug)) return null;
+    if (!isCommunitySlug(row.movie_slug)) return null;
     const excerpt = publicCommentExcerpt(row.body);
     if (!excerpt) return null;
-    const film = await resolveTitle(row.movie_slug);
+    const film = await resolveCommunityFilm(row.movie_slug);
     if (!film) return null;
     return {
       id: row.id,
       slug: row.movie_slug,
-      film,
+      film: film.title,
       author: publicAuthorName(row.author),
       excerpt,
       createdAt: row.created_at,
@@ -94,7 +105,7 @@ export async function fetchRecentComments(signal: AbortSignal): Promise<RecentCo
 }
 
 export function subscribeRecentComments(refresh: () => void): () => void {
-  const client = getPublicClient();
+  const client = getPublicCommunityClient();
   if (!client) return () => {};
   const channel = client
     .channel(`home-public-comments:${++feedSequence}`)
