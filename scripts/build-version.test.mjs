@@ -72,6 +72,7 @@ test("shows committed release notes for an untagged preview without relabeling a
   writeFileSync(join(cwd, "CHANGELOG.md"), "## [Unreleased]\n- Edited but not committed");
   assert.equal(getBuildVersion(cwd, {}).label, `v1.0.6 · ${sha.slice(0, 7)}`);
   assert.deepEqual(getBuildVersion(cwd, {}).notes, ["New design"]);
+  assert.equal(getBuildVersion(cwd, { RUSTMOVIE_LOCAL_BUILD: "1" }).url, null);
   git("tag", "v1.0.6");
   assert.equal(getBuildVersion(cwd, {}).label, "v1.0.6");
   assert.deepEqual(getBuildVersion(cwd, {}).notes, ["Published package"]);

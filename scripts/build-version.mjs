@@ -73,5 +73,6 @@ export function getBuildVersion(cwd = process.cwd(), env = process.env) {
     ? `https://github.com/${env.VERCEL_GIT_REPO_OWNER}/${env.VERCEL_GIT_REPO_SLUG}`
     : actionsSha && env.GITHUB_REPOSITORY ? `https://github.com/${env.GITHUB_REPOSITORY}` : "";
   const repo = githubUrl(git("remote", "get-url", "origin")) || githubUrl(providerRepo);
-  return { id: deployment || sha, label, notes, url: repo ? `${repo}/commit/${sha}` : null };
+  const localPreview = env.RUSTMOVIE_LOCAL_BUILD === "1" || env.VITE_RUSTMOVIE_LOCAL_PREVIEW === "1";
+  return { id: deployment || sha, label, notes, url: repo && !localPreview ? `${repo}/commit/${sha}` : null };
 }
