@@ -7,7 +7,7 @@
   <meta name="description" content="Ứng dụng xem phim mã nguồn mở viết bằng Rust và Tauri v2 (7.3 MB), hỗ trợ macOS, Windows và trình duyệt web tại trungkinwork.cv." />
   <meta property="og:title" content="Rust Movie" />
   <meta property="og:description" content="Trình xem phim mã nguồn mở 7.3 MB viết bằng Rust cho macOS, Windows và Web." />
-  <meta property="og:image" content="https://kienit2407.github.io/rust-movie/assets/desktop-hero.jpg" />
+  <meta property="og:image" content="https://kienit2407.github.io/rust-movie/screenshots/home.webp" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
 
@@ -1068,7 +1068,7 @@
     <section class="hero">
       <div class="container">
         <a class="release-chip" href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">
-          <strong id="heroVersion">v1.0.3</strong>
+          <strong id="heroVersion">v1.0.6</strong>
           <span class="sep">|</span>
           <span>macOS, Windows và Web</span>
           <span class="sep">|</span>
@@ -1076,11 +1076,11 @@
         </a>
 
         <h1 class="hero-title">
-          Trình xem phim viết bằng Rust, gọn 7.3 MB cho máy tính và web.
+          Rust Movie: giao diện rạp phim trên máy tính và điện thoại.
         </h1>
 
         <p class="hero-sub">
-          Rust Movie dùng Tauri v2 thay cho Electron, lưu bộ đệm cục bộ bằng SQLite và đồng bộ lịch sử xem, phim yêu thích cùng bình luận theo thời gian thực qua Supabase.
+          Khám phá phim từ banner toàn chiều ngang và Top 10. Vào phòng chiếu với nền đổi màu theo poster, thẻ nguồn phát dễ nhận ra và danh sách tập dễ tìm.
         </p>
 
         <div class="hero-ctas">
@@ -1108,15 +1108,15 @@
             <div class="desktop-shell">
               <div class="desktop-bar">
                 <div class="traffic"><i></i><i></i><i></i></div>
-                <span>Rust Movie Desktop</span>
+                <span>Rust Movie · Web</span>
                 <span style="width:44px"></span>
               </div>
-              <img src="./assets/desktop-hero.jpg" alt="Trang chủ Rust Movie trên máy tính" fetchpriority="high" />
+              <img src="./screenshots/home.webp" alt="Trang chủ Rust Movie trên máy tính" fetchpriority="high" />
             </div>
 
             <div class="mobile-shell" id="mobileShell">
               <div class="mobile-pill"></div>
-              <img src="./assets/mobile-preview.jpg" alt="Giao diện Rust Movie trên điện thoại" />
+              <img src="./screenshots/mobile.webp" alt="Giao diện Rust Movie trên điện thoại" />
             </div>
           </div>
         </div>
@@ -1150,7 +1150,7 @@
           <div class="eyebrow">// GIAO DIỆN THỰC TẾ</div>
           <h2 class="section-title">Chọn từng màn hình để xem cách ứng dụng vận hành.</h2>
           <p class="section-desc">
-            Cùng một mã nguồn cho bản cài máy tính và bản web đang chạy tại <span data-web-domain>trungkinwork.cv</span>.
+            Ảnh giao diện mới chụp từ bản web chạy thử trên Chrome. Màn hình xem dùng video mẫu, không phải nội dung của phim trong danh mục.
           </p>
         </div>
 
@@ -1167,16 +1167,16 @@
             <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="1">
               <span class="tour-num">02</span>
               <div>
-                <h3>Trình phát HLS và tự chuyển tập</h3>
-                <p>Hỗ trợ đổi server phát, tua bằng phím mũi tên, lưu tiến độ từng giây và mở toàn màn hình trên iOS Safari.</p>
+                <h3>Phòng chiếu và lịch sử xem</h3>
+                <p>Quay lại phim vừa xem, tìm nhanh số tập và đổi nguồn bằng thẻ có poster. Hỗ trợ toàn màn hình và thao tác tua trên điện thoại.</p>
               </div>
             </button>
 
             <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="2">
               <span class="tour-num">03</span>
               <div>
-                <h3>Chi tiết phim và bình luận Threads</h3>
-                <p>Danh sách tập rõ ràng, điểm đánh giá, diễn viên và bình luận phân nhánh cập nhật theo thời gian thực.</p>
+                <h3>Chi tiết phim và bình luận theo luồng</h3>
+                <p>Xem thông tin, chọn nguồn phát ngay từ trang phim và mở từng nhánh trả lời trong phần bình luận.</p>
               </div>
             </button>
 
@@ -1190,10 +1190,10 @@
           </div>
 
           <div class="tour-viewer" aria-live="polite">
-            <img class="tour-slide active" src="./assets/desktop-hero.jpg" alt="Trang chủ Rust Movie trên máy tính" />
-            <img class="tour-slide" src="./screenshots/watch.png" alt="Trình phát HLS Rust Movie" loading="lazy" />
-            <img class="tour-slide" src="./screenshots/detail.png" alt="Trang chi tiết phim Rust Movie" loading="lazy" />
-            <img class="tour-slide contain-mobile" src="./assets/mobile-preview.jpg" alt="Giao diện di động Rust Movie" loading="lazy" />
+            <img class="tour-slide active" src="./screenshots/home.webp" alt="Trang chủ Rust Movie trên máy tính" />
+            <img class="tour-slide" src="./screenshots/watch.webp" alt="Trình phát HLS Rust Movie" loading="lazy" />
+            <img class="tour-slide" src="./screenshots/detail.webp" alt="Trang chi tiết phim Rust Movie" loading="lazy" />
+            <img class="tour-slide contain-mobile" src="./screenshots/mobile.webp" alt="Giao diện di động Rust Movie" loading="lazy" />
             <span class="tour-caption" id="tourCaption">Trang chủ máy tính (1440 x 900)</span>
           </div>
         </div>
@@ -1238,7 +1238,7 @@
             <div class="eyebrow">// TẢI XUỐNG MIỄN PHÍ</div>
             <h2 class="section-title">Chọn bản cài cho thiết bị của bạn.</h2>
             <p class="section-desc">
-              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.3</strong>, lấy trực tiếp từ GitHub Releases.
+              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.6</strong>, lấy trực tiếp từ GitHub Releases.
             </p>
           </div>
 
@@ -1395,7 +1395,7 @@
       const WEB_APP_URL = 'https://rustmovie.cv';
 
       const REPO = 'kienit2407/rust-movie';
-      const FALLBACK_TAG = 'v1.0.3';
+      const FALLBACK_TAG = 'v1.0.6';
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // 1. Live WebGL Warped Cinema Mesh (inspired by ytm-rs low-res GPU bilinear blur)
@@ -1584,7 +1584,7 @@
       // 4. Interactive 4-Screen Tour
       const captions = [
         'Trang chủ máy tính (1440 x 900)',
-        'Trình phát HLS kèm phím tắt và đổi server',
+        'Phòng chiếu với video mẫu và thẻ nguồn phát',
         'Trang chi tiết phim và bình luận phân nhánh',
         'Giao diện di động trên trình duyệt (390 x 844)',
       ];

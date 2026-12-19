@@ -14,21 +14,23 @@
 
 ## Screenshots
 
-| Home | Top 10 & Rails |
-| --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Top 10](docs/screenshots/home-rows.png) |
-| Native Sidebar, Framed Cinema Hero & 3D Category Cards | Top 10 Ranked Posters & 16:9 Country Rails |
+Preview of the new cinematic interface, captured in Chrome from the local web build. These screenshots do not represent the published v1.0.6 installers. The watch screen uses a local sample clip. See the [changelog](CHANGELOG.md) for what changed.
 
-| Detail | Theater Player |
+| Desktop Home | Top 10 & Discovery |
 | --- | --- |
-| ![Detail](docs/screenshots/detail.png) | ![Watch](docs/screenshots/watch.png) |
-| Movie Detail — Server & Episode Selector | Theater HLS Player & Shortcuts |
+| ![Full-width cinematic Home with floating navigation](docs/screenshots/home.webp) | ![Ranked Top 10 posters and discovery rows](docs/screenshots/discovery.webp) |
+
+| Movie Detail | Theater Player | Mobile Home |
+| --- | --- | --- |
+| ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Theater player and grouped episode controls](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
+
+[Explore the interactive interface tour on the project site.](https://kienit2407.github.io/rust-movie/#tour)
 
 ## Key Features
 
 - **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; frameless custom window chrome on Windows; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
-- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, quality/speed/timer selectors, auto-next countdown, PiP, fullscreen, lights-off mode, double-tap seek & screen lock on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and automatic resume playback.
+- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, auto-next countdown, PiP, fullscreen, lights-off mode, double-tap seek & screen lock on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and automatic resume playback.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
 - **Mobile web experience** — Floating bottom navigation, 3-column grid, hamburger menu, and a touch-optimized player on iOS Safari and Android Chrome.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
