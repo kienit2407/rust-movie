@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, ThumbsUpIcon, TrashIcon,
+  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, ImagesSquareIcon, PaperPlaneTiltIcon, SparkleIcon, ThumbsUpIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { useReducedMotion } from "motion/react";
 import { useApp } from "../context/AppContext";
@@ -11,7 +11,8 @@ import {
 } from "../services/supabaseService";
 import { flattenCommentThread, type ThreadRow } from "../utils/commentThreads";
 import { getTrustedCommentGifUrl } from "../utils/commentGif";
-import { GifPicker } from "./GifPicker";
+import { suggestCommentGif } from "../utils/commentGifSuggestion";
+import { GifPicker, isGiphyConfigured } from "./GifPicker";
 import { EmptyState, ErrorState } from "./StateViews";
 import "../styles/comment-threads.css";
 
@@ -101,20 +102,21 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
 }) {
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<string>();
-  const [pickingGif, setPickingGif] = useState(false);
+  const [gifSearch, setGifSearch] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const gifTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const hasDraft = Boolean(draft.trim() || attachment);
+  const suggestion = isGiphyConfigured && !attachment ? suggestCommentGif(draft) : null;
   useEffect(() => { if (target) input.current?.focus(); }, [target]);
   const closePicker = () => {
-    setPickingGif(false);
+    setGifSearch(null);
     requestAnimationFrame(() => gifTrigger.current?.focus({ preventScroll: true }));
   };
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (posting || pickingGif || !hasDraft) return;
+    if (posting || gifSearch !== null || !hasDraft) return;
     setPosting(true);
     try {
       if (await onSubmit(draft.trim(), attachment)) {
@@ -135,9 +137,15 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
             value={draft} onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
           <button ref={gifTrigger} className="film-discussion-action film-discussion-gif-trigger" type="button"
-            aria-label={attachment ? "Đổi GIF" : "Thêm GIF"} aria-haspopup="dialog" aria-expanded={pickingGif}
-            onClick={() => setPickingGif(true)} disabled={posting}>GIF</button>
+            aria-label={attachment ? "Đổi GIF" : "Thêm GIF"} title={attachment ? "Đổi GIF" : "Tìm GIF"}
+            aria-haspopup="dialog" aria-expanded={gifSearch !== null} onClick={() => setGifSearch("")} disabled={posting}>
+            <ImagesSquareIcon size={21} weight="duotone" aria-hidden />
+          </button>
         </div>
+        {suggestion && <button type="button" className="film-discussion-action film-discussion-gif-suggestion"
+          aria-haspopup="dialog" disabled={posting} onClick={() => setGifSearch(suggestion.query)}>
+          <SparkleIcon size={14} weight="fill" aria-hidden /> Gợi ý GIF: {suggestion.label}
+        </button>}
         {attachment && <div className="film-discussion-gif-preview">
           <CommentGif key={attachment} url={attachment} preview />
           <button className="film-discussion-action" type="button" onClick={() => setAttachment(undefined)} disabled={posting}>Bỏ GIF</button>
@@ -150,7 +158,7 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
         </div>
       </div>
     </form>
-    {pickingGif && <GifPicker onClose={closePicker} onPick={(url) => {
+    {gifSearch !== null && <GifPicker initialQuery={gifSearch} onClose={closePicker} onPick={(url) => {
       const trusted = getTrustedCommentGifUrl(url);
       if (trusted) setAttachment(trusted);
       closePicker();

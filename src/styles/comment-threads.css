@@ -176,7 +176,13 @@
   padding: .38rem 0; color: var(--thread-text); background: transparent; font-size: 1rem;
 }
 .film-discussion-gif-row input::placeholder { color: var(--thread-secondary); }
-.film-discussion-gif-trigger { flex: none; font-size: .67rem; letter-spacing: .04em; color: var(--thread-accent); }
+.film-discussion-gif-trigger { flex: none; min-width: 44px; min-height: 44px; color: var(--thread-accent); }
+.film-discussion-gif-suggestion {
+  margin-block-start: .4rem; color: var(--thread-accent);
+  background: color-mix(in srgb, var(--thread-accent) 9%, transparent);
+  padding-inline: .6rem;
+}
+.film-discussion-gif-suggestion svg { flex: none; }
 .film-discussion-gif-preview { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; margin-block-start: .35rem; }
 .film-discussion-gif { display: block; max-width: min(100%, 240px); max-height: 224px; width: auto; height: auto; margin-top: .35rem; border-radius: .65rem; }
 .film-discussion-gif-status { color: var(--thread-secondary); font-size: .78rem; margin-top: .35rem; }

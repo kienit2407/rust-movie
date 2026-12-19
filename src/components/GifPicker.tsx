@@ -6,11 +6,13 @@ import "../styles/gif-picker.css";
 
 export { isGiphyConfigured } from "../utils/giphy";
 
-export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
+export function GifPicker({ onPick, onClose, initialQuery = "" }: {
+  onPick: (url: string) => void; onClose: () => void; initialQuery?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const title = useId();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{
     query: string; retry: number; items: GiphyResult[]; failed: boolean;
