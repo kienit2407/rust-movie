@@ -128,7 +128,7 @@ function AppShell() {
       >
         <AnimatePresence mode="wait">
           <motion.div
-            key={location.pathname}
+            key={isWatchPage ? "/xem-phim" : location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}

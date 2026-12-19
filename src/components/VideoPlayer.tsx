@@ -870,7 +870,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     <div className="grid w-full place-items-center">{previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}</div>
                     <Button data-ctrl size="transport" onClick={togglePlay}
                       aria-label={playing ? t("player.pause") : t("player.play")}
-                      className="pointer-events-auto !size-[52px] bg-black/75 hover:bg-black/90">
+                      className="watch-film-play pointer-events-auto !size-[52px]">
                       {playing ? <Pause size={24} weight="fill" /> : <Play size={24} weight="fill" />}
                     </Button>
                     <div className="grid w-full place-items-center">{nextMovie && <MovieHistoryButton destination={nextMovie} direction="next" onBeforeNavigate={rememberPlayhead} />}</div>
@@ -884,7 +884,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 <div className="relative flex h-9 items-center">
                   <div data-seek-track aria-hidden className="pointer-events-none absolute h-1 w-full overflow-hidden rounded bg-white/25">
                     <div className="absolute inset-y-0 left-0 bg-white/30" style={{ width: `${bufferedPct * 100}%` }} />
-                    <div className="absolute inset-y-0 left-0 bg-[#e85d3a]" style={{ width: `${progress * 100}%` }} />
+                    <div data-film-progress className="absolute inset-y-0 left-0 bg-[#e85d3a]" style={{ width: `${progress * 100}%` }} />
                   </div>
                   <input type="range" data-ctrl aria-label="Tiến độ phát"
                     aria-valuetext={formatDurationMs(positionMs)}
@@ -938,7 +938,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     </Button>
                   </div>
                   {settingsOpen && (
-                      <div data-ctrl role="region" aria-label="Cài đặt phát" className="absolute inset-y-0 right-0 z-40 w-[min(100%,18rem)] overflow-y-auto overscroll-contain bg-[#171719] px-3 pb-3 text-xs shadow-xl">
+                      <div data-ctrl role="region" aria-label="Cài đặt phát" className="watch-film-popover absolute inset-y-0 right-0 z-40 w-[min(100%,18rem)] overflow-y-auto overscroll-contain bg-[#171719] px-3 pb-3 text-xs shadow-xl">
                         <div className="sticky top-0 z-10 mb-1 flex items-center justify-between border-b border-white/10 bg-[#171719]">
                           <p className="text-sm font-semibold">Cài đặt phát</p>
                           <Button type="button" onClick={() => { setSettingsOpen(false); wrapRef.current?.querySelector<HTMLButtonElement>('[aria-label="Cài đặt"]')?.focus(); }} aria-label="Đóng cài đặt" className="watch-control"><X /></Button>
@@ -1021,7 +1021,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 380, damping: 34 }}
               data-ctrl
-              className="absolute inset-y-0 right-0 z-40 flex w-[min(100%,20rem)] flex-col bg-[#111113] text-white"
+              className="watch-film-popover absolute inset-y-0 right-0 z-40 flex w-[min(100%,20rem)] flex-col bg-[#111113] text-white"
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>

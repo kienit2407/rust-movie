@@ -1,0 +1,133 @@
+/* Cover-tinted Watch only. The ambient compositor owns the two artwork layers. */
+.watch-film-theme {
+  --watch-film-accent: var(--film-accent, #f2f1ed);
+  --watch-film-ink: var(--film-ink, #161619);
+  --watch-film-rim: var(--film-rim, #80808a);
+  position: relative;
+  isolation: isolate;
+  background-color: #0a0a0c;
+  color: #f5f5f7;
+}
+.watch-film-content { position: relative; z-index: 1; }
+.watch-film-video { border: 1px solid color-mix(in srgb, var(--watch-film-rim) 34%, #24242a); }
+.watch-film-theme .watch-episode-panel {
+  border-color: color-mix(in srgb, var(--watch-film-rim) 38%, #252529);
+  background: #17171b;
+  background: color-mix(in srgb, var(--watch-film-accent) 6%, rgb(17 17 21 / .87));
+}
+.watch-film-theme .watch-film-meta [data-film-badge="episode"] {
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--watch-film-rim) 60%, transparent);
+  background: color-mix(in srgb, var(--watch-film-accent) 15%, #19191d);
+  color: var(--watch-film-accent);
+}
+
+/* Only high-value controls get an accent fill. Background transparency is for the dark glass. */
+.watch-film-theme :is([data-film-action], [data-theater] .watch-transport-button, [data-theater] .watch-control) {
+  border: 1px solid #45454d;
+  border-color: color-mix(in srgb, var(--watch-film-rim) 27%, rgb(255 255 255 / .16));
+  border-radius: 999px;
+  background: rgb(10 10 14 / .76);
+  background: color-mix(in srgb, var(--watch-film-accent) 9%, rgb(6 7 9 / .82));
+  color: #fff;
+  box-shadow: inset 0 1px rgb(255 255 255 / .12);
+  -webkit-backdrop-filter: blur(12px) saturate(128%);
+  backdrop-filter: blur(12px) saturate(128%);
+}
+.watch-film-theme [data-film-action] { padding-inline: 14px; }
+.watch-film-theme :is([data-film-action], [data-theater] .watch-transport-button, [data-theater] .watch-control):hover {
+  border-color: color-mix(in srgb, var(--watch-film-rim) 65%, #74747e);
+  background: color-mix(in srgb, var(--watch-film-accent) 16%, rgb(6 7 9 / .86));
+}
+.watch-film-theme [data-theater] .watch-film-play {
+  border-color: color-mix(in srgb, var(--watch-film-accent) 62%, transparent);
+  background: color-mix(in srgb, var(--watch-film-accent) 19%, rgb(6 7 9 / .85));
+  box-shadow: inset 0 1px rgb(255 255 255 / .22), 0 2px 12px rgb(0 0 0 / .3);
+}
+.watch-film-theme [data-theater] .watch-film-play:hover {
+  background: color-mix(in srgb, var(--watch-film-accent) 27%, rgb(6 7 9 / .89));
+}
+.watch-film-theme .watch-button[data-film-action="primary"],
+.watch-film-theme .watch-source-chip[aria-checked="true"] {
+  border-color: var(--watch-film-accent);
+  background: var(--watch-film-accent);
+  color: var(--watch-film-ink);
+}
+.watch-film-theme .watch-button[data-film-action="primary"]:hover,
+.watch-film-theme .watch-source-chip[aria-checked="true"]:hover {
+  border-color: var(--watch-film-accent);
+  background: var(--watch-film-accent);
+  color: var(--watch-film-ink);
+  filter: brightness(1.07);
+}
+.watch-film-theme .watch-source-chip[aria-checked="false"] {
+  border-color: color-mix(in srgb, var(--watch-film-rim) 36%, #36363e);
+}
+.watch-film-theme .episode-picker[data-episode-picker] {
+  --episode-active: var(--watch-film-accent);
+  --episode-active-fg: var(--watch-film-ink);
+}
+.watch-film-theme .watch-auto-switch[aria-checked="true"] .watch-auto-track {
+  border-color: var(--watch-film-accent);
+  background: var(--watch-film-accent);
+}
+.watch-film-theme .watch-auto-switch[aria-checked="true"] .watch-auto-track::after { background: var(--watch-film-ink); }
+.watch-film-theme [data-theater] [data-film-progress] { background-color: var(--watch-film-accent); }
+.watch-film-theme [data-theater] input[type="range"] { accent-color: var(--watch-film-accent); }
+.watch-film-theme .watch-seek::-webkit-slider-thumb { background: var(--watch-film-accent); }
+.watch-film-theme .watch-seek::-moz-range-thumb { background: var(--watch-film-accent); }
+.watch-film-theme [data-theater] .watch-film-popover {
+  border-left: 1px solid color-mix(in srgb, var(--watch-film-rim) 45%, #323238);
+  background: #171719;
+  background: color-mix(in srgb, var(--watch-film-accent) 7%, rgb(15 15 18 / .96));
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
+}
+.watch-film-theme :is(.watch-button, .watch-action, .watch-seek, .episode-picker input):focus-visible {
+  outline-color: var(--watch-film-accent);
+}
+.watch-film-theme :is(
+  [data-film-action="primary"],
+  .watch-source-chip[aria-checked="true"],
+  .episode-picker-item[aria-current="true"],
+  .episode-range[aria-pressed="true"],
+  .episode-jump-submit
+):focus-visible {
+  outline-color: var(--watch-film-ink);
+  outline-offset: -3px;
+}
+
+.watch-film-loading { padding-top: 56px; }
+.watch-film-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid rgb(255 255 255 / .09);
+  background: rgb(15 15 20 / .74);
+  color: #d8d8de;
+  font-size: .875rem;
+}
+.watch-film-placeholder[aria-hidden="true"] { display: none; }
+.watch-film-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / .19);
+  border-top-color: var(--watch-film-accent);
+  border-radius: 50%;
+  animation: watch-film-spin .8s linear infinite;
+}
+@keyframes watch-film-spin { to { transform: rotate(360deg); } }
+@media (max-width: 639px) {
+  .watch-film-video { border-inline: 0; }
+}
+@media (min-width: 1024px) {
+  .watch-film-placeholder[aria-hidden="true"] { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .watch-film-enter { animation: watch-film-reveal .24s ease-out both; }
+}
+@keyframes watch-film-reveal { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .watch-film-spinner { animation: none; }
+}

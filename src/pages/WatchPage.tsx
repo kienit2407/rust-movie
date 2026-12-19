@@ -14,6 +14,8 @@ import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
 import { EpisodePicker } from "../components/EpisodePicker";
 import { SourcePicker } from "../components/SourcePicker";
+import { FilmAmbient } from "../components/FilmAmbient";
+import "../styles/watch-film-theme.css";
 import { episodeNumber } from "../utils/episodeGroups";
 
 const SAVE_THROTTLE_MS = 5000;
@@ -33,9 +35,12 @@ export default function WatchPage() {
   const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
 
-  const [movie, setMovie] = useState<MovieDetail | null>(null);
+  const [loaded, setLoaded] = useState<{ slug: string; targetId: number | undefined; movie: MovieDetail } | null>(null);
+  const movie = loaded?.slug === slug && loaded.targetId === targetId ? loaded.movie : null;
   const [recommendations, setRecommendations] = useState<MovieSummary[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ slug: string; targetId: number | undefined; message: string } | null>(null);
+  const error = loadError?.slug === slug && loadError.targetId === targetId ? loadError.message : null;
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [serverIdx, setServerIdx] = useState(0);
   const [epIdx, setEpIdx] = useState(0);
   const [resumeMs, setResumeMs] = useState(0);
@@ -47,8 +52,7 @@ export default function WatchPage() {
   // Load movie detail
   useEffect(() => {
     let cancelled = false;
-    setError(null);
-    setMovie(null);
+    setLoadError(null);
     setRecommendations([]);
     recordedRef.current = false;
     resumedRef.current = false;
@@ -74,7 +78,7 @@ export default function WatchPage() {
         setServerIdx(selection.server);
         setEpIdx(selection.episode);
         setResumeMs(selection.position);
-        setMovie(d);
+        setLoaded({ slug, targetId, movie: d });
         const firstCat = d.category?.[0];
         if (firstCat) {
           void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: 10 })
@@ -86,13 +90,13 @@ export default function WatchPage() {
         }
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Không tải được phim.");
+        if (!cancelled) setLoadError({ slug, targetId, message: e instanceof Error ? e.message : "Không tải được phim." });
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, targetId]);
+  }, [slug, targetId, loadAttempt]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
   const serverNames = useMemo(() => servers.map((server) => server.serverName), [servers]);
@@ -218,25 +222,21 @@ export default function WatchPage() {
     }
   }, [epIdx, episodes, selectEpisode, showToast]);
 
-  if (error) return <div className="px-5 py-24"><ErrorState message={error} onRetry={() => window.location.reload()} /></div>;
-  if (!movie)
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-base)]">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
-      </div>
-    );
-
-  const favorite = isFavorite(movie.slug);
+  const favorite = movie ? isFavorite(movie.slug) : false;
   const showEpisodeControls = episodes.length > 0 && !standAlone;
   const showSource = servers.length > 1;
   const audio = /thuyết\s*minh/i.test(activeServer?.serverName ?? "")
     ? "Thuyết minh" : /lồng\s*tiếng/i.test(activeServer?.serverName ?? "")
       ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
-        ? "Phụ đề" : movie.lang;
+        ? "Phụ đề" : movie?.lang;
 
   return (
-    <div className="watch-page min-h-screen" ref={watchPageRef}>
-      <div className="mx-auto max-w-[1568px] lg:px-8">
+    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" ref={watchPageRef}>
+      <FilmAmbient artwork={loaded?.movie.thumbUrl || loaded?.movie.posterUrl || ""} fallbackArtwork={loaded?.movie.posterUrl || ""} />
+      <div className="watch-film-content mx-auto max-w-[1568px] lg:px-8">
+        {error ? (
+          <div className="px-5 py-24"><ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /></div>
+        ) : movie ? <div className="watch-film-enter">
         <header className="flex min-h-14 items-center gap-2 px-2 sm:px-4 lg:px-0">
           <Link to={`/phim/${movie.slug}`} className="watch-action gap-2 px-2" aria-label="Chi tiết phim">
             <ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span>
@@ -244,7 +244,7 @@ export default function WatchPage() {
         </header>
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
-            <div className="overflow-hidden bg-black lg:rounded-lg">
+            <div className="watch-film-video overflow-hidden bg-black lg:rounded-lg">
               {currentEp ? (
                 <VideoPlayer
                   key={`${slug}-${serverIdx}-${epIdx}`}
@@ -271,19 +271,19 @@ export default function WatchPage() {
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
               )}
             </div>
-            <section className="px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
+            <section className="watch-film-meta px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-                {currentEpLabel && <Badge variant="info">{currentEpLabel}</Badge>}
+                {currentEpLabel && <Badge variant="info" data-film-badge="episode">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
                 {audio && <Badge>{audio}</Badge>}
               </div>
               <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl">{movie.name}</h1>
               {movie.originName && movie.originName !== movie.name && <p className="mt-1 text-sm text-[var(--text-secondary)]">{movie.originName}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="secondary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
+                <Button variant="default" data-film-action="primary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
                   <HeartIcon size={18} weight={favorite ? "fill" : "regular"} aria-hidden /> Yêu thích
                 </Button>
-                <Button className="gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
+                <Button data-film-action="secondary" className="gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
                   <FlagIcon size={18} aria-hidden /> Báo lỗi
                 </Button>
               </div>
@@ -338,6 +338,15 @@ export default function WatchPage() {
             <CommentsSection movieSlug={movie.slug} />
           </div>
         </div>
+        </div> : (
+          <div className="watch-film-loading grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]" aria-busy="true">
+            <div role="status" className="watch-film-placeholder aspect-video lg:rounded-lg">
+              <span className="watch-film-spinner" aria-hidden="true" />
+              <span>Đang tải phim…</span>
+            </div>
+            <div className="watch-film-placeholder hidden h-48 rounded-xl lg:block" aria-hidden="true" />
+          </div>
+        )}
       </div>
     </div>
   );

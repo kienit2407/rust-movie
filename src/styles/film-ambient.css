@@ -1,0 +1,78 @@
+@property --film-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e9e5df;
+}
+@property --film-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #141419;
+}
+@property --film-rim {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e1d8d0;
+}
+
+[data-film-theme] {
+  position: relative;
+  isolation: isolate;
+  transition: --film-accent 520ms cubic-bezier(.22,.72,.29,1),
+              --film-ink 520ms cubic-bezier(.22,.72,.29,1),
+              --film-rim 520ms cubic-bezier(.22,.72,.29,1);
+}
+
+.film-ambient {
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(920px, 115svh);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.film-ambient-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-base, #0a0a0c);
+  animation: reveal-film-ambient var(--ambient-duration, 520ms) cubic-bezier(.22,.72,.29,1) both;
+}
+.film-ambient-frame[data-film-ambient-frame="0"] { animation: none; }
+
+.film-ambient-art {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  object-position: 50% 34%;
+  opacity: .38;
+  filter: blur(31px) brightness(.69) saturate(.91);
+}
+.film-ambient-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at 38% 23%, var(--ambient-hue, #47444b), transparent 72%);
+  opacity: .44;
+}
+.film-ambient-frame::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  content: "";
+  background: linear-gradient(to bottom, rgba(10,10,12,.52), rgba(10,10,12,.26) 28%, rgba(10,10,12,.86) 72%, var(--bg-base, #0a0a0c));
+}
+@keyframes reveal-film-ambient { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 639px) {
+  .film-ambient { height: min(780px, 115svh); }
+  .film-ambient-art { filter: blur(23px) brightness(.65) saturate(.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-film-theme] { transition: none; }
+  .film-ambient-frame { animation: none; }
+}
