@@ -2,6 +2,7 @@
 // fallback: KKPhim is fetched directly from https://phimapi.com and the local
 // store is backed by localStorage.
 
+import { DEFAULT_PLAYBACK_SEEK_SECONDS, normalizePlaybackSeekSeconds } from "../utils/playbackSeek";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -429,6 +430,7 @@ function defaultSettings(): AppSettings {
     autoNextEpisode: true,
     defaultQuality: "hd",
     playbackSpeed: 1,
+    playbackSeekSeconds: DEFAULT_PLAYBACK_SEEK_SECONDS,
     volume: 1,
     savedAccounts: [],
   };
@@ -684,19 +686,27 @@ export function clearSearchHistory(): Promise<void> {
 // Settings / storage / platform
 // ---------------------------------------------------------------------------
 
-export function getSettings(): Promise<AppSettings> {
-  if (!isTauriRuntime()) {
-    return Promise.resolve(readLocal<AppSettings>(LS_SETTINGS, defaultSettings()));
-  }
-  return invoke<AppSettings>("get_settings");
+export async function getSettings(): Promise<AppSettings> {
+  const stored = isTauriRuntime()
+    ? await invoke<Partial<AppSettings> | null>("get_settings")
+    : readLocal<Partial<AppSettings> | null>(LS_SETTINGS, null);
+  return {
+    ...defaultSettings(),
+    ...stored,
+    playbackSeekSeconds: normalizePlaybackSeekSeconds(stored?.playbackSeekSeconds),
+  };
 }
 
 export function saveSettings(settings: AppSettings): Promise<void> {
+  const normalized = {
+    ...settings,
+    playbackSeekSeconds: normalizePlaybackSeekSeconds(settings.playbackSeekSeconds),
+  };
   if (!isTauriRuntime()) {
-    writeLocal(LS_SETTINGS, settings);
+    writeLocal(LS_SETTINGS, normalized);
     return Promise.resolve();
   }
-  return invoke<void>("save_settings", { settings });
+  return invoke<void>("save_settings", { settings: normalized });
 }
 
 export function getStorageStats(): Promise<StorageStats> {

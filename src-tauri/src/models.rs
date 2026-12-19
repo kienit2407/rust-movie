@@ -209,8 +209,29 @@ pub struct AppSettings {
     pub auto_next_episode: bool,
     pub default_quality: String,
     pub playback_speed: f64,
+    #[serde(
+        default = "default_playback_seek_seconds",
+        deserialize_with = "read_playback_seek_seconds"
+    )]
+    pub playback_seek_seconds: u8,
     pub volume: f64,
     pub saved_accounts: Vec<SavedAccount>,
+}
+
+fn default_playback_seek_seconds() -> u8 {
+    10
+}
+
+fn read_playback_seek_seconds<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u8, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(match value.as_u64() {
+        Some(5) => 5,
+        Some(10) => 10,
+        Some(15) => 15,
+        _ => default_playback_seek_seconds(),
+    })
 }
 
 impl Default for AppSettings {
@@ -220,6 +241,7 @@ impl Default for AppSettings {
             auto_next_episode: true,
             default_quality: "auto".to_string(),
             playback_speed: 1.0,
+            playback_seek_seconds: default_playback_seek_seconds(),
             volume: 1.0,
             saved_accounts: Vec::new(),
         }
@@ -305,8 +327,36 @@ mod tests {
         assert!(s.auto_next_episode);
         assert_eq!(s.default_quality, "auto");
         assert_eq!(s.playback_speed, 1.0);
+        assert_eq!(s.playback_seek_seconds, 10);
         assert_eq!(s.volume, 1.0);
         assert!(s.saved_accounts.is_empty());
+    }
+
+    #[test]
+    fn app_settings_seek_seconds_migrates_without_losing_other_preferences() {
+        let settings = AppSettings {
+            language: "en".into(),
+            playback_speed: 1.5,
+            ..AppSettings::default()
+        };
+        let mut persisted = serde_json::to_value(settings).unwrap();
+        persisted.as_object_mut().unwrap().remove("playbackSeekSeconds");
+        let legacy: AppSettings = serde_json::from_value(persisted.clone()).unwrap();
+        assert_eq!(legacy.playback_seek_seconds, 10);
+        assert_eq!(legacy.language, "en");
+        assert_eq!(legacy.playback_speed, 1.5);
+        for (value, expected) in [
+            (serde_json::json!(5), 5),
+            (serde_json::json!(15), 15),
+            (serde_json::json!("15"), 10),
+            (serde_json::json!(7), 10),
+            (serde_json::Value::Null, 10),
+        ] {
+            persisted["playbackSeekSeconds"] = value;
+            let restored: AppSettings = serde_json::from_value(persisted.clone()).unwrap();
+            assert_eq!(restored.playback_seek_seconds, expected);
+            assert_eq!(restored.language, "en");
+        }
     }
 
     #[test]

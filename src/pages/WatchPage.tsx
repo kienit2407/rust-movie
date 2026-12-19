@@ -26,7 +26,11 @@ export default function WatchPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
-  const targetId = (location.state as { watchTrailId?: number } | null)?.watchTrailId;
+  const routeState = location.state as { watchTrailId?: number; detailEntryIndex?: number; detailSlug?: string } | null;
+  const targetId = routeState?.watchTrailId;
+  const historyIndex = window.history.state?.idx;
+  const backToKnownDetail = routeState?.detailSlug === slug &&
+    Number.isInteger(historyIndex) && routeState?.detailEntryIndex === historyIndex - 1;
   const navigate = useNavigate();
   const [trailId, setTrailId] = useState<number>();
   const watchPageRef = useRef<HTMLDivElement>(null);
@@ -113,8 +117,12 @@ export default function WatchPage() {
   const moveBetweenMovies = useCallback((direction: -1 | 1) => {
     const stop = watchTrail.neighbor(trailId, direction);
     if (!stop) return;
-    navigate(`/xem-phim/${encodeURIComponent(stop.slug)}?server=${stop.server}&ep=${stop.episode}`, { state: { watchTrailId: stop.id } });
-  }, [navigate, trailId]);
+    // The player's own film trail owns this navigation, not browser history.
+    navigate(`/xem-phim/${encodeURIComponent(stop.slug)}?server=${stop.server}&ep=${stop.episode}`, {
+      replace: true,
+      state: { ...routeState, watchTrailId: stop.id },
+    });
+  }, [navigate, routeState, trailId]);
 
   const saveTrailTime = useCallback((position: number) => {
     const stop = watchTrail.find(slug, trailId);
@@ -238,7 +246,13 @@ export default function WatchPage() {
           <div className="px-5 py-24"><ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /></div>
         ) : movie ? <div className="watch-film-enter">
         <header className="flex min-h-14 items-center gap-2 px-2 sm:px-4 lg:px-0">
-          <Link to={`/phim/${movie.slug}`} className="watch-action gap-2 px-2" aria-label="Chi tiết phim">
+          <Link to={`/phim/${movie.slug}`} replace className="watch-action gap-2 px-2" aria-label="Chi tiết phim"
+            onClick={(event) => {
+              if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigate(-1);
+            }}
+          >
             <ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span>
           </Link>
         </header>
@@ -320,7 +334,7 @@ export default function WatchPage() {
               <h2 className="mb-3 text-base font-semibold">Có thể bạn cũng thích</h2>
               <div data-motion-group className="space-y-1">
                 {recommendations.map((m) => (
-                  <Link key={m.slug} to={`/phim/${m.slug}`}
+                  <Link key={m.slug} to={`/phim/${m.slug}`} replace
                     className="group flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.06]">
                     {m.posterUrl && <img src={m.posterUrl} alt="" loading="lazy" className="h-16 w-11 shrink-0 rounded object-cover" />}
                     <div className="min-w-0 flex-1">

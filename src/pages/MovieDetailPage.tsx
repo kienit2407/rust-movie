@@ -180,6 +180,7 @@ export default function MovieDetailPage() {
   const posterFormats = [movie.lang, ...playableSources.map((index) => servers[index].serverName)].filter(Boolean).join(" · ");
   const routerIndex = typeof window === "undefined" ? undefined : window.history.state?.idx;
   const canGoBack = Number.isInteger(routerIndex) && routerIndex > 0;
+  const watchOrigin = { detailEntryIndex: routerIndex, detailSlug: movie.slug };
   const backLabel = canGoBack ? "Quay lại" : "Về trang chủ";
   const favorited = isFavorite(movie.slug);
   const watchedUpTo = resume?.lastEpisodeIndex ?? -1;
@@ -255,7 +256,7 @@ export default function MovieDetailPage() {
               <div className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate(watchTarget)}
+                  onClick={() => navigate(watchTarget, { state: watchOrigin })}
                   className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-4 sm:h-12 sm:px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
                   <Play className="h-[18px] w-[18px] fill-black" />
@@ -478,7 +479,7 @@ export default function MovieDetailPage() {
                           key={ep.name + globalIdx}
                           type="button"
                           onClick={() =>
-                            navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${globalIdx}`)
+                            navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${globalIdx}`, { state: watchOrigin })
                           }
                           className={`relative rounded-md px-2.5 py-2.5 text-xs font-medium tabular-nums transition ${
                             isCurrent

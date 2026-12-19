@@ -1,3 +1,4 @@
+import { DEFAULT_PLAYBACK_SEEK_SECONDS } from "../utils/playbackSeek";
 // Global app state: platform, settings, taxonomy cache, auth, favorites,
 // watch history, search history, command palette and toasts.
 //
@@ -117,6 +118,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoNextEpisode: true,
   defaultQuality: "hd",
   playbackSpeed: 1,
+  playbackSeekSeconds: DEFAULT_PLAYBACK_SEEK_SECONDS,
   volume: 1,
   savedAccounts: [],
 };

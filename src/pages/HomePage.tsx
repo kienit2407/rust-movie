@@ -195,8 +195,6 @@ export default function HomePage() {
             </HorizontalRail>
           </section>
 
-          <RecentComments />
-
           {/* Country rails sit directly on the seamless dark canvas — no box. */}
           <section aria-label="Country spotlight" className="space-y-10 sm:space-y-12">
             <div>
@@ -289,6 +287,7 @@ export default function HomePage() {
           </section>
         </>
       )}
+        <RecentComments />
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { normalizePlaybackSeekSeconds, PLAYBACK_SEEK_STEPS } from '../utils/playbackSeek';
 import { MobileBackButton } from '../components/MobileBackButton';
 import { SUPPORTED_LOCALES, useI18n } from '../i18n';
 import {
@@ -35,50 +36,53 @@ const SPEED_OPTIONS = ['0.75x', '1x', '1.25x', '1.5x'] as const;
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="liquid-glass-card rounded-3xl">
-      <header className="flex items-center gap-2 border-b border-white/10 px-6 py-4">
+      <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4">
         <span className="text-[var(--accent)]">{icon}</span>
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
       </header>
-      <div className="px-6 py-5">{children}</div>
+      <div className="px-4 py-4 sm:px-6 sm:py-5">{children}</div>
     </section>
   );
 }
 
 function Row({ label, hint, control }: { label: string; hint: string; control: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-3.5 first:pt-0 last:pb-0">
-      <div>
+    <div className="flex items-center justify-between gap-3 py-3 sm:gap-6 sm:py-3.5 first:pt-0 last:pb-0">
+      <div className="min-w-0">
         <p className="text-sm font-medium text-[var(--text-primary)]">{label}</p>
         <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{hint}</p>
       </div>
-      <div className="shrink-0">{control}</div>
+      <div className="max-w-[48%] shrink-0 break-words">{control}</div>
     </div>
   );
 }
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ checked, label, onChange }: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 rounded-full transition ${checked ? 'bg-[var(--accent)]' : 'bg-white/10'}`}
+      className="flex h-11 w-11 items-center rounded-full sm:[@media(pointer:fine)]:h-8"
     >
-      <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${checked ? 'left-[22px]' : 'left-0.5'}`}
-      />
+      <span aria-hidden="true" className={`relative h-6 w-11 rounded-full transition-colors ${checked ? 'bg-[var(--accent)]' : 'bg-white/10'}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'} left-0.5`} />
+      </span>
     </button>
   );
 }
 
 function Select({
   id,
+  label,
   value,
   options,
   onChange,
 }: {
   id: string;
+  label?: string;
   value: string;
   options: readonly string[];
   onChange: (v: string) => void;
@@ -86,10 +90,11 @@ function Select({
   return (
     <select
       id={id}
+      aria-label={label}
       name={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-white/15 bg-[var(--bg-elevated)] px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
+      className="min-h-11 max-w-full rounded-lg border border-white/15 bg-[var(--bg-elevated)] px-2.5 sm:[@media(pointer:fine)]:min-h-9 sm:px-3 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
     >
       {options.map((o) => (
         <option key={o} value={o}>
@@ -140,7 +145,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div data-motion-group="panel" className="mx-auto max-w-[980px] space-y-6 px-6 pb-16 pt-24 lg:px-8">
+    <div data-motion-group="panel" className="mx-auto max-w-[980px] space-y-6 px-4 pb-20 sm:px-6 sm:pb-16 pt-24 lg:px-8">
       <div className="flex items-center gap-3">
         <MobileBackButton />
         <div>
@@ -162,7 +167,7 @@ export default function SettingsPage() {
                   setLocale(l.code);
                   void updateSettings({ language: l.code });
                 }}
-                className={`rounded-xl border px-3 py-2.5 text-sm transition ${
+                className={`min-h-11 rounded-xl border px-2 py-2 text-sm sm:px-3 sm:py-2.5 transition ${
                   active
                     ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] text-[var(--text-primary)] bg-white/5'
                     : 'border-white/10 text-[var(--text-secondary)] hover:border-white/25 hover:text-[var(--text-primary)]'
@@ -187,6 +192,7 @@ export default function SettingsPage() {
             control={
               <Toggle
                 checked={Boolean(settings.autoNextEpisode)}
+                label="Tự động chuyển tập"
                 onChange={(v) => void updateSettings({ autoNextEpisode: v })}
               />
             }
@@ -212,6 +218,19 @@ export default function SettingsPage() {
                 value={`${settings.playbackSpeed}x`}
                 options={SPEED_OPTIONS}
                 onChange={(v) => void updateSettings({ playbackSpeed: parseFloat(v) })}
+              />
+            }
+          />
+          <Row
+            label="Bước tua"
+            hint="Dùng cho phím mũi tên, J/L và chạm hai lần lên video."
+            control={
+              <Select
+                id="playback-seek-step"
+                label="Bước tua"
+                value={`${settings.playbackSeekSeconds} giây`}
+                options={PLAYBACK_SEEK_STEPS.map((seconds) => `${seconds} giây`)}
+                onChange={(v) => updateSettings({ playbackSeekSeconds: normalizePlaybackSeekSeconds(Number.parseInt(v, 10)) })}
               />
             }
           />
@@ -243,14 +262,14 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
               void clearApiCache();
               showToast('Đã xóa cache API');
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
           >
             <Trash2 className="h-4 w-4" />
             Xóa cache API
@@ -261,7 +280,7 @@ export default function SettingsPage() {
               void clearSearchHistory();
               showToast('Đã xóa lịch sử tìm kiếm');
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
           >
             <Search className="h-4 w-4" />
             Xóa lịch sử tìm kiếm
@@ -270,7 +289,7 @@ export default function SettingsPage() {
             type="button"
             onClick={() => void handleClearWatchHistory()}
             onBlur={() => setConfirmClearHistory(false)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition ${
+            className={`inline-flex items-center gap-2 rounded-xl border min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 transition ${
               confirmClearHistory
                 ? 'border-red-500/50 bg-red-500/10 text-red-400'
                 : 'border-white/15 text-[var(--text-primary)] hover:border-red-500/50'
@@ -299,7 +318,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => void signInWithGoogle(true)}
-                className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+                className="rounded-xl border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
               >
                 {t("desktopSwitchAccount")}
               </button>
@@ -313,7 +332,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+                  className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-red-400 transition hover:bg-red-500/10"
                 >
                   <LogOut className="h-4 w-4" />
                   Sign Out
@@ -325,9 +344,9 @@ export default function SettingsPage() {
       </Section>
 
       {/* Section 5 — Đóng góp ý kiến & Thông tin ứng dụng */}
-      <section className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] p-6">
+      <section className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] p-4 sm:p-6">
         <div className="flex items-start gap-4">
-          <img src="/app-icon.png" alt="Rust Movie" className="h-12 w-12 rounded-xl" />
+          <img src="/app-icon.png" alt="Rust Movie" className="size-9 shrink-0 rounded-xl sm:size-12" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-[var(--text-primary)]">Rust Movie v1.0.0</h2>
@@ -342,11 +361,11 @@ export default function SettingsPage() {
               Gặp lỗi hay có ý tưởng? Gửi đánh giá trực tiếp đến{' '}
               <span className="font-medium text-[var(--text-primary)]">trungkien24072005@gmail.com</span>.
             </p>
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => void openFeedbackGmail()}
-                className="cta-copper inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition hover:brightness-110"
+                className="cta-copper inline-flex items-center gap-2 rounded-full min-h-11 px-3 py-2 text-sm font-semibold sm:[@media(pointer:fine)]:min-h-9 sm:px-5 transition hover:brightness-110"
               >
                 <Mail className="h-4 w-4" />
                 Gửi qua Gmail Web
@@ -361,7 +380,7 @@ export default function SettingsPage() {
                     showToast('Không sao chép được địa chỉ email.', 'error');
                   }
                 }}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
               >
                 <Copy className="h-4 w-4" />
                 Sao chép email
@@ -369,7 +388,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => void openExternalUrl(FEEDBACK_MAILTO)}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition hover:border-white/30 hover:text-[var(--text-primary)]"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-secondary)] transition hover:border-white/30 hover:text-[var(--text-primary)]"
               >
                 <Mail className="h-4 w-4" />
                 Mở ứng dụng Mail
@@ -377,7 +396,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => void openExternalUrl('https://github.com/kienit2407/rust-movie')}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
               >
                 <Github className="h-4 w-4" />
                 GitHub Repo

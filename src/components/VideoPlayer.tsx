@@ -11,6 +11,7 @@ import {
   SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
 } from "@phosphor-icons/react";
 import { Button } from "./reui/watch-primitives";
+import { PLAYBACK_SEEK_STEPS } from "../utils/playbackSeek";
 import { EpisodePicker } from "./EpisodePicker";
 import { SourcePicker } from "./SourcePicker";
 import { useApp } from "../context/AppContext";
@@ -47,8 +48,6 @@ interface Osd { id: number; text: string; side: "left" | "right" | "center" }
 interface SubtitleTrack { index: number; label: string }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-const KEY_SEEK_SEC = 5;
-const TAP_SEEK_SEC = 15;
 const DOUBLE_TAP_MS = 280;
 const UI_HIDE_MS = 3000;
 const NEXT_UP_WINDOW_MS = 20_000; // next-episode card in last 20s
@@ -61,11 +60,10 @@ const SLEEP_OPTIONS = [
   { value: 60, label: "60 phút" },
 ] as const;
 
-const SHORTCUTS: { keys: string; desc: string }[] = [
+const shortcutsFor = (seekSeconds: number): { keys: string; desc: string }[] => [
   { keys: "Space / K", desc: "Phát / Tạm dừng" },
   { keys: "Giữ Space", desc: "Tua nhanh 2x" },
-  { keys: "← →", desc: "Tua ±5 giây" },
-  { keys: "J L", desc: "Tua ±15 giây" },
+  { keys: "← → / J L", desc: `Tua ±${seekSeconds} giây` },
   { keys: "↑ ↓", desc: "Âm lượng" },
   { keys: "M", desc: "Tắt / Bật tiếng" },
   { keys: "F", desc: "Toàn màn hình" },
@@ -90,7 +88,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     episodeNames, currentEpisodeIdx, onSelectEpisode,
     serverNames, currentServerIdx, onSelectServer,
   } = props;
-  const { settings } = useApp();
+  const { settings, updateSettings } = useApp();
+  const seekSeconds = settings.playbackSeekSeconds;
   const { t } = useI18n();
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -453,10 +452,10 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       }
       switch (k) {
         case "k": togglePlay(); break;
-        case "arrowleft": e.preventDefault(); seekBy(-KEY_SEEK_SEC); break;
-        case "arrowright": e.preventDefault(); seekBy(KEY_SEEK_SEC); break;
-        case "j": seekBy(-TAP_SEEK_SEC); break;
-        case "l": seekBy(TAP_SEEK_SEC); break;
+        case "arrowleft": e.preventDefault(); seekBy(-seekSeconds); break;
+        case "arrowright": e.preventDefault(); seekBy(seekSeconds); break;
+        case "j": seekBy(-seekSeconds); break;
+        case "l": seekBy(seekSeconds); break;
         case "arrowup": e.preventDefault(); changeVolume(0.05); break;
         case "arrowdown": e.preventDefault(); changeVolume(-0.05); break;
         case "m": toggleMute(); break;
@@ -490,7 +489,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, epDrawerOpen, closeEpisodeDrawer]);
+  }, [togglePlay, seekBy, seekSeconds, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, epDrawerOpen, closeEpisodeDrawer]);
 
   // Auto-next countdown (ended) + next-up pre-roll card.
   useEffect(() => {
@@ -527,15 +526,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         seekCountRef.current = 1;
       }
       seekTapRef.current = now;
-      const secs = seekCountRef.current * TAP_SEEK_SEC;
+      const secs = seekCountRef.current * seekSeconds;
       const video = videoRef.current;
       if (video && Number.isFinite(video.duration)) {
-        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + (dir === "right" ? secs : -secs)));
+        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + (dir === "right" ? seekSeconds : -seekSeconds)));
       }
       showOsd(`${dir === "right" ? "+" : "-"}${secs}s`, dir);
       pokeUi();
     },
-    [pokeUi, showOsd],
+    [pokeUi, seekSeconds, showOsd],
   );
 
   const onSurfaceClick = (e: React.MouseEvent) => {
@@ -892,6 +891,13 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     min={0} max={Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1} step={100}
                     disabled={!Number.isFinite(durationMs) || durationMs <= 0}
                     value={positionMs}
+                    onKeyDown={(e) => {
+                      if (e.altKey || e.ctrlKey || e.metaKey) return;
+                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                        e.preventDefault();
+                        seekBy(e.key === "ArrowLeft" ? -seekSeconds : seekSeconds);
+                      }
+                    }}
                     onChange={(e) => {
                       const time = Number(e.target.value);
                       const video = videoRef.current;
@@ -959,6 +965,22 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                             <Button key={s} type="button" onClick={() => applySpeed(s)}
                               className={`min-h-9 rounded-md px-2 py-1 tabular-nums ${speed === s ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{s}x</Button>
                           ))}
+                        </div>
+                        <div role="group" aria-label="Bước tua">
+                          <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Bước tua</p>
+                          <div className="flex gap-1 px-1">
+                            {PLAYBACK_SEEK_STEPS.map((seconds) => (
+                              <Button key={seconds} type="button" aria-pressed={seekSeconds === seconds}
+                                onClick={() => {
+                                  seekCountRef.current = 0;
+                                  seekDirRef.current = null;
+                                  updateSettings({ playbackSeekSeconds: seconds });
+                                }}
+                                className={`flex-1 px-2 tabular-nums ${seekSeconds === seconds ? "bg-white text-black" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>
+                                {seconds} giây
+                              </Button>
+                            ))}
+                          </div>
                         </div>
                         <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Khung hình</p>
                         <div className="flex gap-1 px-1">
@@ -1049,7 +1071,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 <span className="text-xs font-semibold text-white">Phím tắt</span>
                 <Button type="button" onClick={() => setShowKeys(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={14} /></Button>
               </div>
-              {SHORTCUTS.map((s) => (
+              {shortcutsFor(seekSeconds).map((s) => (
                 <div key={s.keys} className="flex items-center justify-between py-0.5 text-[11px]">
                   <kbd className="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[#e85d3a]">{s.keys}</kbd>
                   <span className="text-white/60">{s.desc}</span>

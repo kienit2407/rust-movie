@@ -501,7 +501,10 @@ mod tests {
         let s = store.get_settings().unwrap();
         assert_eq!(s, AppSettings::default());
 
-        let s2 = AppSettings::default();
+        let s2 = AppSettings {
+            playback_seek_seconds: 15,
+            ..AppSettings::default()
+        };
         store.save_settings(&s2).unwrap();
         let loaded = store.get_settings().unwrap();
         assert_eq!(loaded, s2);

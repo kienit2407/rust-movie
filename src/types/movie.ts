@@ -1,3 +1,5 @@
+import type { PlaybackSeekSeconds } from "../utils/playbackSeek";
+
 // Domain types mirroring the Rust `camelCase` structs in src-tauri/src/models.rs,
 // plus the Supabase-side domain types used by the web/desktop data layer.
 
@@ -160,6 +162,7 @@ export interface AppSettings {
   autoNextEpisode: boolean;
   defaultQuality: string;
   playbackSpeed: number;
+  playbackSeekSeconds: PlaybackSeekSeconds;
   volume: number;
   savedAccounts: SavedAccount[];
 }
