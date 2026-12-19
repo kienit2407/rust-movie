@@ -2,7 +2,15 @@
   touch-action: pan-y pinch-zoom;
 }
 
-.hero-spotlight-link, .hero-spotlight button:not(:disabled) {
+.hero-spotlight-link {
+  cursor: grab;
+}
+
+.hero-spotlight-link:active {
+  cursor: grabbing;
+}
+
+.hero-spotlight button:not(:disabled) {
   cursor: pointer;
 }
 
