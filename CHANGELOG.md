@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Bật tiếng phim mặc định. Chuyển công tắc âm thanh vào cài đặt để không che màn chiếu.
+
 ## [1.0.8]
 
 - Link vé mời có ảnh xem trước khi chia sẻ trên Zalo; link cũ vẫn vào phòng được.

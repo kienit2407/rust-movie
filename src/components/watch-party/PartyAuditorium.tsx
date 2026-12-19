@@ -14,10 +14,11 @@ function subscribeLandscape(change: () => void) {
   return () => media.removeEventListener("change", change);
 }
 
-export function PartyAuditorium({ capacity, seat, screen, messages, viewerId, onSend, playback }: {
+export function PartyAuditorium({ capacity, seat, screen, messages, viewerId, onSend, playback, filmAudio }: {
   capacity: PartyCapacity; seat: number | null; screen: ReactNode;
   messages: readonly PartyMessage[]; viewerId: string; onSend: (body: string) => Promise<void>;
   playback?: { playing: boolean; disabled: boolean; toggle: () => void };
+  filmAudio: { enabled: boolean; toggle: () => void };
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const native = useRef(false);
@@ -89,16 +90,19 @@ export function PartyAuditorium({ capacity, seat, screen, messages, viewerId, on
         {playback.playing ? <PauseIcon size={19} weight="fill" /> : <PlayIcon size={19} weight="fill" />}
       </Button>}
       <Dialog.Root open={prefs} onOpenChange={setPrefs}>
-        <Dialog.Trigger asChild><Button className="party-viewer__button" aria-label="Cài đặt chat trên màn chiếu">
+        <Dialog.Trigger asChild><Button className="party-viewer__button" aria-label="Cài đặt màn chiếu">
           <SlidersHorizontalIcon size={20} aria-hidden />
         </Button></Dialog.Trigger>
         <Dialog.Portal container={frame.current}>
           <Dialog.Overlay className="party-viewer__prefs-dim" />
           <Dialog.Content className="party-panel party-viewer__prefs">
-            <header><Dialog.Title>Chat trên màn chiếu</Dialog.Title>
-              <Dialog.Close asChild><Button className="party-catalog-icon" aria-label="Đóng cài đặt chat"><XIcon size={18} aria-hidden /></Button></Dialog.Close>
+            <header><Dialog.Title>Cài đặt màn chiếu</Dialog.Title>
+              <Dialog.Close asChild><Button className="party-catalog-icon" aria-label="Đóng cài đặt màn chiếu"><XIcon size={18} aria-hidden /></Button></Dialog.Close>
             </header>
-            <Dialog.Description>Chỉ đổi cách hiển thị trên máy anh.</Dialog.Description>
+            <Dialog.Description>Chỉ đổi âm thanh và cách hiển thị trên máy anh.</Dialog.Description>
+            <Button className="party-viewer__switch" role="switch" aria-checked={filmAudio.enabled} onClick={filmAudio.toggle}>
+              Âm thanh phim <i aria-hidden="true" />
+            </Button>
             <Button className="party-viewer__switch" role="switch" aria-checked={showMessages} onClick={() => setShowMessages(!showMessages)}>
               Hiện tin nhắn <i aria-hidden="true" />
             </Button>

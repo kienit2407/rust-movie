@@ -202,11 +202,10 @@
   line-height:1.06; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .party-screen-cover time { font-size:clamp(.9rem,3vw,2.45rem); font-variant-numeric:tabular-nums; letter-spacing:.06em; }
 .party-screen-cover p { font-size:clamp(.66rem,1.6vw,.9rem); }
-.party-screen-cover button,.party-sound {
+.party-screen-cover button {
   display:inline-flex; align-items:center; justify-content:center; gap:.3rem; min-height:44px;
   border-radius:99px; color:#2e171e; background:#ffd8a8; padding:.25rem .65rem; font-size:clamp(.7rem,1.8vw,.9rem); font-weight:680;
 }
-.party-sound { position:absolute; inset-inline-end:.35rem; bottom:.35rem; min-width:44px; color:white; background:#1b1424e8; border:1px solid #a58a83; }
 /* The left transcript sits in a lower aisle below the picture and seat map. */
 .party-auditorium:has(.cinema-stage[data-view="pov"]) { background:#160e17; }
 .party-auditorium .cinema-stage[data-view="pov"] { padding-bottom:var(--party-pov-aisle); }

@@ -2,7 +2,7 @@ import { Button } from "../reui/watch-primitives";
 import CrabLoading from "../CrabLoading";
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
-import { PlayIcon, SpeakerHighIcon, SpeakerSlashIcon } from "@phosphor-icons/react";
+import { PlayIcon } from "@phosphor-icons/react";
 import { formatPartyCountdown, playbackPosition, type PartyReading } from "../../services/watchParty";
 
 export function validPartyMedia(source: unknown): source is string {
@@ -13,19 +13,19 @@ export function validPartyMedia(source: unknown): source is string {
   } catch { return false; }
 }
 
-export function PartyScreen({ reading, source, poster, now, sourceStatus, onRetry }: {
+export function PartyScreen({ reading, source, poster, now, sourceStatus, muted, onRetry }: {
   reading: PartyReading;
   source?: string;
   poster?: string;
   now: number;
   sourceStatus: "loading" | "ready" | "missing";
+  muted: boolean;
   onRetry: () => void;
 }) {
   const { room, clockOffset } = reading;
   const start = Date.parse(room.startsAt);
   const started = now >= start;
   const [entered, setEntered] = useState(false);
-  const [muted, setMuted] = useState(true);
   const [failedSource, setFailedSource] = useState<string>();
   const problem = failedSource && failedSource === source ? "Nguồn phim không tải được. Anh thử kết nối lại nhé." : "";
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
@@ -116,8 +116,6 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus, onRetr
       {loadingVideo && <div className="party-screen-cover party-screen-loading">
         <CrabLoading label="Đang tải phim…" />
       </div>}
-      {!problem && !autoplayBlocked && !loadingVideo && <Button type="button" className="party-sound" aria-label={muted ? "Bật tiếng" : "Tắt tiếng"}
-        onClick={() => setMuted((value) => !value)}>{muted ? <SpeakerSlashIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}</Button>}
       {(problem || autoplayBlocked) && <div className="party-screen-cover">
         <p>{problem || "Trình duyệt cần anh bấm để phát phim."}</p>
         <Button type="button" onClick={() => {

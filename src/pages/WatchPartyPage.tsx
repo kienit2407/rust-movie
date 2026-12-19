@@ -35,6 +35,8 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
   const room = reading?.room;
   const chatSound = usePartyChatSound(room?.messages, viewerId);
   const [soundStatus, setSoundStatus] = useState("");
+  const [filmAudio, setFilmAudio] = useState(true);
+  const toggleFilmAudio = () => setFilmAudio((enabled) => !enabled);
   const movieSlug = room?.movieSlug;
   const sourceKey = room?.sourceKey;
   const episode = room?.episodeSlug;
@@ -189,7 +191,9 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
               }}><LinkIcon size={17} aria-hidden /> Chép vé mời</Button>
               {shareFallback && <input className="party-share-fallback" aria-label="Link vé mời" readOnly value={shareFallback} onFocus={(event) => event.currentTarget.select()} />}
             </section>
-            <section className="party-drawer-actions" aria-label="Âm báo chat">
+            <section className="party-drawer-actions" aria-label="Âm thanh">
+              <Button className="party-soft" role="switch" aria-label="Âm thanh phim" aria-checked={filmAudio}
+                onClick={toggleFilmAudio}>Âm thanh phim: {filmAudio ? "Bật" : "Tắt"}</Button>
               <div className="party-chat-sound-controls">
                 <Button className="party-soft" role="switch" aria-label="Âm báo chat" aria-checked={chatSound.enabled}
                   onClick={() => { chatSound.toggle(); setSoundStatus(""); }}>Âm báo chat: {chatSound.enabled ? "Bật" : "Tắt"}</Button>
@@ -221,8 +225,9 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
     {stale && <p className="party-error" role="status">Chưa cập nhật được trạng thái phòng. <Button type="button" onClick={reconnect}>Kết nối lại</Button></p>}
     <PartyAuditorium capacity={room.capacity} seat={seat} messages={room.messages} viewerId={viewerId}
       screen={<PartyScreen reading={reading} now={now} source={selectedMedia.url} poster={selectedMedia.poster}
-        sourceStatus={selectedMedia.status} onRetry={() => setMediaRefresh((attempt) => attempt + 1)} />}
+        sourceStatus={selectedMedia.status} muted={!filmAudio} onRetry={() => setMediaRefresh((attempt) => attempt + 1)} />}
       onSend={async (body) => { accept(await sendPartyChat(code, body)); }}
+      filmAudio={{ enabled: filmAudio, toggle: toggleFilmAudio }}
       playback={isHost && started ? { playing: room.playback.playing, disabled: busy || stale,
         toggle: () => void changePlayback(!room.playback.playing, current) } : undefined} />
     {!toolsOpen && !confirmClose && problemText && <p className="party-error" role="alert">{problemText}</p>}
