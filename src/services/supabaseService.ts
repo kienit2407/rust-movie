@@ -568,6 +568,9 @@ export async function postComment(
     if (gif && missingCommentGifColumn(error)) {
       throw new Error("Máy chủ chưa hỗ trợ gửi GIF trong bình luận.");
     }
+    if (gif && error?.code === "42501") {
+      throw new Error("Chưa có quyền gửi bình luận kèm GIF. Anh thử tải lại hoặc gửi bình luận chỉ có chữ.");
+    }
     if (gif && !content.trim() && error?.code === "23514") {
       throw new Error("Máy chủ chưa cho phép bình luận chỉ có GIF. Hãy thêm một lời nhắn.");
     }

@@ -56,7 +56,8 @@
 .film-discussion-body[data-folded="true"] { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .film-discussion-body > strong, .film-discussion-reply-to > strong { color: var(--thread-accent); font-weight: 550; }
 .film-discussion-target-note { display: block; color: var(--thread-secondary); font-size: .7rem; margin-top: .17rem; }
-.film-discussion-actions, .film-discussion-composer-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.film-discussion-actions, .film-discussion-submit-error { color: #ffaca5; font-size: .8rem; margin-block-start: .45rem; }
+.film-discussion-composer-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .film-discussion-actions { margin-left: -7px; }
 .film-discussion-action {
   display: inline-flex; align-items: center; justify-content: center; gap: .32rem; min-height: 31px; min-width: 32px;

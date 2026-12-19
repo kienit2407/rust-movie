@@ -139,6 +139,7 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
   const [attachment, setAttachment] = useState<string>();
   const [pickingGif, setPickingGif] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [submitError, setSubmitError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const gifTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
@@ -153,11 +154,14 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
     event.preventDefault();
     if (posting || pickingGif || !hasDraft) return;
     setPosting(true);
+    setSubmitError(undefined);
     try {
       if (await onSubmit(draft.trim(), attachment)) {
         setDraft("");
         setAttachment(undefined);
       }
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Không gửi được bình luận. Anh thử lại nhé.");
     } finally { setPosting(false); }
   }
   return <>
@@ -169,7 +173,8 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
         <div className="film-discussion-gif-row">
           <input ref={input} id={inputId} type="text" name={target ? "movie-reply" : "movie-comment"}
             autoComplete="off" enterKeyHint="send" aria-label={label} placeholder={label}
-            value={draft} onChange={(event) => setDraft(event.target.value)}
+            value={draft} aria-describedby={submitError ? `${inputId}-error` : undefined}
+            onChange={(event) => { setDraft(event.target.value); setSubmitError(undefined); }}
             onKeyDown={(event) => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} />
           <button ref={gifTrigger} className="film-discussion-action film-discussion-gif-trigger" type="button"
             aria-label={attachment ? "Đổi GIF" : "Thêm GIF"} title={attachment ? "Đổi GIF" : "Tìm GIF"}
@@ -180,12 +185,14 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
         {suggestion && <InlineGifSuggestions key={suggestion.query} label={suggestion.label} query={suggestion.query}
           onPick={(url) => {
             setAttachment(url);
+            setSubmitError(undefined);
             input.current?.focus({ preventScroll: true });
           }} />}
         {attachment && <div className="film-discussion-gif-preview">
           <CommentGif key={attachment} url={attachment} preview />
-          <button className="film-discussion-action" type="button" onClick={() => setAttachment(undefined)} disabled={posting}>Bỏ GIF</button>
+          <button className="film-discussion-action" type="button" onClick={() => { setAttachment(undefined); setSubmitError(undefined); }} disabled={posting}>Bỏ GIF</button>
         </div>}
+        {submitError && <p className="film-discussion-submit-error" id={`${inputId}-error`} role="alert">{submitError}</p>}
         <div className="film-discussion-composer-actions">
           {target && <button type="button" className="film-discussion-action" onClick={onCancel}>Hủy</button>}
           <button type="submit" className="film-discussion-action film-discussion-submit" disabled={posting || !hasDraft}>
@@ -196,7 +203,7 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
     </form>
     {pickingGif && <GifPicker onClose={closePicker} onPick={(url) => {
       const trusted = getTrustedCommentGifUrl(url);
-      if (trusted) setAttachment(trusted);
+      if (trusted) { setAttachment(trusted); setSubmitError(undefined); }
       closePicker();
     }} />}
   </>;
@@ -348,27 +355,22 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     } finally { if (kind === "like") reactions.current.delete(comment.id); }
   };
   const publish = async (text: string, id?: string, target?: Target, gifUrl?: string) => {
-    if (!user) return false;
-    try {
-      const added = await postComment(movieSlug, user.id, text, id ?? null, target, gifUrl);
-      if (!added) return false;
-      const row = { ...added, author: added.author ?? { id: user.id, displayName: name, username: null, avatarUrl: avatar ?? null } };
-      if (id) {
-        setThreads((prev) => {
-          const state = prev[id] ?? { opened: true };
-          const current = state.page ?? blank;
-          return { ...prev, [id]: { ...state, target: undefined, page: { ...current, items: mergeComments(current.items, [row], true) } } };
-        });
-        setRoots((prev) => prev && { ...prev, items: prev.items.map((item) => item.id === id ? { ...item, replyCount: item.replyCount + 1 } : item) });
-      } else {
-        setRoots((prev) => ({ ...(prev ?? blank), items: mergeComments(prev?.items ?? [], [row], false) }));
-      }
-      showToast(id ? "Đã gửi trả lời." : "Đã gửi bình luận.");
-      return true;
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Không gửi được bình luận.");
-      return false;
+    if (!user) throw new Error("Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.");
+    const added = await postComment(movieSlug, user.id, text, id ?? null, target, gifUrl);
+    if (!added) throw new Error("Không gửi được bình luận. Vui lòng thử lại.");
+    const row = { ...added, author: added.author ?? { id: user.id, displayName: name, username: null, avatarUrl: avatar ?? null } };
+    if (id) {
+      setThreads((prev) => {
+        const state = prev[id] ?? { opened: true };
+        const current = state.page ?? blank;
+        return { ...prev, [id]: { ...state, target: undefined, page: { ...current, items: mergeComments(current.items, [row], true) } } };
+      });
+      setRoots((prev) => prev && { ...prev, items: prev.items.map((item) => item.id === id ? { ...item, replyCount: item.replyCount + 1 } : item) });
+    } else {
+      setRoots((prev) => ({ ...(prev ?? blank), items: mergeComments(prev?.items ?? [], [row], false) }));
     }
+    showToast(id ? "Đã gửi trả lời." : "Đã gửi bình luận.");
+    return true;
   };
 
   const entry = (comment: ThreadComment, root: ThreadComment, missing = false) => <CommentEntry

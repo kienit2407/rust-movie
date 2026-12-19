@@ -4,7 +4,7 @@ Comments can carry one optional direct GIPHY GIF rendition. The app accepts HTTP
 
 ## Deploy explicitly
 
-The repository ships `supabase/migrations/20261219000000_movie_comment_gifs.sql` for a project already running the existing film-comments schema. Review it for your chosen project and apply through your usual migration workflow. The app does not apply migrations automatically. The migration adds one nullable text column. Its `NOT VALID` check protects new inserts/updates without scanning historical rows during deployment; if the project already had a `gif_url` column, review any pre-existing values before validating the check.
+The repository ships `supabase/migrations/20261219000000_movie_comment_gifs.sql` for a project already running the existing film-comments schema. Review it for your chosen project and apply through your usual migration workflow. Also apply the follow-up `20261219000100_allow_comment_gif_insert.sql` so authenticated users with existing column-specific INSERT grants can include the attachment. It does not grant UPDATE access, grant anonymous access, or change row-level policies. The app does not apply migrations automatically. The migration adds one nullable text column. Its `NOT VALID` check protects new inserts/updates without scanning historical rows during deployment; if the project already had a `gif_url` column, review any pre-existing values before validating the check.
 
 Text-only posting and reading still work against the old schema. Trying to attach a GIF on that schema shows a clear migration-required error; it will not post the text and silently discard the attachment.
 
