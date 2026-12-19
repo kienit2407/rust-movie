@@ -174,7 +174,7 @@ function AppShell() {
 
       {christmas && <>
         <ChristmasAtmosphere theater={isWatchPage} />
-        {!isWatchPage && <ChristmasLights placement="header" />}
+        {location.pathname === "/" && <ChristmasLights placement="header" />}
       </>}
       {!isWatchPage && <MobileBottomNav />}
       <CommandPalette />
