@@ -104,19 +104,6 @@
 
 .film-discussion-disclosure { height: var(--thread-disclosure-size); }
 
-.film-discussion-thread > .film-discussion-disclosure::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: 0;
-  width: calc(var(--root-arm) + .4rem);
-  height: calc(var(--thread-disclosure-size) / 2);
-  border-inline-start: 1px solid var(--thread-branch);
-  border-block-end: 1px solid var(--thread-branch);
-  border-end-start-radius: 8px;
-}
-
 /* The expanded trunk runs straight through the disclosure and its top pad.
    All elbows and vertical segments use the very same inherited x-coordinate. */
 .film-discussion-thread[data-replies-visible]::before,
@@ -128,11 +115,6 @@
   inset-block-start: 0;
   height: var(--thread-disclosure-size);
   border-inline-start: 1px solid var(--thread-branch);
-}
-
-.film-discussion-thread[data-replies-visible] > .film-discussion-disclosure::before {
-  border-inline-start: 0;
-  border-end-start-radius: 0;
 }
 
 .film-discussion-open { position: relative; padding: 4px 0 .18rem; min-width: 0; }

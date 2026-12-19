@@ -312,9 +312,10 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
           const count = Math.max(rows.length, root.replyCount);
           const id = `${rootId}-${root.id}`;
           const expanded = !!thread?.opened;
-          return <li key={root.id} className="film-discussion-root" data-thread-line={count > 0 || undefined}>
+          const showBranches = expanded && rows.length > 0;
+          return <li key={root.id} className="film-discussion-root" data-thread-line={showBranches || undefined}>
             {entry(root, root)}
-            {(count > 0 || thread?.target) && <div className="film-discussion-thread" data-replies-visible={expanded && rows.length > 0 || undefined}>
+            {(count > 0 || thread?.target) && <div className="film-discussion-thread" data-replies-visible={showBranches || undefined}>
               {count > 0 && <button type="button" className="film-discussion-action film-discussion-toggle film-discussion-disclosure" aria-expanded={expanded}
                 aria-controls={expanded ? id : undefined} onClick={() => open(root)}>
                 <span className="film-discussion-disclosure-icon" aria-hidden="true">
