@@ -40,6 +40,7 @@ export interface VideoPlayerProps {
   onSelectEpisode?: (idx: number) => void;
   /** In-player server switcher. */
   serverNames?: string[];
+  sourcePosterUrl?: string;
   currentServerIdx?: number;
   onSelectServer?: (idx: number) => void;
 }
@@ -87,7 +88,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs,
     hasNextEpisode, onNextEpisode, previousMovie, nextMovie, onProgress, onPlaybackPosition,
     episodeNames, currentEpisodeIdx, onSelectEpisode,
-    serverNames, currentServerIdx, onSelectServer,
+    serverNames, currentServerIdx, onSelectServer, sourcePosterUrl,
   } = props;
   const { settings, updateSettings } = useApp();
   const seekSeconds = settings.playbackSeekSeconds;
@@ -1077,7 +1078,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>
                 <Button type="button" onClick={closeEpisodeDrawer} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></Button>
               </div>
-              {serverNames && onSelectServer && <SourcePicker placement="drawer" names={serverNames}
+              {serverNames && onSelectServer && <SourcePicker placement="drawer" names={serverNames} movieTitle={title} posterUrl={sourcePosterUrl || posterUrl}
                 selectedIndex={currentServerIdx ?? 0} onSelect={onSelectServer} />}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
                 <EpisodePicker appearance="screen" episodes={episodeNames} activeIndex={currentEpisodeIdx ?? 0}

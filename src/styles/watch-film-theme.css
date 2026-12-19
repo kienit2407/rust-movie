@@ -49,14 +49,12 @@
 .watch-film-theme [data-theater] .watch-film-play:hover {
   background: color-mix(in srgb, var(--watch-film-accent) 27%, rgb(6 7 9 / .89));
 }
-.watch-film-theme .watch-button[data-film-action="primary"],
-.watch-film-theme .watch-source-chip[aria-checked="true"] {
+.watch-film-theme .watch-button[data-film-action="primary"] {
   border-color: var(--watch-film-accent);
   background: var(--watch-film-accent);
   color: var(--watch-film-ink);
 }
-.watch-film-theme .watch-button[data-film-action="primary"]:hover,
-.watch-film-theme .watch-source-chip[aria-checked="true"]:hover {
+.watch-film-theme .watch-button[data-film-action="primary"]:hover {
   border-color: var(--watch-film-accent);
   background: var(--watch-film-accent);
   color: var(--watch-film-ink);
@@ -90,7 +88,6 @@
 }
 .watch-film-theme :is(
   [data-film-action="primary"],
-  .watch-source-chip[aria-checked="true"],
   .episode-picker-item[aria-current="true"],
   .episode-range[aria-pressed="true"],
   .episode-jump-submit

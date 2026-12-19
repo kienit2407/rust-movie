@@ -21,6 +21,7 @@ import { Button } from "../components/reui/watch-primitives";
 import { MovieCardPortrait } from "../components/MovieCards";
 import { DetailPageSkeleton } from "../components/Skeletons";
 import { ErrorState } from "../components/StateViews";
+import { getPlayableSourceIndexes } from "../utils/playableSources";
 import { SourcePicker } from "../components/SourcePicker";
 import { extractYoutubeId } from "../utils/format";
 
@@ -121,17 +122,16 @@ export default function MovieDetailPage() {
   }, [hash, loading, movie, tab]);
 
   const servers = movie?.episodes ?? [];
-  const playableSources = servers.flatMap((server, index) => server.serverData.length > 0 ? [index] : []);
+  const resume = movie ? getProgressForMovie(movie.slug) : null;
+  const playableSources = getPlayableSourceIndexes(servers, serverChoice ?? resume?.lastServerIndex ?? -1);
   const movieType = movie?.movieType.trim().toLowerCase();
   const standalone = playableSources.length > 0 && playableSources.every((i) => servers[i].serverData.length === 1) && (
     movieType === "single" || (movieType !== "series" && (
       fullLabel(movie?.episodeCurrent) || playableSources.every((i) => fullLabel(servers[i].serverData[0].name))
     ))
   );
-  // SourcePicker shows only playable alternatives for a standalone film, but
-  // keeps the original API index for the Watch URL.
-  const sourceIndexes = standalone ? playableSources : servers.map((_, index) => index);
-  const resume = movie ? getProgressForMovie(movie.slug) : null;
+  // Labels use the visible positions; playback retains the original API index.
+  const sourceIndexes = playableSources;
   const savedServer = resume?.lastServerIndex ?? -1;
   const defaultServer = standalone && sourceIndexes.includes(savedServer) ? savedServer : sourceIndexes[0] ?? 0;
   const serverIdx = serverChoice ?? defaultServer;
@@ -425,14 +425,13 @@ export default function MovieDetailPage() {
           <div className="mt-6">
             {tab === "episodes" && (
               <div className="space-y-5">
-                <SourcePicker names={sourceIndexes.map((index) => servers[index].serverName)}
+                <SourcePicker names={sourceIndexes.map((index) => servers[index].serverName)} movieTitle={movie.name}
+                  posterUrl={movie.posterUrl || movie.thumbUrl}
                   selectedIndex={sourceIndexes.indexOf(serverIdx)} onSelect={(index) => {
                     setServerChoice(sourceIndexes[index]);
                     setEpGroup(0);
                   }} />
-                {standalone && sourceIndexes.length === 1 && activeServer?.serverName.trim() && (
-                  <p className="text-sm text-[var(--text-secondary)]">Nguồn phát: {activeServer.serverName}</p>
-                )}
+
 
                 {!standalone && (episodes.length > 24 || groupCount > 1) && (
                   <div className="flex flex-wrap items-center justify-between gap-3">

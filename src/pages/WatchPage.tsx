@@ -17,6 +17,7 @@ import { SourcePicker } from "../components/SourcePicker";
 import { CatalogPosterThumbnail } from "../components/CatalogBadges";
 import { FilmAmbient } from "../components/FilmAmbient";
 import "../styles/watch-film-theme.css";
+import { getPlayableSourceIndexes, isPlayableEpisode } from "../utils/playableSources";
 import { episodeNumber } from "../utils/episodeGroups";
 
 const SAVE_THROTTLE_MS = 5000;
@@ -104,7 +105,9 @@ export default function WatchPage() {
   }, [slug, targetId, loadAttempt]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
-  const serverNames = useMemo(() => servers.map((server) => server.serverName), [servers]);
+  const sourceIndexes = useMemo(() => getPlayableSourceIndexes(servers, serverIdx), [servers, serverIdx]);
+  const serverNames = useMemo(() => sourceIndexes.map((index) => servers[index].serverName), [servers, sourceIndexes]);
+  const activeSourceIndex = sourceIndexes.indexOf(serverIdx);
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
   const episodeNames = useMemo(() => episodes.map((episode) => episode.name), [episodes]);
@@ -159,9 +162,9 @@ export default function WatchPage() {
       const name = episodes[epIdx]?.name;
       const number = name == null ? null : episodeNumber(name);
       const nextEpisodes = servers[s].serverData;
-      const exact = nextEpisodes.findIndex((ep) => ep.name === name);
-      const match = exact >= 0 || number == null ? exact : nextEpisodes.findIndex((ep) => episodeNumber(ep.name) === number);
-      const nextEp = Math.max(0, match);
+      const exact = nextEpisodes.findIndex((ep) => isPlayableEpisode(ep) && ep.name === name);
+      const match = exact >= 0 || number == null ? exact : nextEpisodes.findIndex((ep) => isPlayableEpisode(ep) && episodeNumber(ep.name) === number);
+      const nextEp = match >= 0 ? match : Math.max(0, nextEpisodes.findIndex(isPlayableEpisode));
       resumedRef.current = false;
       lastSaveRef.current = 0;
       watchTrail.update(trailId, { server: s, episode: nextEp, position: 0 });
@@ -233,7 +236,7 @@ export default function WatchPage() {
 
   const favorite = movie ? isFavorite(movie.slug) : false;
   const showEpisodeControls = episodes.length > 0 && !standAlone;
-  const showSource = servers.length > 1;
+  const showSource = sourceIndexes.length > 0;
   const audio = /thuyết\s*minh/i.test(activeServer?.serverName ?? "")
     ? "Thuyết minh" : /lồng\s*tiếng/i.test(activeServer?.serverName ?? "")
       ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
@@ -279,8 +282,9 @@ export default function WatchPage() {
                   currentEpisodeIdx={epIdx}
                   onSelectEpisode={selectEpisode}
                   serverNames={serverNames}
-                  currentServerIdx={serverIdx}
-                  onSelectServer={selectServerFromDrawer}
+                  currentServerIdx={activeSourceIndex}
+                  sourcePosterUrl={movie.posterUrl || movie.thumbUrl}
+                  onSelectServer={(index) => selectServerFromDrawer(sourceIndexes[index])}
                 />
               ) : (
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
@@ -314,7 +318,8 @@ export default function WatchPage() {
                 </Button>
               </div>}
 
-              {showSource && <SourcePicker names={serverNames} selectedIndex={serverIdx} onSelect={selectServer} />}
+              {showSource && <SourcePicker names={serverNames} selectedIndex={activeSourceIndex} movieTitle={movie.name}
+                posterUrl={movie.posterUrl || movie.thumbUrl} onSelect={(index) => selectServer(sourceIndexes[index])} />}
 
               {showEpisodeControls && <>
                 {episodes.length > 1 && (

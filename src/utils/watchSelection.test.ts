@@ -5,7 +5,7 @@ import type { MovieDetail } from "../types/movie";
 const servers: MovieDetail["episodes"] = [1, 3].map((count) => ({
   serverName: String(count),
   serverData: Array.from({ length: count }, (_, i) => ({
-    name: String(i + 1), slug: String(i + 1), filename: "", linkEmbed: "", linkM3u8: "",
+    name: String(i + 1), slug: String(i + 1), filename: "", linkEmbed: "", linkM3u8: "/fixture.m3u8",
   })),
 }));
 
