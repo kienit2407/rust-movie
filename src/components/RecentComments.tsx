@@ -60,7 +60,7 @@ export function RecentComments({ showEmpty = false }: { showEmpty?: boolean }) {
   return (
     <section className="recent-comments" aria-labelledby="recent-comments-title" data-motion-item>
       <Heading id="recent-comments-title" className="recent-comments__heading">
-        <ChatCircleIcon size={21} aria-hidden />
+        <ChatCircleIcon size={21} weight="duotone" aria-hidden />
         Bình luận mới
       </Heading>
       {comments.length === 0 ? <p className="community-board-empty" role="status">{ready ? "Chưa có bình luận công khai." : "Đang tải bình luận…"}</p> : <ul className="recent-comments__list" data-motion-group aria-live="polite">

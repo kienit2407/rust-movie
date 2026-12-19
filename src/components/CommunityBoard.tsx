@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon, PlayIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon, PlayIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -109,7 +109,7 @@ export function CommunityBoard() {
       <section className="community-board-highlight" aria-labelledby="community-discussed">
         <div className="community-board-strip-head">
           <div>
-            <h3 id="community-discussed"><ChatCircleTextIcon aria-hidden />Top bình luận</h3>
+            <h3 id="community-discussed"><ChatCircleTextIcon weight="duotone" aria-hidden />Top bình luận</h3>
             <p className="community-board-note">Theo phản hồi công khai của tối đa {COMMUNITY_COMMENT_SAMPLE} bình luận mới trong {COMMUNITY_COMMENT_DAYS} ngày.</p>
           </div>
           {(pages.previous || pages.next) && <div className="community-board-strip-controls">
@@ -149,13 +149,13 @@ export function CommunityBoard() {
       </section>
 
       <div className="community-board-grid">
-        <BoardColumn id="community-active" title="Sôi nổi nhất" subtitle="Phim có nhiều lượt xem đã ghi nhận." icon={<FlameIcon aria-hidden />} loading={loading}>
+        <BoardColumn id="community-active" title="Sôi nổi nhất" subtitle="Phim có nhiều lượt xem đã ghi nhận." icon={<FlameIcon weight="duotone" aria-hidden />} loading={loading}>
           {rankings.popular.length ? <RankedFilms films={rankings.popular} unit="lượt xem" /> : null}
         </BoardColumn>
-        <BoardColumn id="community-favorites" title="Yêu thích nhất" subtitle="Theo lượt thích phim được ghi nhận." icon={<HeartStraightIcon aria-hidden />} loading={loading}>
+        <BoardColumn id="community-favorites" title="Yêu thích nhất" subtitle="Theo lượt thích phim được ghi nhận." icon={<HeartStraightIcon weight="fill" aria-hidden />} loading={loading}>
           {rankings.liked.length ? <RankedFilms films={rankings.liked} unit="lượt thích" /> : null}
         </BoardColumn>
-        <BoardColumn id="community-genres" title="Thể loại hot" subtitle="Tổng lượt xem theo thể loại trong nhóm phim đứng đầu." icon={<ChartBarIcon aria-hidden />} loading={loading}>
+        <BoardColumn id="community-genres" title="Thể loại hot" subtitle="Tổng lượt xem theo thể loại trong nhóm phim đứng đầu." icon={<ChartBarIcon weight="duotone" aria-hidden />} loading={loading}>
           {rankings.genres.length ? <ol className="community-board-list" data-motion-group="compact">
             {rankings.genres.map((genre, i) => (
               <li key={genre.slug}>
@@ -168,7 +168,7 @@ export function CommunityBoard() {
             ))}
           </ol> : null}
         </BoardColumn>
-        {opened ? <RecentComments showEmpty /> : <BoardColumn id="community-new-comments" title="Bình luận mới" subtitle="Bình luận công khai gần đây." icon={<ChatCircleTextIcon aria-hidden />} loading={loading} />}
+        {opened ? <RecentComments showEmpty /> : <BoardColumn id="community-new-comments" title="Bình luận mới" subtitle="Bình luận công khai gần đây." icon={<ChatCircleIcon weight="duotone" aria-hidden />} loading={loading} />}
       </div>
     </section>
   );

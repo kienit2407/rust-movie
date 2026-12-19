@@ -14,7 +14,7 @@
   font-size: clamp(1rem, 2vw, 1.2rem);
   font-weight: 650;
 }
-.recent-comments__heading svg { flex: none; color: var(--accent-bright); }
+.recent-comments__heading svg { flex: none; color: #83d7c3; }
 .recent-comments__list { list-style: none; margin: 0; padding: 0; }
 .recent-comments__list > li + li { border-top: 1px solid var(--border-subtle); }
 .recent-comments__link {
@@ -42,20 +42,18 @@
   line-height: 1.42;
 }
 .recent-comments__film {
-  align-items: baseline;
+  align-items: flex-start;
   display: inline-flex;
   justify-self: start;
   gap: .28rem;
   max-width: 100%;
-  border: 1px solid rgb(255 208 174 / .2);
-  border-radius: .34rem;
-  padding: .12rem .34rem;
   margin-top: .1rem;
   color: #ffd2ae;
-  background: #281d18;
   font-size: .72rem;
   line-height: 1.25;
 }
+.recent-comments__link:hover .recent-comments__film,
+.recent-comments__link:focus-visible .recent-comments__film { color: #fff0df; }
 @media (min-width: 48rem) {
   .recent-comments__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
   .recent-comments__list > li + li { border-top: 0; }
