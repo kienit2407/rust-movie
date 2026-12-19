@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Vé mời xem chung · Rust Movie</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Rust Movie" />
+  <meta property="og:title" content="Bạn có vé mời xem chung · Rust Movie" />
+  <meta property="og:description" content="Mở vé để vào phòng xem phim cùng bạn bè trên Rust Movie." />
+  <meta property="og:image" content="https://rustmovie.cv/ve-moi-preview.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Vé mời phòng xem chung Rust Movie" />
+  <style>
+    html { color-scheme: dark; background: #111016; font: 16px system-ui, sans-serif; }
+    body { min-height: 100dvh; margin: 0; display: grid; place-items: center; text-align: center; }
+    main { padding: 24px; }
+    h1 { color: #ffe0b4; }
+    a { display: inline-block; color: #25161a; background: #ffce97; border-radius: 24px; padding: 12px 20px; font-weight: 650; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Vé mời xem chung</h1>
+    <p id="message">Đang mở phòng Rust Movie…</p>
+    <a id="room" href="/#/xem-chung">Mở sảnh xem chung</a>
+  </main>
+  <script>
+    const code = new URLSearchParams(location.search).get("phong");
+    if (code && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(code)) {
+      const path = "/#/xem-chung/" + code.toLowerCase();
+      const link = document.getElementById("room");
+      link.href = path;
+      link.textContent = "Vào phòng xem chung";
+      location.replace(path);
+    } else {
+      document.getElementById("message").textContent = "Link vé mời không hợp lệ. Bạn có thể mở sảnh và nhập lại mã phòng.";
+    }
+  </script>
+</body>
+</html>

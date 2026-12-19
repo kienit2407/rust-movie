@@ -195,6 +195,8 @@
 .party-screen > img.party-screen-art { object-fit:cover; opacity:.36; }
 .party-screen-cover { position:absolute; inset:0; padding:6%; display:flex; flex-direction:column; align-items:center; justify-content:center;
   color:#fff5ed; text-align:center; background:radial-gradient(ellipse at 50% 46%,#21163147,#0e0913eb); gap:clamp(4px,1.4vw,13px); }
+.party-screen-loading { pointer-events:none; }
+.party-screen .crab-loading { max-width:100%; }
 .party-screen-kicker { color:#ffcd9c; font-size:clamp(.6rem,1.7vw,.92rem); font-weight:650; letter-spacing:.04em; }
 .party-screen-cover strong { width:min(100%,35ch); font-family:var(--font-display); font-size:clamp(.95rem,3vw,2.7rem);
   line-height:1.06; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }

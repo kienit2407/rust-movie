@@ -118,13 +118,22 @@ export function watchPartyChanges(code: string, refresh: () => void, ready: (hea
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 export const isPartyCode = (code: unknown): code is string => typeof code === "string" && uuid.test(code);
 
+export function partyShareUrl(code: string, origin: string) {
+  if (!isPartyCode(code)) throw new Error("Mã phòng không hợp lệ.");
+  const url = new URL("/ve-moi.html", origin);
+  url.searchParams.set("phong", code.toLowerCase());
+  return url.href;
+}
+
 export function parsePartyInvite(raw: string) {
   const trimmed = raw.trim();
   if (isPartyCode(trimmed)) return trimmed.toLowerCase();
   try {
     const parsed = new URL(trimmed);
     if (!["https:", "http:"].includes(parsed.protocol)) return null;
-    const code = parsed.hash.match(/^#\/xem-chung\/([\da-f-]+)\/?$/i)?.[1];
+    const code = parsed.pathname === "/ve-moi.html" && !parsed.hash
+      ? parsed.searchParams.get("phong")
+      : parsed.hash.match(/^#\/xem-chung\/([\da-f-]+)\/?$/i)?.[1];
     return isPartyCode(code) ? code.toLowerCase() : null;
   } catch { return null; }
 }

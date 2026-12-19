@@ -2,14 +2,16 @@
 
 ## [Unreleased]
 
+## [1.0.8]
+
+- Link vé mời có ảnh xem trước khi chia sẻ trên Zalo; link cũ vẫn vào phòng được.
+- Hiển thị trạng thái đang nạp nguồn và đang tải phim ngay trên màn chiếu.
 - Khi nguồn phát lỗi trong phòng xem chung, tải lại nguồn của tập đang chiếu trên thiết bị gặp lỗi mà không làm gián đoạn người khác.
 
 - Chủ phòng thấy phòng hiện tại ngay ở sảnh và có thể vào lại bằng tài khoản, không cần vé. Hủy phòng đang có trước khi tạo phòng mới.
 - Rời phòng không hủy suất chiếu. Khi người cuối rời đi, giữ vé mời thêm 10 phút; chủ phòng có thể hủy ngay.
 - Căn giữa màn kiểm tra đăng nhập và vé vào rạp.
 - Thêm phóng to trên máy tính và điện thoại, với thanh điều khiển và nút chat tự ẩn. Tùy chọn giữ tin trên màn hình, ẩn hẳn, hoặc để tin mới hiện rồi mờ dần.
-
-## [1.0.8]
 
 - Thêm phòng xem chung bằng vé mời cho 2, 3 hoặc 10 người; hẹn giờ hoặc chiếu ngay từ kho RustMovie.
 - Màn phim nằm giữa, không cuộn cả trang. Sơ đồ ghế mở nổi; thay ghế sẽ đổi góc nhìn mà không tải lại phim.

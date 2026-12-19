@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeftIcon, ArmchairIcon, ClockIcon, FilmStripIcon, LinkIcon, MagnifyingGlassIcon, SignOutIcon, SlidersHorizontalIcon, TicketIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, isTauriRuntime } from "../services/tauriApi";
-import { cancelParty, changePartyEpisode, changePartyMedia, choosePartySeat, isPartyCode, joinParty, departParty, playbackPosition, sendPartyChat, setPartyPlayback, startParty } from "../services/watchParty";
+import { cancelParty, changePartyEpisode, changePartyMedia, choosePartySeat, isPartyCode, joinParty, departParty, partyShareUrl, playbackPosition, sendPartyChat, setPartyPlayback, startParty } from "../services/watchParty";
 import { CinemaSeatPicker } from "../components/watch-party/CinemaStage";
 import { PartyAuditorium } from "../components/watch-party/PartyAuditorium";
 import CrabLoading from "../components/CrabLoading";
@@ -183,8 +183,7 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
                 <MagnifyingGlassIcon size={18} aria-hidden /> Tìm phim
               </Button>
               <Button type="button" className="party-soft" onClick={async () => {
-                const base = isTauriRuntime() ? "https://rustmovie.cv/" : `${window.location.origin}${window.location.pathname}`;
-                const url = `${base}#${partyUrl(code)}`;
+                const url = partyShareUrl(code, isTauriRuntime() ? "https://rustmovie.cv/" : window.location.origin);
                 try { await navigator.clipboard.writeText(url); setShareFallback(""); setToast("Đã chép vé mời."); }
                 catch { setShareFallback(url); setToast("Chưa chép tự động được. Anh có thể chép link bên dưới."); }
               }}><LinkIcon size={17} aria-hidden /> Chép vé mời</Button>
