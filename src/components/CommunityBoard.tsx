@@ -121,7 +121,7 @@ export function CommunityBoard() {
           <ol id="community-comment-strip" ref={strip} onScroll={measureStrip} className="community-board-strip" data-motion-group>
             {rankings.discussed.map((film, i) => (
               <li className="community-board-tile" key={film.id}>
-                <Link to={`/phim/${encodeURIComponent(film.slug)}?tab=comments#binh-luan`}>
+                <Link data-christmas-card="community" to={`/phim/${encodeURIComponent(film.slug)}?tab=comments#binh-luan`}>
                   {film.poster && <>
                     <img className="community-board-tile-background" src={film.poster} alt="" loading="lazy" />
                     <img className="community-board-tile-poster" src={film.poster} alt="" loading="lazy" />

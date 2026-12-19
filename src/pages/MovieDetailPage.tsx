@@ -237,7 +237,7 @@ export default function MovieDetailPage() {
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
           {/* Left: poster + title + meta + actions + synopsis */}
           <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
-            <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-motion-item data-detail-poster>
+            <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-motion-item data-detail-poster data-christmas-card="poster">
               <img src={movie.posterUrl || movie.thumbUrl} alt={movie.name} className="h-full w-full object-cover" />
               <CatalogBadges lang={posterFormats} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} />
             </div>

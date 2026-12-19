@@ -38,7 +38,7 @@ export function CatalogPosterThumbnail({ src, alt = "", className = "", ...forma
   className?: string;
 }) {
   return (
-    <span data-catalog-thumbnail className={`relative block h-16 w-11 shrink-0 overflow-hidden rounded-md bg-[var(--bg-elevated)] ${className}`}>
+    <span data-catalog-thumbnail data-christmas-card="thumbnail" className={`relative block h-16 w-11 shrink-0 overflow-hidden rounded-md bg-[var(--bg-elevated)] ${className}`}>
       {src
         ? <img src={src} alt={alt} loading="lazy" decoding="async" className="block size-full object-cover" />
         : <FilmStripIcon aria-hidden className="absolute inset-0 m-auto size-5 text-white/30" />}

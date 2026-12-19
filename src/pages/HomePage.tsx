@@ -145,6 +145,7 @@ export default function HomePage() {
             <Link
               key={cat.to}
               to={cat.to}
+              data-christmas-card="category"
               className="liquid-glass-card group relative flex h-[92px] w-[168px] shrink-0 items-end justify-between rounded-2xl px-3.5 pb-3.5 pt-3 transition-all duration-250 hover:border-white/25 hover:bg-white/[0.09] sm:h-[112px] sm:w-[228px] sm:px-4 sm:pb-4"
             >
               <img

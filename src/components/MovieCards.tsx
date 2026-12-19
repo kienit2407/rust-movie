@@ -148,7 +148,7 @@ export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitPro
     >
       <div className="relative">
         <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
-          <div className="relative aspect-[2/3] overflow-hidden">
+          <div data-christmas-card="poster" className="relative aspect-[2/3] overflow-hidden">
             <img
               src={movie.posterUrl || movie.thumbUrl}
               alt={movie.name}
@@ -198,7 +198,7 @@ export function MovieCardLandscape({ movie }: MovieCardLandscapeProps) {
     <div className="group/card relative w-[215px] shrink-0 sm:w-[290px] lg:w-[330px]">
       <div className="relative">
         <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
-          <div className="relative aspect-video overflow-hidden">
+          <div data-christmas-card="poster" className="relative aspect-video overflow-hidden">
             <img
               src={movie.thumbUrl || movie.posterUrl}
               alt={movie.name}
@@ -251,7 +251,7 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
           {rank}
         </span>
       </span>
-      <div data-top10-poster className={`${top10Layout.poster} ring-inset transition-shadow group-hover/card:ring-1 group-hover/card:ring-white/35`}>
+      <div data-top10-poster data-christmas-card="poster" className={`${top10Layout.poster} ring-inset transition-shadow group-hover/card:ring-1 group-hover/card:ring-white/35`}>
         <span aria-hidden className="absolute inset-0 grid place-items-center bg-white/[0.035] text-white/30">
           <Film className="size-8" aria-hidden />
         </span>
@@ -292,7 +292,7 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
   return (
     <div className="group/card relative w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[186px]">
       <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
-        <div className="relative aspect-[2/3] overflow-hidden">
+        <div data-christmas-card="poster" className="relative aspect-[2/3] overflow-hidden">
           <img
             src={item.posterUrl || item.thumbUrl}
             alt={item.name}
@@ -344,7 +344,7 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
   return (
     <div className="group/card relative w-[215px] shrink-0 sm:w-[280px]">
       <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
-        <div className="relative aspect-video overflow-hidden">
+        <div data-christmas-card="poster" className="relative aspect-video overflow-hidden">
           <img
             src={item.thumbUrl || item.posterUrl}
             alt={item.name}

@@ -1,18 +1,22 @@
 /* The painted rim sits outside the editable line; no overlay in the text area. */
 html[data-christmas-theme] [data-christmas-input] {
   position: relative;
-  --snow-inset: 15%;
-  --snow-width: clamp(42px, 22%, 78px);
+  --snow-inset: 10%;
+  --snow-width: 80%;
+  --snow-height: 16px;
   --snow-floor: auto;
-  --snow-ceiling: -4px;
+  --snow-ceiling: -7px;
 }
 html[data-christmas-theme] [data-christmas-input="line"] {
-  --snow-inset: 55%;
-  --snow-floor: 0;
+  --snow-inset: 28%;
+  --snow-width: 62%;
+  --snow-floor: -5px;
   --snow-ceiling: auto;
 }
 html[data-christmas-theme] [data-christmas-input="mini"] {
-  --snow-width: min(57%, 42px);
+  --snow-width: 83%;
+  --snow-height: 12px;
+  --snow-ceiling: -5px;
 }
 html[data-christmas-theme] [data-christmas-input]::before,
 html[data-christmas-theme] [data-christmas-input]::after {
@@ -25,9 +29,14 @@ html[data-christmas-theme] [data-christmas-input]::after {
 }
 html[data-christmas-theme] [data-christmas-input]::before {
   inline-size: var(--snow-width);
-  block-size: 7px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 8' preserveAspectRatio='none'%3E%3Cpath fill='%2399cbe1' d='M0 5.4Q4 3.7 9 4.3Q13 2.7 17 3.5Q22 .2 28 2Q33 .3 38 2.9Q44 2.1 48 3.2Q56 .4 60 3.9Q64 3.8 69 4.8Q73 4.6 80 5.6Q74 6.2 68 6.1Q67 7.9 64 7.0L54 6.9Q50 8 43 7.1L28 6.9Q22 7.8 19 6.7L8 6.4Z'/%3E%3Cpath fill='%23f5fbff' d='M0 5.4Q4 3.7 9 4.3Q13 2.7 17 3.5Q22 .2 28 2Q33 .3 38 2.9Q44 2.1 48 3.2Q56 .4 60 3.9Q64 3.8 69 4.8Q73 4.6 80 5.6Q68 6.3 56 5.9Q48 7 35 6.2Q20 6.7 9 5.9Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  filter: drop-shadow(0 1px 2px #a7dfff45);
+  block-size: var(--snow-height);
+  background:
+    url("./christmas-snowbank.svg") left center / 59% 100% no-repeat,
+    url("./christmas-snowbank.svg") right 60% / 28% 77% no-repeat;
+  filter: drop-shadow(0 1px 2px #a7dfff78);
+}
+html[data-christmas-theme] [data-christmas-input="mini"]::before {
+  background: url("./christmas-snowbank.svg") center / 100% 100% no-repeat;
 }
 html[data-christmas-theme] [data-christmas-input]::after {
   margin-inline-start: min(22px, 8%);
@@ -51,4 +60,35 @@ html[data-christmas-theme] [data-christmas-input="line"]::after { animation-dela
 }
 @media (forced-colors: active) {
   html[data-christmas-theme] [data-christmas-input]::before { display: none; }
+}
+
+
+/* A static, thick cap on the top rim; no added measurement, focus, or hit box. */
+html[data-christmas-theme] [data-christmas-card]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: -3px;
+  inset-inline-start: 2%;
+  inline-size: 96%;
+  block-size: clamp(16px, 1.6vw, 23px);
+  background: url("./christmas-snowbank.svg") center / 100% 100% no-repeat;
+}
+html[data-christmas-theme] [data-christmas-card="category"]::after {
+  inset-block-start: -8px;
+  inset-inline-start: 4%;
+  inline-size: 58%;
+  block-size: 21px;
+}
+html[data-christmas-theme] [data-christmas-card="community"]::after {
+  inset-inline-start: 14%;
+  inline-size: 68%;
+}
+html[data-christmas-theme] [data-christmas-card="thumbnail"]::after {
+  inset-block-start: -3px;
+  block-size: 11px;
+}
+@media (forced-colors: active) {
+  html[data-christmas-theme] [data-christmas-card]::after { display: none; }
 }
