@@ -1,3 +1,7 @@
+.hero-loading > .skeleton-shimmer {
+  position: absolute;
+  inset: 0;
+}
 .crab-loading {
   display: grid;
   justify-items: center;

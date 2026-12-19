@@ -1,0 +1,20 @@
+/* Paint the shell itself: no overlay above posters, no input interception and
+   no additional stacking context. Watch omits the attribute entirely. */
+[data-page-mesh] {
+  background-image:
+    radial-gradient(ellipse 44% 54% at 8% 22%, rgb(126 67 52 / .32), transparent 100%),
+    radial-gradient(ellipse 38% 56% at 83% 16%, rgb(61 66 135 / .30), transparent 100%),
+    radial-gradient(ellipse 37% 40% at 27% 84%, rgb(76 48 98 / .29), transparent 100%),
+    radial-gradient(ellipse 41% 52% at 100% 83%, rgb(103 50 44 / .22), transparent 100%),
+    radial-gradient(ellipse 59% 55% at 62% 62%, rgb(35 52 106 / .17), transparent 100%);
+}
+
+@media (max-width: 639px) {
+  [data-page-mesh] {
+    background-image:
+      radial-gradient(ellipse 86% 44% at -8% 22%, rgb(126 67 52 / .34), transparent 100%),
+      radial-gradient(ellipse 86% 43% at 107% 43%, rgb(61 66 135 / .32), transparent 100%),
+      radial-gradient(ellipse 75% 39% at 18% 89%, rgb(76 48 98 / .33), transparent 100%),
+      radial-gradient(ellipse 62% 39% at 100% 99%, rgb(103 50 44 / .17), transparent 100%);
+  }
+}

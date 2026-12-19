@@ -11,6 +11,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { PageMotion } from "./components/PageMotion";
+import "./styles/page-mesh.css";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -120,7 +121,8 @@ function AppShell() {
   }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
+    <div data-page-mesh={isWatchPage ? undefined : ""}
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
       {!isWatchPage && <AppHeader scrolled={scrolled} />}
 
       <main

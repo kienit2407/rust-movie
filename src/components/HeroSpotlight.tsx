@@ -35,8 +35,8 @@ const contentItem = {
 
 function HeroSkeleton({ loading }: { loading: boolean }) {
   return (
-    <div className={`${HERO_HEIGHT} relative grid w-full place-items-center`}>
-      <div className="skeleton-shimmer absolute inset-0" aria-hidden="true" />
+    <div className={`${HERO_HEIGHT} hero-loading relative grid w-full place-items-center`}>
+      <div className="skeleton-shimmer" aria-hidden="true" />
       {loading && <CrabLoading className="relative" label="Đang tải danh mục phim…" />}
     </div>
   );

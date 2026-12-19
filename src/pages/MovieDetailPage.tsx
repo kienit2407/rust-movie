@@ -202,7 +202,7 @@ export default function MovieDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] pb-20">
+    <div className="min-h-screen pb-20">
       {/* Backdrop-first: large art melting seamlessly into the dark canvas */}
       <div className="relative h-[52vh] min-h-[380px] w-full overflow-hidden lg:h-[60vh]">
         <img
