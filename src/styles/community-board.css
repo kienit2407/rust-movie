@@ -253,3 +253,38 @@
   bottom: .55rem;
   left: auto;
 }
+
+/* Keep a quiet frame around the whole board; links and list rows stay open. */
+.community-board {
+  --community-frame: rgb(225 181 159 / .15);
+  --community-divider: rgb(225 181 159 / .10);
+  padding: clamp(.8rem, 2vw, 1.45rem);
+  border: 1px solid var(--community-frame);
+  border-radius: var(--radius-lg, 1rem);
+  background: linear-gradient(125deg, rgb(31 28 31 / .73), rgb(18 18 23 / .84));
+}
+.community-board-grid {
+  padding-block-start: clamp(.85rem, 1.75vw, 1.25rem);
+  border-block-start: 1px solid var(--community-divider);
+}
+.community-board-tile a::before {
+  box-shadow: inset 0 0 0 1px rgb(248 202 179 / .16);
+}
+@media (max-width: 41.99rem) {
+  .community-board-grid > :not(:first-child) {
+    padding-block-start: .85rem;
+    border-block-start: 1px solid var(--community-divider);
+  }
+}
+@media (min-width: 42rem) and (max-width: 77.99rem) {
+  .community-board-grid > :nth-child(2n) {
+    border-inline-start: 1px solid var(--community-divider);
+    padding-inline-start: clamp(.85rem, 1.75vw, 1.25rem);
+  }
+}
+@media (min-width: 78rem) {
+  .community-board-grid > :not(:first-child) {
+    border-inline-start: 1px solid var(--community-divider);
+    padding-inline-start: clamp(.85rem, 1.75vw, 1.25rem);
+  }
+}

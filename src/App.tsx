@@ -124,6 +124,7 @@ function AppShell() {
   return (
     <div data-page-mesh={isWatchPage ? undefined : ""}
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
+      {!isWatchPage && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
       {!isWatchPage && <AppHeader scrolled={scrolled} />}
 
       <main
