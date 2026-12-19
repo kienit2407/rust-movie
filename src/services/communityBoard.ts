@@ -1,4 +1,4 @@
-import { getPublicCommunityClient, isCommunitySlug, publicAuthorName, publicCommentExcerpt, resolveCommunityFilm, type CommunityFilm, type RecentCommentRow } from "./recentComments";
+import { getPublicCommunityClient, isCommunitySlug, PUBLIC_COMMENT_COLUMNS, publicCommentAuthor, publicCommentExcerpt, resolveCommunityFilm, type CommunityFilm, type RecentCommentRow } from "./recentComments";
 
 export const COMMUNITY_COMMENT_SAMPLE = 36;
 export const COMMUNITY_COMMENT_DAYS = 7;
@@ -8,7 +8,7 @@ const VIEW_SAMPLE = 8;
 
 type Metric = { slug: string; count: number };
 export type RankedFilm = Metric & CommunityFilm;
-export type FeaturedComment = RankedFilm & { id: string; author: string; excerpt: string };
+export type FeaturedComment = RankedFilm & { id: string; author: string; avatarUrl: string | null; excerpt: string };
 export type RankedGenre = { slug: string; name: string; visits: number };
 export type CommunityRankings = {
   discussed: FeaturedComment[];
@@ -28,7 +28,7 @@ function rankCommentThreads(rows: RecentCommentRow[], replies: { parent_id: stri
       slug: row.movie_slug,
       count: counts.get(row.id) ?? 0,
       id: row.id,
-      author: publicAuthorName(row.author),
+      ...publicCommentAuthor(row.author),
       excerpt,
     }] : [];
   }).sort((a, b) => b.count - a.count).slice(0, CARD_LIMIT);
@@ -64,7 +64,7 @@ export async function fetchCommunityRankings(signal: AbortSignal): Promise<Commu
   const from = new Date(Date.now() - COMMUNITY_COMMENT_DAYS * 86_400_000).toISOString();
   const [comments, views, likes] = await Promise.all([
     client.from("movie_comments")
-      .select("id, movie_slug, body, created_at, author:profiles!movie_comments_user_id_fkey(display_name)")
+      .select(PUBLIC_COMMENT_COLUMNS)
       .is("parent_id", null).is("deleted_at", null).gte("created_at", from)
       .order("created_at", { ascending: false }).order("id", { ascending: false })
       .limit(COMMUNITY_COMMENT_SAMPLE).abortSignal(signal),

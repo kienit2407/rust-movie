@@ -1,21 +1,25 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getMovieDetail } from "./tauriApi";
+import { publicAvatarUrl } from "../utils/communityAvatar";
 
 export interface RecentComment {
   id: string;
   slug: string;
   film: string;
   author: string;
+  avatarUrl: string | null;
   excerpt: string;
   createdAt: string;
 }
+
+type PublicAuthorRow = { display_name?: string | null; avatar_url?: string | null };
 
 export interface RecentCommentRow {
   id: string;
   movie_slug: string;
   body: string;
   created_at: string;
-  author: { display_name?: string | null } | { display_name?: string | null }[] | null;
+  author: PublicAuthorRow | PublicAuthorRow[] | null;
 }
 
 const url = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
@@ -31,6 +35,9 @@ const filmCache = new Map<string, { film: CommunityFilm | null; expires: number 
 const filmInFlight = new Map<string, Promise<CommunityFilm | null>>();
 export const isCommunitySlug = (value: string) => /^[a-z0-9][a-z0-9-]{0,179}$/i.test(value);
 const FEED_SIZE = 4;
+// Match the public profile information used by the movie discussion; do not select account fields.
+export const PUBLIC_COMMENT_COLUMNS =
+  "id, movie_slug, body, created_at, author:profiles!movie_comments_user_id_fkey(display_name,avatar_url)";
 
 export const isRecentCommentsConfigured = Boolean(url && key);
 
@@ -46,9 +53,12 @@ export function publicCommentExcerpt(input: string, max = 160) {
   return chars.length > max ? chars.slice(0, max - 1).join("").trimEnd() + "…" : clean;
 }
 
-export function publicAuthorName(author: RecentCommentRow["author"]) {
+export function publicCommentAuthor(author: RecentCommentRow["author"]) {
   const profile = Array.isArray(author) ? author[0] : author;
-  return publicCommentExcerpt(profile?.display_name ?? "", 48) || "Người dùng";
+  return {
+    author: publicCommentExcerpt(profile?.display_name ?? "", 48) || "Người dùng",
+    avatarUrl: profile ? publicAvatarUrl(profile.avatar_url, url) : null,
+  };
 }
 
 export function resolveCommunityFilm(slug: string): Promise<CommunityFilm | null> {
@@ -78,7 +88,7 @@ export async function fetchRecentComments(signal: AbortSignal): Promise<RecentCo
   const client = getPublicCommunityClient();
   if (!client) return [];
   const { data, error } = await client.from("movie_comments")
-    .select("id, movie_slug, body, created_at, author:profiles!movie_comments_user_id_fkey(display_name)")
+    .select(PUBLIC_COMMENT_COLUMNS)
     .is("parent_id", null)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
@@ -97,7 +107,7 @@ export async function fetchRecentComments(signal: AbortSignal): Promise<RecentCo
       id: row.id,
       slug: row.movie_slug,
       film: film.title,
-      author: publicAuthorName(row.author),
+      ...publicCommentAuthor(row.author),
       excerpt,
       createdAt: row.created_at,
     };

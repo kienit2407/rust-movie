@@ -126,7 +126,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: .85rem;
+  font-size: .88rem;
+  font-weight: 760;
+  letter-spacing: -.011em;
 }
 .community-board-tile-copy > span {
   display: flex;
@@ -175,11 +177,13 @@
   .community-board-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .community-board-grid > :not(:first-child) { border-inline-start: 1px solid var(--border-subtle); }
 }
-.community-board-tile a { aspect-ratio: 1.32; min-height: 8.7rem; }
+.community-board-tile a { width: 100%; min-width: 0; aspect-ratio: 1.32; min-height: 9.8rem; }
 .community-board-tile-copy .community-board-tile-excerpt {
   display: -webkit-box;
-  margin: .1rem 0 .22rem;
-  color: #fff;
+  margin: .2rem 0 .34rem;
+  color: #e9ecf4;
+  font-size: .79rem;
+  font-weight: 450;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-height: 1.35;
@@ -187,10 +191,44 @@
   overflow-wrap: anywhere;
 }
 .community-board-tile-copy .community-board-tile-film {
-  display: block;
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  gap: .28rem;
+  padding: .17rem .33rem;
+  border: 1px solid rgb(255 208 174 / .25);
+  border-radius: .34rem;
+  background: rgb(37 23 18 / .95);
+  color: #ffd2ae;
+  margin-bottom: .09rem;
+  line-height: 1.22;
+}
+.community-board-tile-film > svg, .recent-comments__film > svg {
+  width: .55rem;
+  height: .55rem;
+  flex: none;
+  align-self: center;
+}
+.community-board-tile-film > span, .recent-comments__film > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-bottom: .1rem;
+  overflow-wrap: anywhere;
+}
+.community-board-tile-copy > .community-board-tile-replies {
+  color: #c1bac4;
+  font-size: .66rem;
+  line-height: 1.2;
+  margin-top: .18rem;
 }
 .community-board-note--after { margin-top: .3rem; }
+
+.community-board-tile-copy > .community-board-tile-author {
+  min-width: 0;
+  gap: .4rem;
+  margin-bottom: .2rem;
+  padding-inline-end: 1rem;
+  color: #fff6ee;
+  --community-avatar-size: 25px;
+}

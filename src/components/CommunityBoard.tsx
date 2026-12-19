@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon, PlayIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -9,6 +9,7 @@ import {
   type RankedFilm,
 } from "../services/communityBoard";
 import { isRecentCommentsConfigured } from "../services/recentComments";
+import { CommunityAvatar } from "./CommunityAvatar";
 import { RecentComments } from "./RecentComments";
 import "../styles/community-board.css";
 
@@ -127,10 +128,16 @@ export function CommunityBoard() {
                   </>}
                   <span className="community-board-tile-rank" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
                   <span className="community-board-tile-copy">
-                    <strong>{film.author}</strong>
+                    <span className="community-board-tile-author">
+                      <CommunityAvatar name={film.author} src={film.avatarUrl} />
+                      <strong>{film.author}</strong>
+                    </span>
                     <span className="community-board-tile-excerpt">{film.excerpt}</span>
-                    <span className="community-board-tile-film">{film.title}</span>
-                    {film.count > 0 && <span><ChatCircleTextIcon aria-hidden /> {prettyCount(film.count)} phản hồi</span>}
+                    <span className="community-board-tile-film">
+                      <PlayIcon weight="fill" aria-hidden />
+                      <span>{film.title}</span>
+                    </span>
+                    {film.count > 0 && <span className="community-board-tile-replies"><ChatCircleTextIcon aria-hidden /> {prettyCount(film.count)} phản hồi</span>}
                   </span>
                 </Link>
               </li>

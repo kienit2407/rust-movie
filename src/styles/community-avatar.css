@@ -1,0 +1,31 @@
+.community-avatar {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--community-avatar-size, 30px);
+  height: var(--community-avatar-size, 30px);
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-interactive);
+  color: var(--accent-bright);
+  font-size: .65rem;
+  font-weight: 650;
+  line-height: 1;
+}
+.community-avatar > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--bg-interactive);
+  opacity: 0;
+}
+.community-avatar > img[data-ready="true"] { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .community-avatar > img { transition: opacity 180ms ease-out; }
+}

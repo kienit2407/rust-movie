@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ChatCircleIcon } from "@phosphor-icons/react";
+import { ChatCircleIcon, PlayIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
+import { CommunityAvatar } from "./CommunityAvatar";
 import {
   fetchRecentComments,
   isRecentCommentsConfigured,
@@ -66,11 +67,14 @@ export function RecentComments({ showEmpty = false }: { showEmpty?: boolean }) {
         {comments.map((comment) => (
           <li key={comment.id} data-motion-item>
             <Link to={`/phim/${encodeURIComponent(comment.slug)}?tab=comments#binh-luan`} className="recent-comments__link">
-              <span className="recent-comments__mark" aria-hidden>{Array.from(comment.author)[0]?.toLocaleUpperCase("vi")}</span>
+              <CommunityAvatar name={comment.author} src={comment.avatarUrl} />
               <div className="recent-comments__body">
                 <strong className="recent-comments__author">{comment.author}</strong>
                 <span className="recent-comments__excerpt">{comment.excerpt}</span>
-                <span className="recent-comments__film">{comment.film}</span>
+                <span className="recent-comments__film">
+                  <PlayIcon weight="fill" aria-hidden />
+                  <span>{comment.film}</span>
+                </span>
               </div>
             </Link>
           </li>
