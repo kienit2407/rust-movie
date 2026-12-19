@@ -185,15 +185,13 @@ export default function HomePage() {
           )}
 
           <section aria-label="Top 10" className="fade-up fade-up-1">
-            {loading ? (
-              <Top10RailSkeleton />
-            ) : (
-              <HorizontalRail title={t("home.top10") ?? "Top 10 Phim Nổi Bật"}>
-                {top10.map((m, i) => (
-                  <MovieCardTop10 key={m.slug} movie={m} rank={i + 1} />
-                ))}
-              </HorizontalRail>
-            )}
+            <HorizontalRail title={t("home.top10") ?? "Top 10 Phim Nổi Bật"}>
+              {loading ? (
+                <Top10RailSkeleton />
+              ) : top10.map((m, i) => (
+                <MovieCardTop10 key={m.slug} movie={m} rank={i + 1} />
+              ))}
+            </HorizontalRail>
           </section>
 
           {/* Country rails sit directly on the seamless dark canvas — no box. */}

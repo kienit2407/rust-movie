@@ -1,11 +1,12 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { AudioBadge } from './StateViews';
 import { computeProgressPercent, formatDurationMs } from '../utils/format';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, X, Plus, Check, Info } from 'lucide-react';
+import { Play, X, Plus, Check, Info, Film } from 'lucide-react';
+import { top10Layout } from './top10Layout';
 
 /* ------------------------------------------------------------------ */
 /* HorizontalRail — borderless swipeable rail (no arrow buttons)       */
@@ -236,27 +237,36 @@ interface MovieCardTop10Props {
 }
 
 export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const hasPoster = Boolean(movie.posterUrl) && failedPoster !== movie.posterUrl;
+
   return (
     <Link
       to={`/phim/${movie.slug}`}
-      className="group/card flex w-[210px] shrink-0 items-end sm:w-[268px] lg:w-[300px]"
+      className={`group/card ${top10Layout.card} rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)]`}
+      aria-label={`${rank}. ${movie.name}`}
     >
-      {/* Outline numeral — left of the poster, baseline-aligned, never clips */}
-      <span
-        aria-hidden
-        className="top10-num -mr-3 shrink-0 text-[92px] sm:-mr-4 sm:text-[120px] lg:text-[138px]"
-      >
-        {rank}
+      <span aria-hidden className={top10Layout.rank}>
+        <span className={`top10-num ${rank === 10 ? "text-[64px] sm:text-[84px] lg:text-[94px]" : "text-[92px] sm:text-[120px] lg:text-[138px]"}`}>
+          {rank}
+        </span>
       </span>
-      <div className="hover-card relative aspect-[2/3] min-w-0 flex-1 overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
-        <img
-          src={movie.posterUrl}
-          alt={movie.name}
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
-        <span className="absolute inset-x-2 bottom-2 z-10 truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>
+      <div data-top10-poster className={`${top10Layout.poster} ring-inset transition-shadow group-hover/card:ring-1 group-hover/card:ring-white/35`}>
+        <span aria-hidden className="absolute inset-0 grid place-items-center bg-white/[0.035] text-white/30">
+          <Film className="size-8" aria-hidden />
+        </span>
+        {hasPoster && (
+          <img
+            src={movie.posterUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedPoster(movie.posterUrl)}
+            className="absolute inset-0 size-full object-cover"
+          />
+        )}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/85 to-transparent" />
+        <span className="absolute inset-x-2 bottom-2 truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>
           {movie.name}
         </span>
       </div>

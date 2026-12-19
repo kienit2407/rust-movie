@@ -1,3 +1,5 @@
+import { top10Layout } from './top10Layout';
+
 /* Exact-dimension loading skeletons — every block matches the real
    component's width / aspect ratio / radius / padding so data swaps in
    with zero layout shift. */
@@ -78,19 +80,16 @@ export function LandscapeRailSkeleton({ count = 6 }: { count?: number }) {
 
 export function Top10RailSkeleton({ count = 10 }: { count?: number }) {
   return (
-    <section aria-hidden>
-      <div className={RAIL_PADDING}>
-        <RailHeaderSkeleton />
-      </div>
-      <div className={`flex gap-3 overflow-hidden pb-6 pt-3 sm:gap-4 ${RAIL_PADDING}`}>
-        {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="flex w-[210px] shrink-0 items-end sm:w-[268px] lg:w-[300px]">
-            <div className="skeleton-shimmer -mr-3 h-[92px] w-12 shrink-0 rounded-md sm:-mr-4 sm:h-[120px] lg:h-[138px]" />
-            <div className="skeleton-shimmer aspect-[2/3] min-w-0 flex-1 rounded-lg" />
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} aria-hidden className={top10Layout.card}>
+          <div className={top10Layout.rank}>
+            <div className="skeleton-shimmer absolute bottom-0 left-0 h-3/4 w-3/4 rounded-md" />
           </div>
-        ))}
-      </div>
-    </section>
+          <div data-top10-skeleton-poster className={`skeleton-shimmer ${top10Layout.poster}`} />
+        </div>
+      ))}
+    </>
   );
 }
 
