@@ -72,7 +72,6 @@ Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/r
 | `F` | Fullscreen |
 | `P` | Picture-in-Picture |
 | `T` | Lights-off (theater dim) |
-| `S` | Skip intro (+85 s, during intro window) |
 | `N` | Next episode |
 | `0`–`9` | Jump to 0–90 % of duration |
 | `?` | Toggle shortcuts panel |

@@ -157,7 +157,7 @@ function AppShell() {
         </div>
       </main>
 
-      <MobileBottomNav />
+      {!isWatchPage && <MobileBottomNav />}
       <CommandPalette />
       <AuthModal />
       <ToastContainer />

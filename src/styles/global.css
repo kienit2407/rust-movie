@@ -395,3 +395,51 @@ button:active,
     animation: none;
   }
 }
+@layer components {
+/* Watch player: shared hit box and optical icon grid. */
+.watch-control {
+  display: inline-grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 8px;
+  color: #fff;
+  transition: background-color 140ms ease;
+}
+.watch-control > svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.watch-seconds { position: absolute; top: 19px; left: 0; width: 100%; padding-left: 2px; font-size: 7px; line-height: 10px; font-weight: 700; text-align: center; }
+.watch-control:hover { background-color: rgb(255 255 255 / 14%); }
+.watch-control:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .watch-control { transition: none; } }
+
+.watch-page {
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+.watch-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 140ms ease;
+}
+.watch-action:hover:not([aria-current="true"]) { background-color: rgb(128 128 128 / 16%); }
+.watch-action:focus-visible, .watch-page select:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .watch-action { transition: none; } }
+
+}
+
+.watch-seek { appearance: none; background: transparent; cursor: pointer; }
+.watch-seek::-webkit-slider-runnable-track { background: transparent; }
+.watch-seek::-moz-range-track { background: transparent; }
+.watch-seek::-webkit-slider-thumb {
+  appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff;
+}
+.watch-seek::-moz-range-thumb {
+  width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff;
+}
+.watch-seek:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
