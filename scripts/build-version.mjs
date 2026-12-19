@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 
 const SHA = /^[\da-f]{40}$/i;
@@ -44,20 +46,29 @@ export function getBuildVersion(cwd = process.cwd(), env = process.env) {
 
   const tag = git("tag", "--points-at", sha, "--sort=-version:refname").split("\n").find((line) => TAG.test(line));
   const shortSha = sha.slice(0, 7);
-  const changelogText = localSha ? git("show", `${sha}:CHANGELOG.md`) : "";
+  const buildFile = (name) => {
+    if (localSha) return git("show", `${sha}:${name}`);
+    if (vercelSha) {
+      try { return readFileSync(join(cwd, name), "utf8"); } catch { /* Source bundle may omit optional files. */ }
+    }
+    return "";
+  };
+  const changelogText = buildFile("CHANGELOG.md");
   const unreleased = tag ? [] : matchingChangelog(changelogText, "Unreleased");
   let packageVersion = "";
-  if (unreleased.length) {
+  if (!tag && changelogText) {
     try {
-      const version = `v${JSON.parse(git("show", `${sha}:package.json`)).version}`;
+      const version = `v${JSON.parse(buildFile("package.json")).version}`;
       if (TAG.test(version)) packageVersion = version;
     } catch {
-      // A detached source bundle need not provide package metadata.
+      // Builds without project metadata fall back to the short commit ID.
     }
   }
-  const label = tag || (packageVersion ? `${packageVersion} · ${shortSha}` : shortSha);
+  const versionNotes = packageVersion ? matchingChangelog(changelogText, packageVersion) : [];
+  const label = tag || ((unreleased.length || versionNotes.length) && packageVersion ? `${packageVersion} · ${shortSha}` : shortSha);
   const base = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", tag ? `${sha}^` : sha);
-  const changelog = unreleased.length ? unreleased : matchingChangelog(changelogText, tag || shortSha);
+  const changelog = tag ? matchingChangelog(changelogText, tag)
+    : unreleased.length ? unreleased : versionNotes.length ? versionNotes : matchingChangelog(changelogText, shortSha);
   const annotation = tag && git("cat-file", "-t", `refs/tags/${tag}`) === "tag"
     ? bullets(git("for-each-ref", "--format=%(contents)", `refs/tags/${tag}`)) : [];
   const previous = env.VERCEL === "1" ? env.VERCEL_GIT_PREVIOUS_SHA : undefined;

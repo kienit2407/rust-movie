@@ -55,6 +55,11 @@ test("no-Git Vercel uses only its own valid Git metadata; offline non-Git stays 
     id: sha, label: "aaaaaaa", notes: ["Actual deployed subject"], url: `https://github.com/fixture/rust/commit/${sha}`,
   });
   assert.equal(getBuildVersion(cwd, { ...vercel, VERCEL_GIT_COMMIT_MESSAGE: "" }), null);
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ version: "1.0.7" }));
+  writeFileSync(join(cwd, "CHANGELOG.md"), "## [1.0.7]\n- Ghi chú cùng bản web");
+  assert.equal(getBuildVersion(cwd, vercel).label, "v1.0.7 · aaaaaaa");
+  assert.deepEqual(getBuildVersion(cwd, vercel).notes, ["Ghi chú cùng bản web"]);
+  assert.equal(getBuildVersion(cwd, {}), null);
 });
 
 test("shows committed release notes for an untagged preview without relabeling a published version", ({ onTestFinished }) => {
