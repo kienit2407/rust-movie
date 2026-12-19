@@ -1740,11 +1740,9 @@
           osHint.innerHTML = 'Nhận diện Windows 64-bit. Cần gói MSI hoặc bản macOS? <a href="#download">Chọn gói khác bên dưới</a>.';
           document.getElementById('card-win')?.classList.add('is-yours');
         } else if (platform === 'mobile') {
-          primaryBtn.href = WEB_APP_URL;
-          primaryBtn.target = '_blank';
-          primaryBtn.rel = 'noopener';
-          primaryText.textContent = 'Mở Rust Movie trên trình duyệt';
-          osHint.innerHTML = 'Đang dùng điện thoại. Bạn xem trực tiếp trên trình duyệt hoặc <a href="#download">tải bản máy tính bên dưới</a>.';
+          primaryBtn.href = '#download';
+          primaryText.textContent = 'Tải bản máy tính';
+          osHint.textContent = 'Chưa có bản cài cho iOS và Android. Trên điện thoại, chọn Mở ngay bản Web để xem.';
           document.getElementById('card-web')?.classList.add('is-yours');
         }
       }
