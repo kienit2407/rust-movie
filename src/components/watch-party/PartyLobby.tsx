@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import { useApp } from "../../context/AppContext";
 import { getMovieDetail } from "../../services/tauriApi";
@@ -11,6 +11,7 @@ import { PartyCatalog, partyMovieChoices } from "./PartyCatalog";
 import { GlassSelect } from "../GlassSelect";
 import { Button, Input } from "../reui/watch-primitives";
 
+export const partyRecentKey = "rustmovie:watch-party-recent";
 export const partyReturnKey = "rustmovie:watch-party-return";
 export const partyUrl = (code: string) => `/xem-chung/${code}`;
 export const errorText = (error: unknown) => error instanceof Error ? error.message : "Không thực hiện được. Anh thử lại nhé.";
@@ -43,6 +44,10 @@ export function PartyLobby() {
   const initialSlug = params.get("phim") ?? "";
   const requestedSource = params.get("nguon") ?? "";
   const requestedEpisode = params.get("tap") ?? "";
+  const [recentRoom] = useState(() => {
+    try { const code = localStorage.getItem(partyRecentKey); return isPartyCode(code) ? code : null; }
+    catch { return null; }
+  });
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [movie, setMovie] = useState<MovieDetail | null>(null);
   const [filmError, setFilmError] = useState("");
@@ -151,7 +156,9 @@ export function PartyLobby() {
         if (code) navigate(partyUrl(code));
         else setInviteError("Link hoặc mã phòng chưa đúng.");
       }}>
-        <label htmlFor="party-invite"><TicketIcon weight="duotone" size={22} aria-hidden /> Đã có vé mời?</label>
+        <div className="party-invite-heading"><label htmlFor="party-invite"><TicketIcon weight="duotone" size={22} aria-hidden /> Đã có vé mời?</label>
+          {recentRoom && <Link className="party-return-room" to={partyUrl(recentRoom)}>Vào lại phòng</Link>}
+        </div>
         <div><Input id="party-invite" value={invite} onChange={(event) => { setInvite(event.target.value); setInviteError(""); }}
           maxLength={300} placeholder="Dán link hoặc mã phòng" autoComplete="off" spellCheck={false} />
           <Button type="submit" aria-label="Mở phòng từ vé mời"><ArrowRightIcon size={20} aria-hidden /></Button>

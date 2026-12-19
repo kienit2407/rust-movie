@@ -90,7 +90,8 @@ export const changePartyEpisode = (code: string, episodeSlug: string, sourceKey:
   read("watch_party_episode", { p_code: code, p_episode_slug: episodeSlug, p_source_key: sourceKey });
 export const startParty = (code: string) => read("watch_party_start", { p_code: code });
 export const pulseParty = (code: string, signal?: AbortSignal) => call<void>("watch_party_heartbeat", { p_code: code }, signal);
-export const leaveParty = (code: string) => call<void>("watch_party_leave", { p_code: code });
+export const cancelParty = (code: string) => call<void>("watch_party_cancel", { p_code: code });
+export const departParty = (code: string) => call<void>("watch_party_depart", { p_code: code });
 
 export function watchPartyChanges(code: string, refresh: () => void, ready: (healthy: boolean) => void) {
   if (!supabase) return () => undefined;

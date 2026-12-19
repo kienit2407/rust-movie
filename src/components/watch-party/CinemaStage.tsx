@@ -88,7 +88,7 @@ function TheaterPerspective({ project, backRow }: { project: ReturnType<typeof s
   </svg>;
 }
 
-export function CinemaStage({ capacity, seat, screen }: { capacity: Capacity; seat: number | null; screen: ReactNode }) {
+export function CinemaStage({ capacity, seat, screen, wide = false }: { capacity: Capacity; seat: number | null; screen: ReactNode; wide?: boolean }) {
   const columns = Math.min(5, capacity);
   const [viewWidth, setViewWidth] = useState(0);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -112,11 +112,11 @@ export function CinemaStage({ capacity, seat, screen }: { capacity: Capacity; se
       className="cinema-stage"
       aria-label="Phòng chiếu"
       data-capacity={capacity}
-      data-view={isMap ? "map" : "pov"}
+      data-view={wide ? "wide" : isMap ? "map" : "pov"}
       style={{ "--cinema-side": String(side), "--cinema-row": seat != null && seat > 5 ? 1 : 0 } as CSSProperties}
     >
       <div className="cinema-stage__viewport" ref={viewportRef}>
-      {!isMap && <TheaterPerspective project={project} backRow={backRow} />}
+      {!wide && !isMap && <TheaterPerspective project={project} backRow={backRow} />}
       <div className="cinema-stage__architecture" aria-hidden="true">
         <div className="cinema-stage__ceiling" />
         <div className="cinema-stage__floor" />
@@ -125,7 +125,7 @@ export function CinemaStage({ capacity, seat, screen }: { capacity: Capacity; se
         <div className="cinema-stage__sconce cinema-stage__sconce--left" />
         <div className="cinema-stage__sconce cinema-stage__sconce--right" />
       </div>
-      <div className="cinema-stage__screen-shell" style={!isMap && viewWidth > 0 ? { transform: projectScreen(viewWidth, project) } : undefined}>
+      <div className="cinema-stage__screen-shell" style={!wide && !isMap && viewWidth > 0 ? { transform: projectScreen(viewWidth, project) } : undefined}>
         <div className="cinema-stage__screen">{screen}</div>
       </div>
       </div>

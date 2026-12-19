@@ -1,5 +1,5 @@
 import { Button } from "../reui/watch-primitives";
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ChatCircleTextIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import "../../styles/watch-party-chat.css";
 
@@ -21,10 +21,14 @@ function nicknameColor(id: string) {
   return nicknameColors[index % nicknameColors.length];
 }
 
-export function PartyChat({ messages, viewerId, onSend }: {
+export function PartyChat({ messages, viewerId, onSend, showMessages = true, syncWithControls = false, controlsVisible = true, onComposerChange }: {
   messages: readonly PartyChatMessage[];
   viewerId?: string;
   onSend: (body: string) => Promise<void>;
+  showMessages?: boolean;
+  syncWithControls?: boolean;
+  controlsVisible?: boolean;
+  onComposerChange?: (open: boolean) => void;
 }) {
   const logId = useId();
   const formId = useId();
@@ -41,6 +45,18 @@ export function PartyChat({ messages, viewerId, onSend }: {
   const [error, setError] = useState("");
   const [pausedAt, setPausedAt] = useState<string>();
   const composerVisible = !!viewerId && open;
+  const lastMessage = useRef(latestId);
+  const messageTimer = useRef<number | undefined>(undefined);
+  const [recentMessage, setRecentMessage] = useState(false);
+  useEffect(() => {
+    if (!latestId || lastMessage.current === latestId) return;
+    lastMessage.current = latestId;
+    setRecentMessage(true);
+    window.clearTimeout(messageTimer.current);
+    messageTimer.current = window.setTimeout(() => setRecentMessage(false), 4200);
+  }, [latestId]);
+  useEffect(() => () => window.clearTimeout(messageTimer.current), []);
+  const logVisible = showMessages && (!syncWithControls || controlsVisible || composerVisible || recentMessage);
 
   useLayoutEffect(() => {
     if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -65,6 +81,7 @@ export function PartyChat({ messages, viewerId, onSend }: {
 
   function close() {
     setOpen(false);
+    onComposerChange?.(false);
     trigger.current?.focus({ preventScroll: true });
   }
 
@@ -88,7 +105,7 @@ export function PartyChat({ messages, viewerId, onSend }: {
   }
 
   return (
-    <section className="party-chat" aria-label="Chat trong rạp">
+    <section className="party-chat" aria-label="Chat trong rạp" data-chat-log-visible={logVisible} data-chat-actions-visible={controlsVisible || composerVisible}>
       <div
         className="party-chat__log"
         ref={list}
@@ -96,7 +113,8 @@ export function PartyChat({ messages, viewerId, onSend }: {
         role="log"
         aria-label="Tin nhắn trong rạp"
         aria-relevant="additions"
-        tabIndex={messages.length ? 0 : undefined}
+        tabIndex={logVisible && messages.length ? 0 : undefined}
+        aria-hidden={!logVisible || undefined}
         onScroll={markScroll}
       >
         {messages.length > 0 && <ol className="party-chat__lines">
@@ -119,9 +137,9 @@ export function PartyChat({ messages, viewerId, onSend }: {
           aria-label={composerVisible ? "Đóng ô chat" : "Mở ô chat"}
           aria-expanded={composerVisible}
           aria-controls={composerVisible ? formId : undefined}
-          onClick={composerVisible ? close : () => setOpen(true)}
+          onClick={composerVisible ? close : () => { setOpen(true); onComposerChange?.(true); }}
         ><ChatCircleTextIcon size={21} weight="duotone" aria-hidden /></Button>}
-        {pausedAt !== undefined && pausedAt !== latestId && <Button
+        {logVisible && pausedAt !== undefined && pausedAt !== latestId && <Button
           type="button" className="party-chat__resume" aria-controls={logId} onClick={resume}
         >Tin mới ↓</Button>}
       </div>

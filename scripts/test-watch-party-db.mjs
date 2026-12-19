@@ -34,6 +34,8 @@ try {
   await db.exec(await readFile(mediaMigration, "utf8"));
   const presenceMigration = new URL("../supabase/migrations/20261219120200_watch_party_showtime_presence.sql", import.meta.url);
   await db.exec(await readFile(presenceMigration, "utf8"));
+  const keepRoomMigration = new URL("../supabase/migrations/20261219120300_watch_party_keep_room.sql", import.meta.url);
+  await db.exec(await readFile(keepRoomMigration, "utf8"));
   for (const id of synthetic) await db.query("insert into auth.users values ($1)", [id]);
   await db.query("insert into public.profiles values ($1,'Chủ phòng'),($2,'Khách mời')", [host,guest]);
 
@@ -153,14 +155,14 @@ try {
   equal(snapshot.playback.positionSeconds, 90.5);
   equal((await rpc(guest, "snapshot", code)).playback, snapshot.playback);
 
-  await rpc(guest, "leave", code);
+  await rpc(guest, "depart", code);
   equal((await rpc(host, "snapshot", code)).members.length, 1);
   await rejects(rpc(guest, "snapshot", code), /watch_party_not_member/);
   equal((await as(guest, tx=>tx.query("select code from public.watch_party_rooms"))).rows, []);
   await db.query("update public.watch_party_messages set created_at = clock_timestamp() where room_code = $1 and user_id = $2", [code, guest]);
   await rpc(guest, "join", code);
   await rejects(rpc(guest, "send", code, "Still rate-limited after rejoin"), /watch_party_chat_rate/);
-  await rpc(guest, "leave", code);
+  await rpc(guest, "depart", code);
   equal((await rpc(third, "join", code)).members.length, 2);
   equal((await rpc(third, "seat", code, 2)).members.map(x=>x.seat), [1,2]);
 
@@ -170,7 +172,7 @@ try {
   equal(history.length, 40);
   equal(history.at(-1).body, "Gần nhất");
   equal(Number((await db.query("select count(*) from public.watch_party_messages where room_code = $1", [code])).rows[0].count), 80);
-  await rpc(host, "leave", code);
+  await rpc(host, "cancel", code);
   await rejects(rpc(third, "snapshot", code), /watch_party_closed/);
   await rejects(rpc(guest, "join", code), /watch_party_closed/);
 
@@ -224,13 +226,15 @@ try {
   const expired = await create(third);
   await rpc(guest, "send", idle, "Old chat");
   await rpc(third, "send", expired, "Expired chat");
-  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '6 minutes' where code in ($1,$2)", [room3,idle]);
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '12 minutes' where code in ($1,$2)", [room3,idle]);
   await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '60 seconds' where code = $1", [fresh]);
   await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '1 day', expires_at = clock_timestamp() - interval '12 hours' where code = $1", [expired]);
-  await rpc(third, "leave", staleClosed);
+  await rpc(third, "cancel", staleClosed);
   await db.query("update public.watch_party_rooms set closed_at = clock_timestamp() - interval '6 minutes' where code = $1",[staleClosed]);
-  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '6 minutes' where room_code in ($1,$2,$3,$4)", [room3,idle,fresh,futureWithoutHeartbeat]);
+  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '12 minutes' where room_code in ($1,$2,$3,$4)", [room3,idle,fresh,futureWithoutHeartbeat]);
   await db.query("update watch_party_private.maintenance set next_run_at = '-infinity'");
+  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '10 minutes' where room_code = $1 and user_id = $2", [room3,host]);
+
   const revisionBeforeHeartbeat = (await as(host, tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[room3]))).rows[0].revision;
   await rpc(host, "heartbeat", room3);
   equal((await as(host, tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[room3]))).rows[0].revision, revisionBeforeHeartbeat);
@@ -245,9 +249,63 @@ try {
   }
   equal((await db.query("select next_run_at > clock_timestamp() as throttled from watch_party_private.maintenance")).rows[0].throttled, true);
 
+  // Leaving and returning on the same invite, with the host spot reserved.
+  const reopening = await create(synthetic[10]);
+  const oldHost = synthetic[10];
+  await rpc(guest, "join", reopening);
+  await rejects(rpc(guest, "cancel", reopening), /watch_party_not_host/);
+  await rejects(rpc(outsider, "cancel", reopening), /watch_party_not_member/);
+  await rejects(rpc(null, "cancel", reopening), /permission denied/);
+  await rpc(oldHost, "seat", reopening, 1);
+  const original = await rpc(guest, "send", reopening, "Keep chat");
+  await rpc(oldHost, "depart", reopening);
+  equal((await rpc(guest, "snapshot", reopening)).members.map(m=>m.userId), [guest]);
+  await rejects(rpc(third, "join", reopening), /watch_party_full/);
+  await rpc(guest, "depart", reopening);
+  equal((await db.query("select empty_since is not null as empty from public.watch_party_rooms where code = $1", [reopening])).rows[0].empty, true);
+  await db.query("update public.watch_party_rooms set empty_since = clock_timestamp() - interval '9 minutes 50 seconds' where code = $1", [reopening]);
+  const reopened = await rpc(oldHost, "join", reopening);
+  equal([reopened.code, reopened.startsAt, reopened.hostId, reopened.messages],
+    [original.code, original.startsAt, original.hostId, original.messages]);
+  equal(reopened.members.map(m=>m.seat), [null]);
+  equal((await db.query("select empty_since from public.watch_party_rooms where code = $1", [reopening])).rows[0].empty_since, null);
+  await rpc(guest, "join", reopening);
+  await rpc(oldHost, "depart", reopening);
+  await rpc(oldHost, "cancel", reopening);
+  await rejects(rpc(guest, "snapshot", reopening), /watch_party_closed/);
+
+  // The deployed 1.0.8 host still calls the legacy leave RPC to close.
+  const legacy = await create(oldHost);
+  await rpc(guest, "join", legacy);
+  await rpc(guest, "leave", legacy);
+  equal((await rpc(oldHost, "snapshot", legacy)).members.map(m=>m.userId), [oldHost]);
+  await rpc(guest, "join", legacy);
+  await rejects(rpc(null, "depart", legacy), /permission denied/);
+  await rpc(oldHost, "leave", legacy);
+  await rejects(rpc(guest, "snapshot", legacy), /watch_party_closed/);
+
+  // Enforcement works before maintenance has physically deleted any rows.
+  const deadline = await create(oldHost);
+  await rpc(oldHost, "depart", deadline);
+  await db.query("update public.watch_party_rooms set empty_since = clock_timestamp() - interval '10 minutes 1 second' where code = $1", [deadline]);
+  await rejects(rpc(oldHost, "join", deadline), /watch_party_closed/);
+  const abandoned = await create(oldHost);
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '13 minutes' where code = $1", [abandoned]);
+  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '10 minutes 50 seconds' where room_code = $1", [abandoned]);
+  equal((await rpc(oldHost, "snapshot", abandoned)).code, abandoned);
+  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '11 minutes 1 second' where room_code = $1", [abandoned]);
+  await rejects(rpc(oldHost, "join", abandoned), /watch_party_closed/);
+  await rejects(rpc(oldHost, "heartbeat", abandoned), /watch_party_closed/);
+  await rejects(rpc(oldHost, "snapshot", abandoned), /watch_party_closed/);
+  await db.query("update watch_party_private.maintenance set next_run_at = '-infinity'");
+  await rpc(host, "heartbeat", room3);
+  for (const removed of [deadline, abandoned]) {
+    equal((await db.query("select code from public.watch_party_rooms where code = $1", [removed])).rows, []);
+  }
+
   for (let i = 0; i < 12; i++) {
     const limited = await create(outsider, 2);
-    await rpc(outsider, "leave", limited);
+    await rpc(outsider, "cancel", limited);
   }
   await rejects(create(outsider, 2), /watch_party_room_limit/);
 

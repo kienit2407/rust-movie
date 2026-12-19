@@ -1,5 +1,11 @@
 # Thay đổi của Rust Movie
 
+## [Unreleased]
+
+- Rời phòng không hủy suất chiếu. Khi người cuối rời đi, giữ vé mời thêm 10 phút; chủ phòng có thể hủy ngay.
+- Căn giữa màn kiểm tra đăng nhập và vé vào rạp.
+- Thêm phóng to trên máy tính và điện thoại, với thanh điều khiển và nút chat tự ẩn. Tùy chọn giữ tin trên màn hình, ẩn hẳn, hoặc để tin mới hiện rồi mờ dần.
+
 ## [1.0.8]
 
 - Thêm phòng xem chung bằng vé mời cho 2, 3 hoặc 10 người; hẹn giờ hoặc chiếu ngay từ kho RustMovie.

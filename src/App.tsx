@@ -10,6 +10,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import CrabLoading from "./components/CrabLoading";
 import { PageMotion } from "./components/PageMotion";
 import "./styles/page-mesh.css";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
@@ -178,7 +179,7 @@ function AppShell() {
                 <Route path="/tim-kiem" element={<SearchPage />} />
                 <Route path="/phim/:slug" element={<MovieDetailPage />} />
                 <Route path="/xem-phim/:slug" element={<WatchPage />} />
-                <Route path="/xem-chung/:code?" element={<Suspense fallback={<p className="px-6 py-24" role="status">Đang mở cửa rạp…</p>}><WatchPartyPage /></Suspense>} />
+                <Route path="/xem-chung/:code?" element={<Suspense fallback={<div className="grid min-h-[75dvh] place-items-center"><CrabLoading compact label="Đang mở cửa rạp…" /></div>}><WatchPartyPage /></Suspense>} />
                 <Route path="/thu-vien" element={<LibraryPage />} />
                 <Route path="/yeu-thich" element={<Navigate to="/thu-vien" replace />} />
                 <Route path="/lich-su" element={<Navigate to="/thu-vien" replace />} />
