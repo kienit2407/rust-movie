@@ -135,6 +135,7 @@ export default function SearchPage() {
         <div className="flex items-center gap-2 sm:gap-3">
           <MobileBackButton />
           <form
+            data-christmas-input="rim"
             aria-label="Tìm phim trên trang kết quả"
             onSubmit={(e) => { e.preventDefault(); submitSearch(input); }}
             className="flex min-h-12 min-w-0 flex-1 items-center gap-1 rounded-full border border-white/12 bg-white/[0.06] py-0.5 pl-3 pr-0.5 focus-within:border-white/35 sm:min-h-14 sm:gap-2 sm:pl-4"

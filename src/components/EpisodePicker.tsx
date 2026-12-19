@@ -59,10 +59,12 @@ export function EpisodePicker({ episodes, activeIndex, onSelect, appearance = "p
       {showQuickJump && (
         <form className="episode-jump" onSubmit={submit} aria-label="Tìm tập theo số">
           <label htmlFor={fieldId}>Đến tập</label>
+          <span data-christmas-input="mini">
           <input id={fieldId} value={query} inputMode="numeric" type="text" autoComplete="off"
             placeholder="Số tập" maxLength={8}
             onChange={(event) => { setQuery(event.target.value); setInvalid(false); }}
             aria-invalid={invalid || undefined} aria-describedby={invalid ? `${fieldId}-error` : undefined} />
+          </span>
           <Button type="submit" className="episode-jump-submit">Đi</Button>
           {invalid && <p id={`${fieldId}-error`} role="status">Không tìm thấy số tập trong nguồn này.</p>}
         </form>

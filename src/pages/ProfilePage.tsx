@@ -190,12 +190,14 @@ export default function ProfilePage() {
         <p className="mt-1 text-sm text-[var(--text-muted)]">{user.email}</p>
 
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span data-christmas-input="compact" className="w-full min-w-0 sm:w-72">
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={profile?.displayName || user.displayName || 'Tên hiển thị mới'}
-            className="w-full rounded-xl border border-white/10 bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] sm:w-72"
+            className="w-full rounded-xl border border-white/10 bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]"
           />
+          </span>
           <button
             type="button"
             onClick={() => void handleSaveName()}

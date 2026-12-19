@@ -453,6 +453,7 @@ export default function MovieDetailPage() {
                         ))}
                       </div>
                     )}
+                    <span data-christmas-input="compact">
                     <input
                       type="search"
                       value={epQuery}
@@ -461,6 +462,7 @@ export default function MovieDetailPage() {
                       aria-label="Tìm tập"
                       className="h-9 w-44 rounded-md bg-white/[0.07] px-3.5 text-xs text-white placeholder:text-[var(--text-muted)] outline-none ring-1 ring-white/10 focus:ring-white/30"
                     />
+                    </span>
                   </div>
                 )}
 

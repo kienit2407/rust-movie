@@ -177,6 +177,7 @@ export default function CommandPalette() {
           >
             {/* Input row */}
             <div
+              data-christmas-input="line"
               className="flex items-center gap-2 px-3 sm:gap-3 sm:px-4"
               style={{ borderBottom: "1px solid var(--border-subtle)" }}
             >

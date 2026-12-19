@@ -71,7 +71,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; 
           </button>
         </div>
         {isGiphyConfigured ? <>
-          <label className="gif-picker__search">
+          <label className="gif-picker__search" data-christmas-input="rim">
             <MagnifyingGlassIcon size={18} aria-hidden />
             <input ref={search} type="search" value={query} maxLength={50}
               placeholder="Tìm meme, cảm xúc…" aria-label="Tìm GIF trên GIPHY"

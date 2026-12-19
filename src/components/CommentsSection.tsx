@@ -170,7 +170,7 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
       <CommentAvatar name={name} src={avatar} />
       <div>
         {target && <label htmlFor={inputId} className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
-        <div className="film-discussion-gif-row">
+        <div className="film-discussion-gif-row" data-christmas-input="line">
           <input ref={input} id={inputId} type="text" name={target ? "movie-reply" : "movie-comment"}
             autoComplete="off" enterKeyHint="send" aria-label={label} placeholder={label}
             value={draft} aria-describedby={submitError ? `${inputId}-error` : undefined}

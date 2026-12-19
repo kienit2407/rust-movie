@@ -63,3 +63,50 @@
   .christmas-atmosphere__flake { animation: none; top: var(--flake-static-y); opacity: .42; }
   .christmas-atmosphere__flake:nth-child(n + 13) { display: none; }
 }
+
+.christmas-lights {
+  position: absolute;
+  pointer-events: none;
+  inset-inline: 0;
+  height: clamp(64px, 4.5vw, 118px);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+.christmas-lights svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.christmas-lights[data-christmas-lights="header"] {
+  position: fixed;
+  z-index: 33;
+  top: 61px;
+}
+.christmas-lights[data-christmas-lights="footer"] {
+  top: -35px;
+  z-index: 1;
+  opacity: .88;
+}
+.christmas-lights__wire { stroke: #253e33; stroke-width: 1.5; fill: none; }
+.christmas-lights__reflection { stroke: #c3b385; stroke-width: .45; fill: none; opacity: .48; }
+.christmas-lights__bulb {
+  opacity: .88;
+  filter: drop-shadow(0 0 4px var(--light-halo));
+}
+[data-christmas-footer]::before {
+  content: "";
+  z-index: -1;
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 92% at 0 0, #194b3b5c, transparent 82%),
+    radial-gradient(ellipse 44% 84% at 100% 0, #63282b50, transparent 83%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-lights__bulb { animation: christmas-light-glow 5.8s var(--light-phase) ease-in-out infinite alternate; }
+}
+@keyframes christmas-light-glow {
+  0%, 20% { opacity: .62; }
+  70%, 100% { opacity: 1; }
+}
+@media (max-width: 640px) {
+  .christmas-lights[data-christmas-lights="header"] { height: 38px; top: 56px; }
+  .christmas-lights[data-christmas-lights="footer"] { height: 37px; top: -23px; }
+}

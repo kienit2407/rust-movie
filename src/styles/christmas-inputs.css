@@ -1,0 +1,54 @@
+/* The painted rim sits outside the editable line; no overlay in the text area. */
+html[data-christmas-theme] [data-christmas-input] {
+  position: relative;
+  --snow-inset: 15%;
+  --snow-width: clamp(42px, 22%, 78px);
+  --snow-floor: auto;
+  --snow-ceiling: -4px;
+}
+html[data-christmas-theme] [data-christmas-input="line"] {
+  --snow-inset: 55%;
+  --snow-floor: 0;
+  --snow-ceiling: auto;
+}
+html[data-christmas-theme] [data-christmas-input="mini"] {
+  --snow-width: min(57%, 42px);
+}
+html[data-christmas-theme] [data-christmas-input]::before,
+html[data-christmas-theme] [data-christmas-input]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: var(--snow-inset);
+  inset-block: var(--snow-ceiling) var(--snow-floor);
+}
+html[data-christmas-theme] [data-christmas-input]::before {
+  inline-size: var(--snow-width);
+  block-size: 7px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 8' preserveAspectRatio='none'%3E%3Cpath fill='%2399cbe1' d='M0 5.4Q4 3.7 9 4.3Q13 2.7 17 3.5Q22 .2 28 2Q33 .3 38 2.9Q44 2.1 48 3.2Q56 .4 60 3.9Q64 3.8 69 4.8Q73 4.6 80 5.6Q74 6.2 68 6.1Q67 7.9 64 7.0L54 6.9Q50 8 43 7.1L28 6.9Q22 7.8 19 6.7L8 6.4Z'/%3E%3Cpath fill='%23f5fbff' d='M0 5.4Q4 3.7 9 4.3Q13 2.7 17 3.5Q22 .2 28 2Q33 .3 38 2.9Q44 2.1 48 3.2Q56 .4 60 3.9Q64 3.8 69 4.8Q73 4.6 80 5.6Q68 6.3 56 5.9Q48 7 35 6.2Q20 6.7 9 5.9Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 2px #a7dfff45);
+}
+html[data-christmas-theme] [data-christmas-input]::after {
+  margin-inline-start: min(22px, 8%);
+  inline-size: 11px;
+  block-size: 7px;
+  background:
+    radial-gradient(circle at 3px 5px, #f4fcff 1.3px, transparent 1.9px),
+    radial-gradient(circle at 9px 2px, #cbe9ff 1px, transparent 1.6px);
+  opacity: 0;
+  animation: christmas-input-settle 6s ease-in infinite;
+}
+html[data-christmas-theme] [data-christmas-input="line"]::after { animation-delay: -2.1s; }
+@keyframes christmas-input-settle {
+  0%, 12% { opacity: 0; transform: translate3d(-5px,-14px,0); }
+  18% { opacity: .85; }
+  30% { opacity: .9; transform: translate3d(0,-3px,0); }
+  34%, 100% { opacity: 0; transform: translate3d(0,-2px,0); }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  html[data-christmas-theme] [data-christmas-input]::after { animation: none; }
+}
+@media (forced-colors: active) {
+  html[data-christmas-theme] [data-christmas-input]::before { display: none; }
+}

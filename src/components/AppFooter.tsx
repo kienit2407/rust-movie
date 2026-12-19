@@ -5,18 +5,21 @@ import { GlassSelect } from './GlassSelect';
 import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';
 import { FEEDBACK_EMAIL, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
 
+import { ChristmasLights } from './ChristmasAtmosphere';
+
 const GITHUB_URL = 'https://github.com/kienit2407/rust-movie';
 
 /**
  * Static cinematic footer at the end of the scroll content — no fixed bar,
  * no version/license chrome eating the viewing area.
  */
-export default function AppFooter(): JSX.Element {
+export default function AppFooter({ christmas = false }: { christmas?: boolean }): JSX.Element {
   const { locale, setLocale } = useI18n();
   const { showToast } = useApp();
 
   return (
-    <footer className="mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]">
+    <footer className="relative isolate mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]" data-christmas-footer={christmas || undefined}>
+      {christmas && <ChristmasLights placement="footer" />}
       <div className="mx-auto flex max-w-[1680px] flex-col gap-4 px-5 pt-6 pb-20 sm:px-8 md:gap-5 md:py-10 lg:px-10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
           <div className="flex items-center gap-2.5">

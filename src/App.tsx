@@ -27,7 +27,7 @@ import AuthModal from "./components/AuthModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastContainer } from "./components/StateViews";
 import { BuildVersionNotice } from "./components/BuildVersionNotice";
-import { ChristmasAtmosphere } from "./components/ChristmasAtmosphere";
+import { ChristmasAtmosphere, ChristmasLights } from "./components/ChristmasAtmosphere";
 import { useChristmasTheme } from "./hooks/useChristmasTheme";
 
 import HomePage from "./pages/HomePage";
@@ -49,6 +49,11 @@ function AppShell() {
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const christmas = useChristmasTheme();
+  useEffect(() => {
+    const page = document.documentElement;
+    page.toggleAttribute("data-christmas-theme", christmas);
+    return () => page.removeAttribute("data-christmas-theme");
+  }, [christmas]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
 
@@ -163,11 +168,14 @@ function AppShell() {
           </motion.div>
         </AnimatePresence>
         <div className="pb-24 md:pb-0">
-          <AppFooter />
+          <AppFooter christmas={christmas} />
         </div>
       </main>
 
-      {christmas && <ChristmasAtmosphere theater={isWatchPage} />}
+      {christmas && <>
+        <ChristmasAtmosphere theater={isWatchPage} />
+        {!isWatchPage && <ChristmasLights placement="header" />}
+      </>}
       {!isWatchPage && <MobileBottomNav />}
       <CommandPalette />
       <AuthModal />
