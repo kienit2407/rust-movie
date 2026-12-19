@@ -1,20 +1,46 @@
-/* Shell paint only: posters remain opaque and Watch omits this attribute. */
+/* Only the shell behind browsing pages has a mesh. The layers never handle input. */
 [data-page-mesh] {
-  --mesh-copper: color-mix(in srgb, var(--accent, #e85d3a) 53%, #603025);
-  --mesh-amber: color-mix(in srgb, var(--accent-bright, #ff996c) 38%, #634419);
-  --mesh-rust: color-mix(in srgb, var(--accent, #e85d3a) 29%, #47221c);
-  background-image:
-    radial-gradient(ellipse 46% 54% at 5% 20%, color-mix(in srgb, var(--mesh-copper) 35%, transparent), transparent 100%),
-    radial-gradient(ellipse 43% 47% at 91% 22%, color-mix(in srgb, var(--mesh-amber) 32%, transparent), transparent 100%),
-    radial-gradient(ellipse 38% 43% at 26% 84%, color-mix(in srgb, var(--mesh-rust) 41%, transparent), transparent 100%),
-    radial-gradient(ellipse 49% 58% at 98% 90%, color-mix(in srgb, var(--mesh-copper) 22%, transparent), transparent 100%);
+  --mesh-copper: color-mix(in srgb, var(--accent, #e85d3a) 72%, #653127);
+  --mesh-amber: color-mix(in srgb, var(--accent-bright, #ff996c) 58%, #6b441a);
+  --mesh-rust: color-mix(in srgb, var(--accent, #e85d3a) 44%, #47221c);
+  isolation: isolate;
 }
 
-@media (max-width: 639px) {
-  [data-page-mesh] {
-    background-image:
-      radial-gradient(ellipse 88% 45% at -8% 21%, color-mix(in srgb, var(--mesh-copper) 36%, transparent), transparent 100%),
-      radial-gradient(ellipse 85% 46% at 105% 44%, color-mix(in srgb, var(--mesh-amber) 33%, transparent), transparent 100%),
-      radial-gradient(ellipse 81% 47% at 17% 89%, color-mix(in srgb, var(--mesh-rust) 42%, transparent), transparent 100%);
+[data-page-mesh]::before,
+[data-page-mesh]::after {
+  content: "";
+  position: absolute;
+  inset: -26%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-page-mesh]::before {
+  background:
+    radial-gradient(ellipse 37% 53% at 33% 31%, color-mix(in srgb, var(--mesh-copper) 47%, transparent), transparent 100%),
+    radial-gradient(ellipse 36% 44% at 67% 72%, color-mix(in srgb, var(--mesh-rust) 43%, transparent), transparent 100%);
+}
+
+[data-page-mesh]::after {
+  background:
+    radial-gradient(ellipse 32% 47% at 69% 29%, color-mix(in srgb, var(--mesh-amber) 41%, transparent), transparent 100%),
+    radial-gradient(ellipse 35% 39% at 34% 75%, color-mix(in srgb, var(--mesh-copper) 27%, transparent), transparent 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Move whole color fields rather than repainting a gradient on every frame. */
+  [data-page-mesh]::before { animation: rust-mesh-copper 8.5s ease-in-out infinite alternate; }
+  [data-page-mesh]::after { animation: rust-mesh-amber 10.5s ease-in-out -4s infinite alternate; }
+
+  @keyframes rust-mesh-copper {
+    0% { transform: translate3d(-13%, -8%, 0) scale(1.03); }
+    52% { transform: translate3d(2%, 10%, 0) scale(1.12); }
+    100% { transform: translate3d(13%, -3%, 0) scale(1.02); }
+  }
+
+  @keyframes rust-mesh-amber {
+    0% { transform: translate3d(12%, 8%, 0) scale(1.08); }
+    57% { transform: translate3d(-5%, -10%, 0) scale(1.04); }
+    100% { transform: translate3d(-13%, 4%, 0) scale(1.11); }
   }
 }
