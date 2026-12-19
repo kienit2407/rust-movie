@@ -1,7 +1,8 @@
 .film-discussion {
   --thread-edge: rgb(255 255 255 / .16);
   --thread-rule: rgb(255 255 255 / .08);
-  --thread-branch: rgb(230 215 202 / .20);
+  --thread-branch: color-mix(in srgb, var(--watch-film-rim, #ddcbbf) 25%, #272125);
+  --thread-disclosure-size: 31px;
   --thread-text: var(--text-primary, #f5f5f7);
   --thread-secondary: var(--text-secondary, #b7b7c1);
   --thread-accent: var(--accent-bright, #ffb294);
@@ -74,37 +75,109 @@
 .film-discussion-disclosure[aria-expanded="true"] .film-discussion-disclosure-icon {
   background: color-mix(in srgb, var(--thread-accent) 22%, transparent);
 }
+.film-discussion-root > .film-discussion-entry,
+.film-discussion-replies > li > .film-discussion-entry { position: relative; }
+
+.film-discussion-root[data-thread-line] > .film-discussion-entry::after,
+.film-discussion-replies > li[data-has-children] > .film-discussion-entry::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-block-start: var(--root-avatar);
+  inset-block-end: 0;
+  inset-inline-start: calc(var(--root-avatar) / 2);
+  border-inline-start: 1px solid var(--thread-branch);
+}
+
 .film-discussion-thread {
+  --root-arm: calc(var(--root-avatar) / 2 + var(--thread-gap));
   position: relative;
-  margin: 0 0 0 calc(var(--root-avatar) / 2);
+  margin-inline-start: calc(var(--root-avatar) / 2);
   min-width: 0;
-  padding-left: calc(var(--root-avatar) / 2 + var(--thread-gap));
+  padding-inline-start: var(--root-arm);
 }
-.film-discussion-thread > .film-discussion-toggle::before {
-  content: ""; pointer-events: none; position: absolute; left: 0; top: 0;
-  width: calc(var(--root-avatar) / 2 + var(--thread-gap) - 2px); height: 15px;
-  border-left: 1px solid var(--thread-branch); border-bottom: 1px solid var(--thread-branch); border-radius: 0 0 0 8px;
+
+.film-discussion-thread:has(> .film-discussion-disclosure) > .film-discussion-open {
+  --reply-arm: var(--root-arm);
+  --reply-inset: calc(-1 * var(--reply-arm));
 }
-.film-discussion-open { position: relative; padding: .25rem 0 .18rem; min-width: 0; }
-.film-discussion-replies::before {
-  content: ""; position: absolute; left: -12px; top: 0; bottom: 16px; width: 1px;
-  background: linear-gradient(var(--thread-branch) 0 88%, transparent); pointer-events: none;
+
+.film-discussion-disclosure { height: var(--thread-disclosure-size); }
+
+.film-discussion-thread > .film-discussion-disclosure::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  width: calc(var(--root-arm) + .4rem);
+  height: calc(var(--thread-disclosure-size) / 2);
+  border-inline-start: 1px solid var(--thread-branch);
+  border-block-end: 1px solid var(--thread-branch);
+  border-end-start-radius: 8px;
 }
+
+/* The expanded trunk runs straight through the disclosure and its top pad.
+   All elbows and vertical segments use the very same inherited x-coordinate. */
+.film-discussion-thread[data-replies-visible]::before,
+.film-discussion-thread[data-replies-visible] > .film-discussion-open::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  height: var(--thread-disclosure-size);
+  border-inline-start: 1px solid var(--thread-branch);
+}
+
+.film-discussion-thread[data-replies-visible] > .film-discussion-disclosure::before {
+  border-inline-start: 0;
+  border-end-start-radius: 0;
+}
+
+.film-discussion-open { position: relative; padding: 4px 0 .18rem; min-width: 0; }
+
+.film-discussion-thread[data-replies-visible] > .film-discussion-open::before {
+  inset-inline-start: var(--reply-inset);
+  height: 4px;
+}
+
 .film-discussion-replies { position: relative; }
+
 .film-discussion-replies > li {
   --root-avatar: 25px;
   --thread-gap: 8px;
-  --branch-step: 15px;
-  position: relative; padding: .18rem 0 .06rem;
-  padding-left: calc(var(--depth, 0) * var(--branch-step));
+  position: relative;
+  min-width: 0;
+  padding-block-start: 3px;
 }
-.film-discussion-replies > li[data-depth="1"] { --depth: 1; }
-.film-discussion-replies > li[data-depth="2"] { --depth: 2; }
+
+/* Start the nested rail directly below its own parent's avatar; later branches
+   end at their actual final avatar, not at the bottom of the reply body. */
+.film-discussion-replies > li > .film-discussion-replies {
+  --reply-arm: var(--thread-gap);
+  --reply-inset: calc(-1 * var(--reply-arm));
+  margin-inline-start: calc(var(--root-avatar) / 2 + var(--thread-gap));
+}
+
+.film-discussion-replies > li::before,
+.film-discussion-replies > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: var(--reply-inset);
+  inset-block-start: 0;
+  border-inline-start: 1px solid var(--thread-branch);
+}
+
 .film-discussion-replies > li::before {
-  content: ""; pointer-events: none; position: absolute; left: -12px; top: .14rem;
-  width: calc(12px + var(--depth, 0) * var(--branch-step)); height: .84rem;
-  border-left: 1px solid var(--thread-branch); border-bottom: 1px solid var(--thread-branch); border-radius: 0 0 0 8px;
+  width: var(--reply-arm);
+  height: calc(3px + var(--root-avatar) / 2);
+  border-block-end: 1px solid var(--thread-branch);
+  border-end-start-radius: 8px;
 }
+
+.film-discussion-replies > li:not(:last-child)::after { inset-block-end: 0; }
 .film-discussion-status { color: var(--thread-secondary); font-size: .78rem; padding: .45rem 0; }
 .film-discussion-composer { padding: .25rem 0 .5rem; }
 .film-discussion-open .film-discussion-composer { --root-avatar: 28px; margin-top: .4rem; }
@@ -128,6 +201,6 @@
 @media (pointer: coarse), (max-width: 639px) {
   .film-discussion-root { --root-avatar: 30px; --thread-gap: 8px; }
   .film-discussion-action { min-height: 44px; min-width: 44px; }
-  .film-discussion-thread > .film-discussion-toggle::before { height: 22px; }
-  .film-discussion-replies > li { --root-avatar: 23px; --branch-step: 12px; }
+  .film-discussion { --thread-disclosure-size: 44px; }
+  .film-discussion-replies > li { --root-avatar: 23px; }
 }

@@ -8,7 +8,7 @@ import {
   deleteComment, fetchCommentPage, isSupabaseConfigured, postComment, reportComment,
   subscribeMovieComments, toggleCommentReaction, type CommentPage, type ThreadComment,
 } from "../services/supabaseService";
-import { flattenCommentThread } from "../utils/commentThreads";
+import { flattenCommentThread, type ThreadRow } from "../utils/commentThreads";
 import { EmptyState, ErrorState } from "./StateViews";
 import "../styles/comment-threads.css";
 
@@ -26,6 +26,21 @@ function mergeComments(before: ThreadComment[], incoming: ThreadComment[], ascen
   return [...byId.values()].sort((a, b) => (
     (Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id)) * (ascending ? 1 : -1)
   ));
+}
+
+type VisibleBranch = ThreadRow<ThreadComment> & { children: VisibleBranch[] };
+
+function visibleBranches(rootId: string, rows: readonly ThreadComment[]): VisibleBranch[] {
+  const result: VisibleBranch[] = [];
+  const ancestors: VisibleBranch[] = [];
+  for (const row of flattenCommentThread(rootId, rows)) {
+    const branch: VisibleBranch = { ...row, children: [] };
+    const parent = row.depth > 0 ? ancestors[row.depth - 1] : undefined;
+    (parent?.children ?? result).push(branch);
+    ancestors.length = row.depth;
+    ancestors[row.depth] = branch;
+  }
+  return result;
 }
 
 function CommentAvatar({ name, src }: { name: string; src?: string | null }) {
@@ -269,6 +284,17 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     react={() => void act("like", comment)} reply={() => reply(root, comment)}
     remove={() => void act("delete", comment)} report={() => void act("report", comment)} />;
 
+  const renderBranches = (branches: VisibleBranch[], root: ThreadComment) => (
+    <ol className="film-discussion-replies">
+      {branches.map(({ comment, depth, missingTarget, children }) => (
+        <li key={comment.id} data-depth={depth} data-has-children={children.length > 0 || undefined}>
+          {entry(comment, root, missingTarget)}
+          {children.length > 0 && renderBranches(children, root)}
+        </li>
+      ))}
+    </ol>
+  );
+
   return <section className="film-discussion" aria-labelledby={rootId} data-motion-item>
     <div className="film-discussion-heading">
       <h2 id={rootId}><span className="film-discussion-heading-icon" aria-hidden="true"><ChatCircleIcon size={19} /></span> Bình luận</h2>
@@ -286,9 +312,9 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
           const count = Math.max(rows.length, root.replyCount);
           const id = `${rootId}-${root.id}`;
           const expanded = !!thread?.opened;
-          return <li key={root.id} className="film-discussion-root">
+          return <li key={root.id} className="film-discussion-root" data-thread-line={count > 0 || undefined}>
             {entry(root, root)}
-            {(count > 0 || thread?.target) && <div className="film-discussion-thread">
+            {(count > 0 || thread?.target) && <div className="film-discussion-thread" data-replies-visible={expanded && rows.length > 0 || undefined}>
               {count > 0 && <button type="button" className="film-discussion-action film-discussion-toggle film-discussion-disclosure" aria-expanded={expanded}
                 aria-controls={expanded ? id : undefined} onClick={() => open(root)}>
                 <span className="film-discussion-disclosure-icon" aria-hidden="true">
@@ -297,11 +323,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
                 {`${expanded ? "Ẩn" : "Xem"} ${count} phản hồi`}
               </button>}
               {expanded && <div id={id} className="film-discussion-open">
-                {rows.length > 0 && <ol className="film-discussion-replies" data-motion-group>
-                  {flattenCommentThread(root.id, rows).map(({ comment, depth, missingTarget }) => <li key={comment.id} data-depth={depth}>
-                    {entry(comment, root, missingTarget)}
-                  </li>)}
-                </ol>}
+                {rows.length > 0 && renderBranches(visibleBranches(root.id, rows), root)}
                 {pending[root.id] && <p className="film-discussion-status" role="status">Đang tải phản hồi…</p>}
                 {errors[root.id] && <button type="button" className="film-discussion-action film-discussion-toggle"
                   onClick={() => void load(root.id, thread?.page?.cursor)}>Lỗi tải phản hồi · Thử lại</button>}
