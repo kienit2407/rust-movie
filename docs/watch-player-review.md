@@ -7,3 +7,9 @@
 - There is no claimed intro time or Skip Intro shortcut. Normal 10-second transport and 15-second double-tap/keyboard skip remain.
 - Source switching keeps a matching episode if present. Explicit deep links win over history; opening without an episode resumes the saved source, episode, and timestamp.
 - Checks: `npm run typecheck`, `npm test`, `npm run lint`, `npm run build`. Google Chrome used synthetic HLS and an intercepted fallback iframe for the watch route; no real provider calls, install or deploy.
+
+## ReUI follow-up
+
+The Watch page uses the **ReUI/stock shadcn Radix Button** used by ReUI's official [button pattern](https://github.com/keenthemes/reui/blob/main/registry-reui/bases/radix/components/button/c-button-10.tsx) and ReUI's [Radix Badge](https://github.com/keenthemes/reui/blob/main/registry-reui/bases/radix/reui/badge.tsx). Following the [copy-and-own model](https://reui.io/docs/registry), only the native button/span paths and variants this screen uses are vendored in `src/components/reui/watch-primitives.tsx`. They use this app’s color and density tokens instead of installing a global theme; ReUI's MIT notice is in `docs/reui-license.txt`. Watch and its comments use Phosphor React 2.1.10.
+
+The arrows around play/pause revisit distinct movies, while the episode panel has separate previous/next episode controls. The same movie's in-session checkpoint is updated when switching episodes or sources; following the arrows restores each visited movie with its own source, episode and playhead. Reopening a non-episodic title hides the episode panel and “Full” label; alternative sources still remain selectable.

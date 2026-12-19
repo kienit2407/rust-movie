@@ -1,27 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Flag, Heart, Play, Server } from "lucide-react";
+import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, PlayIcon, HardDrivesIcon, SkipBackIcon, SkipForwardIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import VideoPlayer from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
-import { AudioBadge, ErrorState } from "../components/StateViews";
+import { ErrorState } from "../components/StateViews";
 import { normalizeEpisodeLabel } from "../utils/format";
 import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
+import { watchTrail } from "../utils/watchTrail";
+import { Badge, Button } from "../components/reui/watch-primitives";
 
 const SAVE_THROTTLE_MS = 5000;
 const NO_SERVERS: MovieDetail["episodes"] = [];
 const NO_EPISODES: MovieDetail["episodes"][number]["serverData"] = [];
 
-// Session-wide "back" stack of watched movies (cross-movie, like YouTube back).
-// Pushed on every movie slug change; the player's back button pops it.
-const watchStack: { slug: string }[] = [];
-
 export default function WatchPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const targetId = (location.state as { watchTrailId?: number } | null)?.watchTrailId;
+  const navigate = useNavigate();
+  const [trailId, setTrailId] = useState<number>();
+  const episodesRef = useRef<HTMLDivElement>(null);
 
   const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
@@ -55,11 +58,15 @@ export default function WatchPage() {
         }
         const qServer = queryIndex(searchParams.get("server"));
         const qEp = queryIndex(searchParams.get("ep"));
-        const history = qEp == null
+        const stop = watchTrail.find(d.slug, targetId);
+        const history = !stop && qEp == null
           ? getProgressForMovie(d.slug) ?? (await listWatchHistory(null).catch(() => [])).find((x) => x.slug === d.slug)
           : undefined;
         if (cancelled) return;
-        const selection = resolveWatchSelection(d.episodes, qServer, qEp, history);
+        const selection = resolveWatchSelection(d.episodes, stop?.server ?? qServer, stop?.episode ?? qEp, history);
+        if (stop && selection.server === stop.server && selection.episode === stop.episode) selection.position = stop.position;
+        const entered = watchTrail.enter({ ...selection, title: d.name, slug: d.slug }, stop?.id);
+        setTrailId(entered.id);
         setServerIdx(selection.server);
         setEpIdx(selection.episode);
         setResumeMs(selection.position);
@@ -81,44 +88,44 @@ export default function WatchPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [slug, targetId]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
   const currentEp = episodes[epIdx] ?? null;
-  const currentEpLabel = currentEp ? normalizeEpisodeLabel(currentEp.name) : "";
+  const standAlone = episodes.length === 1 && (movie?.movieType === "single" || /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(currentEp?.name.trim() ?? ""));
+  const currentEpLabel = currentEp && !standAlone ? normalizeEpisodeLabel(currentEp.name) : "";
+  const prevStop = watchTrail.neighbor(trailId, -1);
+  const nextStop = watchTrail.neighbor(trailId, 1);
 
-  const navigate = useNavigate();
-
-  // Track the current movie on the session back-stack (push once per slug).
   useEffect(() => {
-    if (!slug) return;
-    if (watchStack.length === 0 || watchStack[watchStack.length - 1].slug !== slug) {
-      watchStack.push({ slug });
+    const list = episodesRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (list && active && list.scrollHeight > list.clientHeight) {
+      list.scrollTop += active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2 + active.offsetHeight / 2;
     }
-  }, [slug]);
+  }, [serverIdx, epIdx, movie]);
 
-  const goBackMovie = useCallback(() => {
-    if (watchStack.length > 1) watchStack.pop();
-    const prev = watchStack[watchStack.length - 1];
-    if (prev) navigate(`/xem-phim/${prev.slug}`);
-  }, [navigate]);
+  const moveBetweenMovies = useCallback((direction: -1 | 1) => {
+    const stop = watchTrail.neighbor(trailId, direction);
+    if (!stop) return;
+    navigate(`/xem-phim/${encodeURIComponent(stop.slug)}?server=${stop.server}&ep=${stop.episode}`, { state: { watchTrailId: stop.id } });
+  }, [navigate, trailId]);
 
-  // Always-available back: previous movie on the stack, else browser history.
-  const goBackAlways = useCallback(() => {
-    if (watchStack.length > 1) goBackMovie();
-    else navigate(`/phim/${slug}`);
-  }, [goBackMovie, navigate, slug]);
+  const saveTrailTime = useCallback((position: number) => {
+    const stop = watchTrail.find(slug, trailId);
+    if (stop?.server === serverIdx && stop.episode === epIdx) watchTrail.update(trailId, { position });
+  }, [slug, trailId, serverIdx, epIdx]);
 
   const updateUrl = useCallback(
     (s: number, e: number) => {
       const next = new URLSearchParams(searchParams);
       next.set("server", String(s));
       next.set("ep", String(e));
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: true, state: location.state });
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, location.state],
   );
 
   const selectEpisode = useCallback(
@@ -126,11 +133,12 @@ export default function WatchPage() {
       if (e === epIdx) return;
       resumedRef.current = false;
       lastSaveRef.current = 0;
+      watchTrail.update(trailId, { episode: e, position: 0 });
       setEpIdx(e);
       setResumeMs(0);
       updateUrl(serverIdx, e);
     },
-    [serverIdx, epIdx, updateUrl],
+    [serverIdx, epIdx, trailId, updateUrl],
   );
 
   const selectServer = useCallback(
@@ -141,12 +149,13 @@ export default function WatchPage() {
       const nextEp = Math.max(0, match);
       resumedRef.current = false;
       lastSaveRef.current = 0;
+      watchTrail.update(trailId, { server: s, episode: nextEp, position: 0 });
       setServerIdx(s);
       setEpIdx(nextEp);
       setResumeMs(0);
       updateUrl(s, nextEp);
     },
-    [serverIdx, episodes, epIdx, servers, updateUrl],
+    [serverIdx, episodes, epIdx, servers, trailId, updateUrl],
   );
 
   const handleProgress = useCallback(
@@ -197,13 +206,19 @@ export default function WatchPage() {
     );
 
   const favorite = isFavorite(movie.slug);
+  const showEpisodeControls = episodes.length > 0 && !standAlone;
+  const showSource = servers.length > 1;
+  const audio = /thuyết\s*minh/i.test(activeServer?.serverName ?? "")
+    ? "Thuyết minh" : /lồng\s*tiếng/i.test(activeServer?.serverName ?? "")
+      ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
+        ? "Phụ đề" : movie.lang;
 
   return (
     <div className="watch-page min-h-screen">
       <div className="mx-auto max-w-[1568px] lg:px-8">
         <header className="flex min-h-14 items-center gap-2 px-2 sm:px-4 lg:px-0">
           <Link to={`/phim/${movie.slug}`} className="watch-action gap-2 px-2" aria-label="Chi tiết phim">
-            <ArrowLeft size={18} aria-hidden /><span>Chi tiết phim</span>
+            <ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span>
           </Link>
         </header>
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -220,13 +235,11 @@ export default function WatchPage() {
                   initialPositionMs={resumeMs}
                   hasNextEpisode={epIdx + 1 < episodes.length}
                   onNextEpisode={handleEnded}
-                  hasPrevEpisode={epIdx > 0}
-                  onPrevEpisode={() => selectEpisode(epIdx - 1)}
-                  showBack
-                  backEnabled
-                  onBack={goBackAlways}
+                  previousMovie={prevStop ? { title: prevStop.title, onNavigate: () => moveBetweenMovies(-1) } : undefined}
+                  nextMovie={nextStop ? { title: nextStop.title, onNavigate: () => moveBetweenMovies(1) } : undefined}
+                  onPlaybackPosition={saveTrailTime}
                   onProgress={handleProgress}
-                  episodeNames={episodes.map((ep) => normalizeEpisodeLabel(ep.name))}
+                  episodeNames={showEpisodeControls ? episodes.map((ep) => normalizeEpisodeLabel(ep.name)) : undefined}
                   currentEpisodeIdx={epIdx}
                   onSelectEpisode={selectEpisode}
                   serverNames={servers.map((server) => server.serverName)}
@@ -238,36 +251,36 @@ export default function WatchPage() {
               )}
             </div>
             <section className="px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
-                {currentEpLabel && <span className="font-semibold text-[var(--accent-bright)]">{currentEpLabel}</span>}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                {currentEpLabel && <Badge variant="info">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
-                <AudioBadge lang={movie.lang} serverName={activeServer?.serverName} />
+                {audio && <Badge>{audio}</Badge>}
               </div>
               <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl">{movie.name}</h1>
               {movie.originName && movie.originName !== movie.name && <p className="mt-1 text-sm text-[var(--text-secondary)]">{movie.originName}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="watch-action gap-2 bg-white/[0.07] px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
-                  <Heart size={18} className={favorite ? "fill-current" : ""} aria-hidden /> Yêu thích
-                </button>
-                <button type="button" className="watch-action gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
-                  <Flag size={18} aria-hidden /> Báo lỗi
-                </button>
+                <Button variant="secondary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
+                  <HeartIcon size={18} weight={favorite ? "fill" : "regular"} aria-hidden /> Yêu thích
+                </Button>
+                <Button className="gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
+                  <FlagIcon size={18} aria-hidden /> Báo lỗi
+                </Button>
               </div>
             </section>
           </div>
-          <aside className="min-w-0 px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
-            <div className="border-t border-white/10 bg-white/[0.035] p-4 lg:rounded-lg lg:border">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {(showEpisodeControls || showSource || recommendations.length > 0) && <aside className="min-w-0 px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
+            {(showEpisodeControls || showSource) && <div className="watch-episode-panel">
+              {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
                 <label className="inline-flex min-h-11 items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <input type="checkbox" checked={settings.autoNextEpisode} onChange={(e) => updateSettings({ autoNextEpisode: e.target.checked })} className="size-4 accent-[#e85d3a]" />
                   Tự phát tập sau
                 </label>
-              </div>
+              </div>}
 
-              {servers.length > 0 && (
+              {showSource && (
                 <label className="mb-3 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-                  <Server size={18} className="shrink-0" aria-hidden />
+                  <HardDrivesIcon size={18} className="shrink-0" aria-hidden />
                   <span className="shrink-0">Nguồn phát</span>
                   <select aria-label="Nguồn phát" value={serverIdx} onChange={(e) => selectServer(Number(e.target.value))}
                     className="min-h-11 min-w-0 flex-1 rounded-md border border-white/10 bg-[var(--bg-elevated)] px-2 text-[var(--text-primary)]">
@@ -276,19 +289,29 @@ export default function WatchPage() {
                 </label>
               )}
 
-              {episodes.length ? (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(60px,1fr))] gap-2 border-t border-white/10 pt-3 lg:max-h-96 lg:overflow-y-auto">
+              {showEpisodeControls && <>
+                {episodes.length > 1 && (
+                  <div className="mb-3 grid grid-cols-2 gap-2" aria-label="Đổi tập trong phim">
+                    <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx === 0} onClick={() => selectEpisode(epIdx - 1)}>
+                      <SkipBackIcon size={16} aria-hidden /> Tập trước
+                    </Button>
+                    <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx + 1 === episodes.length} onClick={() => selectEpisode(epIdx + 1)}>
+                      Tập tiếp theo <SkipForwardIcon size={16} aria-hidden />
+                    </Button>
+                  </div>
+                )}
+                <div ref={episodesRef} className="watch-episode-grid">
                   {episodes.map((ep, i) => (
-                    <button key={ep.name + i} type="button" aria-current={i === epIdx ? "true" : undefined}
-                      onClick={() => selectEpisode(i)} title={normalizeEpisodeLabel(ep.name)}
-                      className={`watch-action min-w-0 gap-1.5 px-1 tabular-nums ${i === epIdx ? "bg-white text-black" : "bg-white/[0.07]"}`}>
-                      {i === epIdx && <Play size={12} className="shrink-0 fill-current" aria-hidden />}
+                    <Button key={ep.name + i} variant={i === epIdx ? "default" : "secondary"}
+                      aria-current={i === epIdx ? "true" : undefined} onClick={() => selectEpisode(i)}
+                      title={normalizeEpisodeLabel(ep.name)} className="min-w-0 gap-1.5 px-1 tabular-nums">
+                      {i === epIdx && <PlayIcon size={12} weight="fill" aria-hidden />}
                       <span className="truncate">{normalizeEpisodeLabel(ep.name)}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
-              ) : <p className="py-3 text-sm text-[var(--text-secondary)]">Chưa có tập để chọn.</p>}
-            </div>
+              </>}
+            </div>}
 
             {recommendations.length > 0 && <section className="mt-6">
               <h2 className="mb-3 text-base font-semibold">Có thể bạn cũng thích</h2>
@@ -301,12 +324,12 @@ export default function WatchPage() {
                       <p className="truncate text-sm font-medium">{m.name}</p>
                       {m.year != null && <p className="mt-1 text-xs text-[var(--text-secondary)]">{m.year}</p>}
                     </div>
-                    <ChevronRight size={16} className="shrink-0 text-[var(--text-secondary)]" aria-hidden />
+                    <CaretRightIcon size={16} className="shrink-0 text-[var(--text-secondary)]" aria-hidden />
                   </Link>
                 ))}
               </div>
             </section>}
-          </aside>
+          </aside>}
 
           <div className="min-w-0 px-4 pb-16 pt-5 lg:px-0">
             <CommentsSection movieSlug={movie.slug} />

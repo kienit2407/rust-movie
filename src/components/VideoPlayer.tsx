@@ -2,21 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hls, { type Level } from "hls.js";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Captions, ChevronLeft, ListEnd, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX,
-  ListVideo,
-  Lock,
-  LockOpen,
-  MoonStar,
-  Settings2,
-  Timer,
-  X,
-  RotateCcw,
-  Sun,
-} from "lucide-react";
-
+  ArrowLeftIcon, ArrowRightIcon, ClosedCaptioningIcon as Captions, ListBulletsIcon as ListVideo,
+  LockSimpleIcon as Lock, LockSimpleOpenIcon as LockOpen, MoonIcon as MoonStar,
+  SlidersHorizontalIcon as Settings2, TimerIcon as Timer, XIcon as X,
+  ArrowCounterClockwiseIcon as RotateCcw, SunIcon as Sun, ListChecksIcon as ListEnd,
+  ArrowsOutIcon as Maximize, ArrowsInIcon as Minimize, PauseIcon as Pause,
+  PictureInPictureIcon as PictureInPicture2, PlayIcon as Play,
+  SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
+} from "@phosphor-icons/react";
+import { Button } from "./reui/watch-primitives";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { formatDurationMs, buildFallbackEmbedUrl } from "../utils/format";
+
+type MovieDestination = { title: string; onNavigate: () => void };
 
 export interface VideoPlayerProps {
   m3u8Url: string;
@@ -27,11 +26,9 @@ export interface VideoPlayerProps {
   initialPositionMs?: number;
   hasNextEpisode: boolean;
   onNextEpisode: () => void;
-  hasPrevEpisode?: boolean;
-  onPrevEpisode?: () => void;
-  showBack?: boolean;
-  backEnabled?: boolean;
-  onBack?: () => void;
+  previousMovie?: MovieDestination;
+  nextMovie?: MovieDestination;
+  onPlaybackPosition?: (positionMs: number) => void;
   onProgress?: (positionMs: number, durationMs: number) => void;
   /** In-player episode switcher. */
   episodeNames?: string[];
@@ -48,8 +45,6 @@ interface Osd { id: number; text: string; side: "left" | "right" | "center" }
 interface SubtitleTrack { index: number; label: string }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-const SKIP_BACK_SEC = 10;
-const SKIP_FWD_SEC = 10;
 const KEY_SEEK_SEC = 5;
 const TAP_SEEK_SEC = 15;
 const DOUBLE_TAP_MS = 280;
@@ -89,8 +84,7 @@ let wasFullscreenBeforeRemount = false;
 export default function VideoPlayer(props: VideoPlayerProps) {
   const {
     m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs,
-    hasNextEpisode, onNextEpisode, hasPrevEpisode, onPrevEpisode,
-    showBack, backEnabled, onBack, onProgress,
+    hasNextEpisode, onNextEpisode, previousMovie, nextMovie, onProgress, onPlaybackPosition,
     episodeNames, currentEpisodeIdx, onSelectEpisode,
     serverNames, currentServerIdx, onSelectServer,
   } = props;
@@ -120,7 +114,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const swipeHudTimer = useRef<number | null>(null);
   const ignoreClickRef = useRef(false);
   const sleepTimerRef = useRef<number | null>(null);
-  const resumeToastTimer = useRef<number | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -151,7 +144,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const [aspect, setAspect] = useState<"contain" | "cover">("contain");
   const [timeMode, setTimeMode] = useState<"total" | "remaining">("total");
   const [holdPill, setHoldPill] = useState(false);
-  const [resumeToast, setResumeToast] = useState<number | null>(null);
   const [nextCardDismissed, setNextCardDismissed] = useState(false);
   const [sleep, setSleep] = useState<SleepMode>({ kind: "off" });
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
@@ -221,14 +213,12 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       if (!seekedRef.current && initialPositionMs && initialPositionMs > 0 && Number.isFinite(video.duration)) {
         seekedRef.current = true;
         video.currentTime = Math.min(initialPositionMs / 1000, Math.max(0, video.duration - 0.5));
-        setResumeToast(initialPositionMs);
-        if (resumeToastTimer.current) window.clearTimeout(resumeToastTimer.current);
-        resumeToastTimer.current = window.setTimeout(() => setResumeToast(null), 5000);
       }
       if (video.paused) void video.play().catch(() => undefined);
     };
     const onTime = () => {
       setPositionMs(video.currentTime * 1000);
+      onPlaybackPosition?.(video.currentTime * 1000);
       const b = video.buffered;
       if (b.length > 0 && Number.isFinite(video.duration) && video.duration > 0) {
         setBufferedPct(Math.min(1, b.end(b.length - 1) / video.duration));
@@ -259,7 +249,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       if (progressTimer.current) window.clearInterval(progressTimer.current);
       if (video.currentTime > 0 && Number.isFinite(video.duration) && video.duration > 0) report();
     };
-  }, [useEmbed, m3u8Url, initialPositionMs, onProgress]);
+  }, [useEmbed, m3u8Url, initialPositionMs, onProgress, onPlaybackPosition]);
 
   // Keep controls visible while paused, keyboard-focused, or an overlay is open.
   const pokeUi = useCallback(() => {
@@ -662,19 +652,29 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const progress = Number.isFinite(durationMs) && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
   const remainingMs = Math.max(0, durationMs - positionMs);
   const ctrlBg = "bg-[#07080b]/85 backdrop-blur-md border border-white/10";
+  const rememberPlayhead = () => {
+    const video = videoRef.current;
+    if (video && video.readyState >= HTMLMediaElement.HAVE_METADATA) onPlaybackPosition?.(video.currentTime * 1000);
+  };
   const showNextCard = hasNextEpisode && durationMs > 0 && remainingMs <= Math.min(NEXT_UP_WINDOW_MS, durationMs * 0.12) && !nextCardDismissed && countdown === null;
 
   if (useEmbed) {
     return (
-      <div data-theater className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+      <div data-theater className="relative aspect-video w-full overflow-hidden bg-black">
         <iframe src={buildFallbackEmbedUrl(embedUrl || m3u8Url)} title={title} allowFullScreen className="h-full w-full" />
-        {m3u8Url && <button
+        {m3u8Url && <Button
           type="button" onClick={() => setUseEmbed(false)}
           className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-black/70 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm transition hover:bg-black/90 hover:text-white"
         >
           <RotateCcw size={13} aria-hidden />
           Thử phát lại
-        </button>}
+        </Button>}
+        {(previousMovie || nextMovie) && (
+          <div className="absolute bottom-2 left-2 flex gap-2" role="group" aria-label="Điều hướng phim">
+            {previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}
+            {nextMovie && <MovieHistoryButton destination={nextMovie} direction="next" onBeforeNavigate={rememberPlayhead} />}
+          </div>
+        )}
       </div>
     );
   }
@@ -742,20 +742,20 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               Thử lại hoặc chọn nguồn phát khác.
             </p>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => { setFatalError(false); setRetryKey((k) => k + 1); }}
                 className="inline-flex items-center gap-1.5 rounded-md bg-white px-4 py-2 text-xs font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
               >
                 <RotateCcw size={13} aria-hidden /> Thử lại
-              </button>
-              {(embedUrl || m3u8Url) && <button
+              </Button>
+              {(embedUrl || m3u8Url) && <Button
                 type="button"
                 onClick={() => { setFatalError(false); setUseEmbed(true); }}
                 className="inline-flex items-center gap-1.5 rounded-md bg-white/[0.12] px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/[0.2]"
               >
                 Trình phát dự phòng
-              </button>}
+              </Button>}
             </div>
           </div>
         )}
@@ -803,40 +803,20 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           )}
         </AnimatePresence>
 
-        {/* Resume toast */}
-        <AnimatePresence>
-          {resumeToast !== null && (
-            <motion.div
-              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
-              data-ctrl
-              className={`absolute bottom-24 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 text-xs text-white ${ctrlBg}`}
-            >
-              <span className="tabular-nums">Tiếp tục từ {formatDurationMs(resumeToast)}</span>
-              <button
-                type="button"
-                onClick={() => { const v = videoRef.current; if (v) v.currentTime = 0; setResumeToast(null); }}
-                className="rounded-lg bg-white/[0.14] px-2.5 py-1 font-semibold text-white hover:bg-white/[0.22]"
-              >
-                Xem từ đầu
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Next-episode card (last 20s) */}
         <AnimatePresence>
           {showNextCard && (
             <motion.div
               initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
               data-ctrl
-              className={`absolute bottom-24 right-4 z-30 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white ${ctrlBg}`}
+              className={`absolute bottom-24 right-4 z-30 hidden items-center gap-3 rounded-xl px-4 py-3 text-sm text-white [@media(pointer:fine)]:md:flex ${ctrlBg}`}
             >
               <ListEnd size={18} />
               <span>
                 Tập tiếp theo
               </span>
-              <button onClick={onNextEpisode} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">Phát ngay</button>
-              <button onClick={() => setNextCardDismissed(true)} aria-label="Hủy" className="text-white/60 hover:text-white"><X size={16} /></button>
+              <Button onClick={onNextEpisode} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">Phát ngay</Button>
+              <Button onClick={() => setNextCardDismissed(true)} aria-label="Hủy" className="text-white/60 hover:text-white"><X size={16} /></Button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -861,36 +841,33 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 flex flex-col justify-between">
               {/* Top bar */}
               <div data-ctrl className="pointer-events-none flex items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-2 sm:px-4 sm:py-3">
-                {showBack && fullscreen && (
-                  <button type="button" onClick={() => onBack?.()} disabled={!backEnabled} aria-label="Quay lại"
-                    className={`inline-flex h-11 w-11 shrink-0 shrink-0 items-center justify-center rounded-full transition ${backEnabled ? "hover:bg-white/10" : "cursor-default opacity-30"}`}>
-                    <ChevronLeft />
-                  </button>
-                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-white">{title}</p>
-                  <p className="truncate text-xs text-white/75">{episodeLabel}</p>
+                  {episodeLabel && <p className="truncate text-xs text-white/75">{episodeLabel}</p>}
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => { setScreenLock(true); setUiVisible(false); }}
                   aria-label="Khóa màn hình"
                   className="inline-flex h-11 w-11 shrink-0 shrink-0 items-center justify-center rounded-full text-white/80 hover:bg-white/10 sm:hidden"
                 >
                   <Lock size={17} />
-                </button>
+                </Button>
               </div>
 
-              {/* Mobile transport is centered and does not duplicate desktop playback controls. */}
-              <div className="absolute inset-0 flex items-center justify-center gap-3 [@media(pointer:fine)]:hidden">
+              <div className="absolute inset-0 grid place-items-center">
                 {loading || buffering ? (
-                  <div aria-label="Đang tải video" className="h-8 w-8 animate-spin rounded-full border-2 border-white/70 border-t-transparent" />
+                  <div aria-label="Đang tải video" className="h-8 w-8 animate-spin rounded-full border-2 border-white/70 border-t-transparent motion-reduce:animate-none" />
                 ) : (
-                  <>
-                    <button type="button" data-ctrl onClick={() => seekBy(-SKIP_BACK_SEC)} aria-label="Lùi 10 giây" className="watch-control relative pointer-events-auto bg-black/65"><RotateCcw /><span aria-hidden className="watch-seconds">10</span></button>
-                    <button type="button" data-ctrl onClick={togglePlay} aria-label={playing ? t("player.pause") : t("player.play")} className="watch-control pointer-events-auto bg-black/65">{playing ? <Pause /> : <Play />}</button>
-                    <button type="button" data-ctrl onClick={() => seekBy(SKIP_FWD_SEC)} aria-label="Tiến 10 giây" className="watch-control relative pointer-events-auto bg-black/65"><RotateCw /><span aria-hidden className="watch-seconds">10</span></button>
-                  </>
+                  <div role="group" aria-label="Phát và điều hướng phim" className="grid grid-cols-[44px_52px_44px] items-center justify-items-center gap-3 sm:gap-5">
+                    <div className="grid w-full place-items-center">{previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}</div>
+                    <Button data-ctrl size="transport" onClick={togglePlay}
+                      aria-label={playing ? t("player.pause") : t("player.play")}
+                      className="pointer-events-auto !size-[52px] bg-black/75 hover:bg-black/90">
+                      {playing ? <Pause size={24} weight="fill" /> : <Play size={24} weight="fill" />}
+                    </Button>
+                    <div className="grid w-full place-items-center">{nextMovie && <MovieHistoryButton destination={nextMovie} direction="next" onBeforeNavigate={rememberPlayhead} />}</div>
+                  </div>
                 )}
               </div>
 
@@ -911,24 +888,21 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     onChange={(e) => {
                       const time = Number(e.target.value);
                       const video = videoRef.current;
-                      if (video) { video.currentTime = time / 1000; setPositionMs(time); pokeUi(); }
+                      if (video) { video.currentTime = time / 1000; setPositionMs(time); onPlaybackPosition?.(time); pokeUi(); }
                     }}
                   />
                 </div>
 
                 <div className="flex items-center gap-0.5 text-white sm:gap-2">
-                  <button type="button" data-ctrl onClick={togglePlay} aria-label={playing ? t("player.pause") : t("player.play")} className="watch-control [@media(pointer:coarse)]:hidden">{playing ? <Pause /> : <Play />}</button>
-                  <button type="button" data-ctrl onClick={() => seekBy(-SKIP_BACK_SEC)} aria-label="Lùi 10 giây" title="Lùi 10 giây" className="watch-control relative hidden md:inline-grid [@media(pointer:coarse)]:hidden"><RotateCcw /><span aria-hidden className="watch-seconds">10</span></button>
-                  <button type="button" data-ctrl onClick={() => seekBy(SKIP_FWD_SEC)} aria-label="Tiến 10 giây" title="Tiến 10 giây" className="watch-control relative hidden md:inline-grid [@media(pointer:coarse)]:hidden"><RotateCw /><span aria-hidden className="watch-seconds">10</span></button>
                   <div className="relative flex items-center" data-ctrl>
-                    <button type="button" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</button>
+                    <Button size="icon" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>
                     <input type="range" aria-label="Âm lượng" min={0} max={1} step={0.05} value={muted ? 0 : volume}
                       onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}
                       className="hidden h-4 w-16 touch-none accent-[#e85d3a] lg:block [@media(pointer:coarse)]:hidden" />
                   </div>
 
                   {/* Time label: click toggles total / remaining */}
-                  <button
+                  <Button
                     type="button" data-ctrl
                     onClick={() => setTimeMode((m) => (m === "total" ? "remaining" : "total"))}
                     className="min-h-11 shrink-0 whitespace-nowrap text-[11px] tabular-nums text-white/80 hover:text-white sm:ml-1 sm:text-xs"
@@ -937,71 +911,72 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     {timeMode === "total"
                       ? `${formatDurationMs(positionMs)} / ${formatDurationMs(durationMs)}`
                       : `-${formatDurationMs(remainingMs)}`}
-                  </button>
+                  </Button>
 
                   <div className="flex-1" />
 
                   {/* In-player episodes drawer */}
-                  {episodeNames && episodeNames.length > 0 && onSelectEpisode && (
-                    <button type="button" data-ctrl onClick={() => { setEpDrawerOpen(true); setSettingsOpen(false); pokeUi(); }} aria-label="Danh sách tập"
+                  {fullscreen && episodeNames && episodeNames.length > 0 && onSelectEpisode && (
+                    <Button type="button" data-ctrl onClick={() => { setEpDrawerOpen(true); setSettingsOpen(false); pokeUi(); }} aria-label="Danh sách tập"
                       className="watch-control max-[350px]:hidden">
                       <ListVideo />
-                    </button>
+                    </Button>
                   )}
 
                   {/* Settings popover */}
                   <div className="relative" data-ctrl>
-                    <button type="button" onClick={() => { setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen}
+                    <Button size="icon" onClick={() => { setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen}
                       className="watch-control">
                       <Settings2 />
-                    </button>
+                    </Button>
                   </div>
                   {settingsOpen && (
                       <div data-ctrl role="region" aria-label="Cài đặt phát" className="absolute inset-y-0 right-0 z-40 w-[min(100%,18rem)] overflow-y-auto overscroll-contain bg-[#171719] px-3 pb-3 text-xs shadow-xl">
                         <div className="sticky top-0 z-10 mb-1 flex items-center justify-between border-b border-white/10 bg-[#171719]">
                           <p className="text-sm font-semibold">Cài đặt phát</p>
-                          <button type="button" onClick={() => { setSettingsOpen(false); wrapRef.current?.querySelector<HTMLButtonElement>('[aria-label="Cài đặt"]')?.focus(); }} aria-label="Đóng cài đặt" className="watch-control"><X /></button>
+                          <Button type="button" onClick={() => { setSettingsOpen(false); wrapRef.current?.querySelector<HTMLButtonElement>('[aria-label="Cài đặt"]')?.focus(); }} aria-label="Đóng cài đặt" className="watch-control"><X /></Button>
                         </div>
                         <label className="flex min-h-11 items-center gap-3 px-2">
                           <span>Độ sáng video</span>
                           <input type="range" aria-label="Độ sáng video" min={0.25} max={1} step={0.05} value={brightness}
                             onChange={(e) => setBrightness(Number(e.target.value))} className="min-w-0 flex-1 touch-none accent-[#e85d3a]" />
                         </label>
-                        <div className="flex">
-                          {hasPrevEpisode && onPrevEpisode && <button type="button" onClick={onPrevEpisode} className="flex min-h-11 items-center gap-1 px-2"><SkipBack size={16} /> Tập trước</button>}
-                          {hasNextEpisode && <button type="button" onClick={onNextEpisode} className="flex min-h-11 items-center gap-1 px-2"><SkipForward size={16} /> Tập sau</button>}
-                        </div>
+                        {positionMs > 0 && <Button className="w-full justify-start gap-2 px-2" onClick={() => {
+                          const video = videoRef.current;
+                          if (video) { video.currentTime = 0; onPlaybackPosition?.(0); }
+                          setSettingsOpen(false);
+                        }}><RotateCcw size={16} aria-hidden /> Xem từ đầu</Button>}
                         <p className="px-2 pb-1 pt-1 text-xs font-medium text-white/70">Tốc độ</p>
                         <div className="flex flex-wrap gap-1 px-1">
                           {SPEEDS.map((s) => (
-                            <button key={s} type="button" onClick={() => applySpeed(s)}
-                              className={`min-h-9 rounded-md px-2 py-1 tabular-nums ${speed === s ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{s}x</button>
+                            <Button key={s} type="button" onClick={() => applySpeed(s)}
+                              className={`min-h-9 rounded-md px-2 py-1 tabular-nums ${speed === s ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{s}x</Button>
                           ))}
                         </div>
                         <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Khung hình</p>
                         <div className="flex gap-1 px-1">
-                          <button type="button" onClick={() => setAspect("contain")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "contain" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Vừa khung</button>
-                          <button type="button" onClick={() => setAspect("cover")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "cover" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Lấp đầy</button>
+                          <Button type="button" onClick={() => setAspect("contain")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "contain" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Vừa khung</Button>
+                          <Button type="button" onClick={() => setAspect("cover")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "cover" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Lấp đầy</Button>
                         </div>
                         {qualities.length > 0 && (
                           <>
                             <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Chất lượng</p>
-                            <button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Auto</button>
+                            <Button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Auto</Button>
                             {qualities.map((q) => (
-                              <button key={q.index} type="button" onClick={() => applyLevel(q.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{q.label}</button>
+                              <Button key={q.index} type="button" onClick={() => applyLevel(q.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{q.label}</Button>
                             ))}
                           </>
                         )}
                         {subtitles.length > 0 && (
                           <>
                             <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Captions size={11} /> Phụ đề</p>
-                            <button type="button" onClick={() => applySubtitle(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Tắt</button>
+                            <Button type="button" onClick={() => applySubtitle(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Tắt</Button>
                             {subtitles.map((s) => (
-                              <button key={s.index} type="button" onClick={() => applySubtitle(s.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === s.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{s.label}</button>
+                              <Button key={s.index} type="button" onClick={() => applySubtitle(s.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === s.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{s.label}</Button>
                             ))}
                             <div className="flex gap-1 px-1 pt-1">
                               {(["sm", "md", "lg"] as const).map((c) => (
-                                <button key={c} type="button" onClick={() => setCaptionSize(c)} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${captionSize === c ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>{c === "sm" ? "Nhỏ" : c === "md" ? "Vừa" : "Lớn"}</button>
+                                <Button key={c} type="button" onClick={() => setCaptionSize(c)} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${captionSize === c ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>{c === "sm" ? "Nhỏ" : c === "md" ? "Vừa" : "Lớn"}</Button>
                               ))}
                             </div>
                           </>
@@ -1009,23 +984,23 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                         <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Timer size={11} /> Hẹn giờ tắt</p>
                         <div className="flex flex-wrap gap-1 px-1 pb-1">
                           {SLEEP_OPTIONS.map((o) => (
-                            <button key={o.value} type="button"
+                            <Button key={o.value} type="button"
                               onClick={() => setSleep(o.value === 0 ? { kind: "off" } : { kind: "minutes", minutes: o.value, deadline: Date.now() + o.value * 60_000 })}
-                              className={`rounded-md px-2 py-1 ${sleep.kind === "minutes" && sleep.minutes === o.value ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{o.label}</button>
+                              className={`rounded-md px-2 py-1 ${sleep.kind === "minutes" && sleep.minutes === o.value ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{o.label}</Button>
                           ))}
-                          <button type="button"
+                          <Button type="button"
                             onClick={() => setSleep({ kind: "episode" })}
-                            className={`rounded-md px-2 py-1 ${sleep.kind === "episode" ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>Hết tập này</button>
+                            className={`rounded-md px-2 py-1 ${sleep.kind === "episode" ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>Hết tập này</Button>
                         </div>
                       </div>
                   )}
 
-                  <button type="button" data-ctrl onClick={() => setLightsOff((v) => !v)} aria-label={lightsOff ? "Bật đèn" : "Tắt đèn"} aria-pressed={lightsOff}
+                  <Button type="button" data-ctrl onClick={() => setLightsOff((v) => !v)} aria-label={lightsOff ? "Bật đèn" : "Tắt đèn"} aria-pressed={lightsOff}
                     className={`watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden ${lightsOff ? "text-[#e85d3a]" : ""}`}>
                     {lightsOff ? <Sun /> : <MoonStar />}
-                  </button>
-                  {document.pictureInPictureEnabled && <button type="button" data-ctrl onClick={() => void togglePip()} aria-label="Hình trong hình" className="watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden"><PictureInPicture2 /></button>}
-                  <button type="button" data-ctrl onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"} className="watch-control">{fullscreen ? <Minimize /> : <Maximize />}</button>
+                  </Button>
+                  {document.pictureInPictureEnabled && <Button size="icon" data-ctrl onClick={() => void togglePip()} aria-label="Hình trong hình" className="watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden"><PictureInPicture2 /></Button>}
+                  <Button size="icon" data-ctrl onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"} className="watch-control">{fullscreen ? <Minimize /> : <Maximize />}</Button>
                 </div>
               </div>
             </motion.div>
@@ -1043,25 +1018,25 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>
-                <button type="button" onClick={() => setEpDrawerOpen(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></button>
+                <Button type="button" onClick={() => setEpDrawerOpen(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></Button>
               </div>
               {serverNames && serverNames.length > 1 && onSelectServer && (
                 <div className="flex flex-wrap gap-1 border-b border-white/10 px-3 py-2">
                   {serverNames.map((s, i) => (
-                    <button key={s + i} type="button" onClick={() => onSelectServer(i)}
-                      className={`rounded-md px-2 py-1 text-[11px] ${i === currentServerIdx ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{s}</button>
+                    <Button key={s + i} type="button" onClick={() => onSelectServer(i)}
+                      className={`rounded-md px-2 py-1 text-[11px] ${i === currentServerIdx ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{s}</Button>
                   ))}
                 </div>
               )}
               <div className="hide-scrollbar flex-1 overflow-y-auto overscroll-contain p-2">
                 {episodeNames.map((name, i) => (
-                  <button key={name + i} type="button"
+                  <Button key={name + i} type="button"
                     onClick={() => { onSelectEpisode(i); setEpDrawerOpen(false); }}
                     className={`mb-1 block w-full rounded-md px-3 py-2 text-left text-xs tabular-nums ${
                       i === currentEpisodeIdx ? "bg-[#e85d3a] font-semibold text-white" : i < (currentEpisodeIdx ?? -1) ? "bg-white/[0.1] text-white/60" : "text-white/80 hover:bg-white/[0.08]"
                     }`}>
                     {name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </motion.div>
@@ -1078,7 +1053,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             >
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-white">Phím tắt</span>
-                <button type="button" onClick={() => setShowKeys(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={14} /></button>
+                <Button type="button" onClick={() => setShowKeys(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={14} /></Button>
               </div>
               {SHORTCUTS.map((s) => (
                 <div key={s.keys} className="flex items-center justify-between py-0.5 text-[11px]">
@@ -1094,15 +1069,24 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         <AnimatePresence>
           {countdown !== null && (
             <motion.div data-ctrl initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-              className={`absolute bottom-28 right-4 z-30 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white sm:bottom-32 ${ctrlBg}`}>
+              className={`absolute right-2 top-2 z-30 flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-white sm:right-4 sm:top-4 ${ctrlBg}`}>
               <ListEnd size={18} />
               <span>{t("player.upNext")} <b className="tabular-nums text-[#e85d3a]">{countdown}s</b></span>
-              <button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-3 py-1 font-semibold text-white">{t("player.watchNow")}</button>
-              <button onClick={() => setCountdown(null)} aria-label={t("player.cancel")} className="text-white/60 hover:text-white"><X size={16} /></button>
+              <Button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-2 font-semibold text-white">{t("player.watchNow")}</Button>
+              <Button onClick={() => setCountdown(null)} aria-label={t("player.cancel")} className="text-white/60 hover:text-white"><X size={16} /></Button>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
     </>
   );
+}
+
+function MovieHistoryButton({ destination, direction, onBeforeNavigate }: { destination: MovieDestination; direction: "previous" | "next"; onBeforeNavigate: () => void }) {
+  const previous = direction === "previous";
+  const label = previous ? "Quay lại phim trước" : "Tiến tới phim kế";
+  return <Button data-ctrl size="transport" onClick={() => { onBeforeNavigate(); destination.onNavigate(); }}
+    className="pointer-events-auto" aria-label={`${label}: ${destination.title}`} title={`${label}: ${destination.title}`}>
+    {previous ? <ArrowLeftIcon size={22} weight="bold" /> : <ArrowRightIcon size={22} weight="bold" />}
+  </Button>;
 }

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  MessageCircle,
-  Send,
-  Trash2,
-  Flag,
-  ThumbsUp,
-  MessageSquare,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+  ChatCircleIcon as MessageCircle,
+  PaperPlaneTiltIcon as Send,
+  TrashIcon as Trash2,
+  FlagIcon as Flag,
+  ThumbsUpIcon as ThumbsUp,
+  ChatTeardropTextIcon as MessageSquare,
+  CaretDownIcon as ChevronDown,
+  CaretUpIcon as ChevronUp,
+} from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import {

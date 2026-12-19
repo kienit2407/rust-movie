@@ -408,7 +408,6 @@ button:active,
   transition: background-color 140ms ease;
 }
 .watch-control > svg { width: 18px; height: 18px; stroke-width: 1.75; }
-.watch-seconds { position: absolute; top: 19px; left: 0; width: 100%; padding-left: 2px; font-size: 7px; line-height: 10px; font-weight: 700; text-align: center; }
 .watch-control:hover { background-color: rgb(255 255 255 / 14%); }
 .watch-control:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .watch-control { transition: none; } }
@@ -443,3 +442,26 @@ button:active,
   width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff;
 }
 .watch-seek:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
+
+@layer components {
+  .watch-button {
+    min-height: 44px;
+    border-radius: 8px;
+    transition: background-color 150ms ease;
+  }
+  .watch-button-label { font-size: 0.8125rem; font-weight: 550; }
+  .watch-button-secondary { background: rgb(255 255 255 / 8%); }
+  .watch-button-secondary:hover, .watch-button-ghost:hover { background-color: rgb(255 255 255 / 15%); }
+  .watch-button-primary { background: #f2f1ed; color: #151516; }
+  .watch-button-primary:hover { background: white; }
+  .watch-button:focus-visible { outline: 2px solid #ffad93; outline-offset: -2px; }
+  .watch-transport-button { width: 44px; height: 44px; color: #fff; background: rgb(0 0 0 / 70%); border-radius: 9999px; }
+  .watch-transport-button:hover { background: rgb(0 0 0 / 88%); }
+  .watch-episode-panel { border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; background: rgb(255 255 255 / 4%); padding: 16px; }
+  .watch-episode-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px;
+    position: relative; max-height: min(35vh, 24rem); overflow-y: auto; padding: 8px 2px 2px; border-top: 1px solid rgb(255 255 255 / 10%);
+    overscroll-behavior: contain;
+  }
+  @media (prefers-reduced-motion: reduce) { .watch-button { transition: none; } }
+}
