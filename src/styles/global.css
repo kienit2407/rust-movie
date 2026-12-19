@@ -25,7 +25,7 @@ html.mac-webview-history body,
 html.mac-webview-history #root {
   overscroll-behavior-x: none;
 }
-.rail-scroll, [data-ep-strip], .hide-scrollbar, [data-theater], [role="dialog"] {
+.rail-scroll, [data-ep-strip], .hide-scrollbar, [data-theater][data-history-gesture-ignore], [role="dialog"] {
   overscroll-behavior-x: contain;
 }
 
@@ -448,17 +448,6 @@ button:active,
 @media (prefers-reduced-motion: reduce) { .watch-action { transition: none; } }
 
 }
-
-.watch-seek { appearance: none; background: transparent; cursor: pointer; }
-.watch-seek::-webkit-slider-runnable-track { background: transparent; }
-.watch-seek::-moz-range-track { background: transparent; }
-.watch-seek::-webkit-slider-thumb {
-  appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff;
-}
-.watch-seek::-moz-range-thumb {
-  width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff;
-}
-.watch-seek:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
 
 @layer components {
   .watch-button {

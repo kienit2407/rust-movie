@@ -14,6 +14,7 @@ import { Button } from "./reui/watch-primitives";
 import CrabLoading from "./CrabLoading";
 import { PLAYBACK_SEEK_STEPS } from "../utils/playbackSeek";
 import { initialHlsLevel } from "../utils/playbackQuality";
+import { PlayerSlider, type BufferedSpan } from "./PlayerSlider";
 import { EpisodePicker } from "./EpisodePicker";
 import { SourcePicker } from "./SourcePicker";
 import { useApp } from "../context/AppContext";
@@ -126,7 +127,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const [volume, setVolume] = useState(1);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
-  const [bufferedPct, setBufferedPct] = useState(0);
+  const [buffered, setBuffered] = useState<BufferedSpan[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [uiVisible, setUiVisible] = useState(true);
   const [qualities, setQualities] = useState<Quality[]>([]);
@@ -235,13 +236,24 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       }
       if (video.paused) void video.play().catch(() => undefined);
     };
+    const onBuffer = () => {
+      const ranges = video.buffered;
+      const duration = video.duration;
+      const next: BufferedSpan[] = [];
+      if (Number.isFinite(duration) && duration > 0) {
+        for (let i = 0; i < ranges.length; i++) {
+          const start = Math.max(0, ranges.start(i) / duration * 100);
+          const end = Math.min(100, ranges.end(i) / duration * 100);
+          if (end > start) next.push([start, end]);
+        }
+      }
+      setBuffered((current) => current.length === next.length
+        && current.every(([start, end], i) => start === next[i][0] && end === next[i][1]) ? current : next);
+    };
     const onTime = () => {
       setPositionMs(video.currentTime * 1000);
       onPlaybackPosition?.(video.currentTime * 1000);
-      const b = video.buffered;
-      if (b.length > 0 && Number.isFinite(video.duration) && video.duration > 0) {
-        setBufferedPct(Math.min(1, b.end(b.length - 1) / video.duration));
-      }
+      onBuffer();
     };
     const onWaiting = () => setBuffering(true);
     const onPlaying = () => setBuffering(false);
@@ -249,6 +261,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const onVis = () => { if (document.visibilityState === "hidden") report(); };
     video.addEventListener("loadedmetadata", onMeta);
     video.addEventListener("timeupdate", onTime);
+    video.addEventListener("progress", onBuffer);
+    video.addEventListener("durationchange", onBuffer);
+    video.addEventListener("emptied", onBuffer);
     video.addEventListener("pause", report);
     video.addEventListener("waiting", onWaiting);
     video.addEventListener("playing", onPlaying);
@@ -259,6 +274,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     return () => {
       video.removeEventListener("loadedmetadata", onMeta);
       video.removeEventListener("timeupdate", onTime);
+      video.removeEventListener("progress", onBuffer);
+      video.removeEventListener("durationchange", onBuffer);
+      video.removeEventListener("emptied", onBuffer);
       video.removeEventListener("pause", report);
       video.removeEventListener("waiting", onWaiting);
       video.removeEventListener("playing", onPlaying);
@@ -276,7 +294,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
       const v = videoRef.current;
-      if (!v || wrapRef.current?.querySelector(":focus-visible")) return;
+      if (!v || wrapRef.current?.querySelector(":focus-visible, .player-slider[data-dragging]")) return;
       if (screenLock) return;
       if (settingsOpen || epDrawerOpen || showKeys) return;
       if (!v.paused) setUiVisible(false);
@@ -678,7 +696,22 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     }
   };
 
-  const progress = Number.isFinite(durationMs) && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  const canSeek = Number.isFinite(durationMs) && durationMs > 0;
+  const applySliderVolume = (value: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = value;
+    if (Math.abs(video.volume - value) > 0.01 && value !== 0) {
+      showOsd("Dùng phím âm lượng trên thiết bị");
+      return;
+    }
+    video.muted = value === 0;
+    setVolume(video.volume);
+    setMuted(video.muted);
+  };
+  const volumeSlider = (className: string) => <PlayerSlider label="Âm lượng" max={1} step={0.05}
+    value={muted ? 0 : volume} onChange={applySliderVolume} onInteraction={pokeUi}
+    format={(value) => `${Math.round(value * 100)}%`} className={className} />;
   const remainingMs = Math.max(0, durationMs - positionMs);
   const ctrlBg = "bg-[#07080b]/85 backdrop-blur-md border border-white/10";
   const rememberPlayhead = () => {
@@ -725,6 +758,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       <div
         ref={wrapRef}
         data-theater
+        data-history-gesture-ignore={fullscreen ? '' : undefined}
         onClick={onSurfaceClick}
         onMouseMove={() => { if (Date.now() - lastTouchRef.current > 700 && !screenLock) pokeUi(); }}
         onFocus={pokeUi}
@@ -907,38 +941,31 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               {/* Bottom bar */}
               <div data-ctrl className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4"
                 style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}>
-                <div className="relative flex h-9 items-center">
-                  <div data-seek-track aria-hidden className="pointer-events-none absolute h-1 w-full overflow-hidden rounded bg-white/25">
-                    <div className="absolute inset-y-0 left-0 bg-white/30" style={{ width: `${bufferedPct * 100}%` }} />
-                    <div data-film-progress className="absolute inset-y-0 left-0 bg-[#e85d3a]" style={{ width: `${progress * 100}%` }} />
-                  </div>
-                  <input type="range" data-ctrl aria-label="Tiến độ phát"
-                    aria-valuetext={formatDurationMs(positionMs)}
-                    className="watch-seek relative z-10 h-full w-full touch-none"
-                    min={0} max={Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1} step={100}
-                    disabled={!Number.isFinite(durationMs) || durationMs <= 0}
-                    value={positionMs}
-                    onKeyDown={(e) => {
-                      if (e.altKey || e.ctrlKey || e.metaKey) return;
-                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        e.preventDefault();
-                        seekBy(e.key === "ArrowLeft" ? -seekSeconds : seekSeconds);
-                      }
-                    }}
-                    onChange={(e) => {
-                      const time = Number(e.target.value);
-                      const video = videoRef.current;
-                      if (video) { video.currentTime = time / 1000; setPositionMs(time); onPlaybackPosition?.(time); pokeUi(); }
-                    }}
-                  />
-                </div>
+                <PlayerSlider label="Tiến độ phát" timeline buffered={buffered}
+                  max={canSeek ? durationMs : 1} step={100} disabled={!canSeek}
+                  value={canSeek ? Math.max(0, Math.min(durationMs, positionMs)) : 0}
+                  format={formatDurationMs} onInteraction={pokeUi}
+                  onKeyDown={(event) => {
+                    if (event.altKey || event.ctrlKey || event.metaKey) return;
+                    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+                      event.preventDefault();
+                      seekBy(event.key === "ArrowLeft" || event.key === "ArrowDown" ? -seekSeconds : seekSeconds);
+                    }
+                  }}
+                  onChange={(time) => {
+                    const video = videoRef.current;
+                    if (!video) return;
+                    video.currentTime = time / 1000;
+                    setPositionMs(time);
+                    onPlaybackPosition?.(time);
+                    pokeUi();
+                  }}
+                />
 
                 <div className="flex items-center gap-0.5 text-white sm:gap-2">
                   <div className="relative flex shrink-0 items-center gap-2.5" data-ctrl data-volume-control>
                     <Button size="icon" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>
-                    <input type="range" aria-label="Âm lượng" min={0} max={1} step={0.05} value={muted ? 0 : volume}
-                      onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}
-                      className="hidden h-4 w-16 touch-none accent-[#e85d3a] lg:block [@media(pointer:coarse)]:hidden" />
+                    {volumeSlider("hidden w-[4.75rem] lg:block [@media(pointer:coarse)]:hidden")}
                   </div>
 
                   {/* Time label: click toggles total / remaining */}
@@ -982,11 +1009,16 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                           <p className="text-sm font-semibold">Cài đặt phát</p>
                           <Button type="button" onClick={closePlayerSettings} aria-label="Đóng cài đặt" className="watch-control"><X /></Button>
                         </div>
-                        <label className="flex min-h-11 items-center gap-3 px-2">
-                          <span>Độ sáng video</span>
-                          <input type="range" aria-label="Độ sáng video" min={0.25} max={1} step={0.05} value={brightness}
-                            onChange={(e) => setBrightness(Number(e.target.value))} className="min-w-0 flex-1 touch-none accent-[#e85d3a]" />
-                        </label>
+                        <div className="flex min-h-11 items-center gap-3 px-2">
+                          <span className="w-24 shrink-0">Độ sáng video</span>
+                          <PlayerSlider label="Độ sáng video" min={0.25} max={1} step={0.05} value={brightness}
+                            onChange={setBrightness} onInteraction={pokeUi}
+                            format={(value) => `${Math.round(value * 100)}%`} className="flex-1" />
+                        </div>
+                        <div className="flex min-h-11 items-center gap-3 px-2 lg:hidden [@media(pointer:coarse)]:flex">
+                          <span className="w-24 shrink-0">Âm lượng</span>
+                          {volumeSlider("flex-1")}
+                        </div>
                         {positionMs > 0 && <Button className="w-full justify-start gap-2 px-2" onClick={() => {
                           const video = videoRef.current;
                           if (video) { video.currentTime = 0; onPlaybackPosition?.(0); }
