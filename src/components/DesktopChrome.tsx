@@ -26,6 +26,7 @@ import {
 
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
+import "../styles/mobile-bottom-nav.css";
 import {
   isTauriRuntime,
   windowClose,
@@ -687,32 +688,32 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="liquid-glass fixed inset-x-3 bottom-3 z-40 flex items-center justify-around rounded-full px-1.5 py-1.5 md:hidden"
+      className="mobile-bottom-nav fixed z-40 flex items-center justify-around rounded-full p-1.5 md:hidden"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = tab.match(location.pathname);
-        const itemClass = `relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${active ? "text-white" : "text-white/60 hover:text-white/90"}`;
+        const itemClass = "mobile-bottom-nav__tab relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px]";
         const content = (
           <>
             {active && (
               <motion.span
                 layoutId="mobile-bottom-nav-pill"
-                className="absolute inset-0 rounded-full border border-white/[0.12] bg-white/[0.14]"
+                className="mobile-bottom-nav__pill absolute inset-0 rounded-full"
                 transition={{ type: "spring", stiffness: 460, damping: 34 }}
               />
             )}
-            <Icon size={18} aria-hidden className={`relative z-10 ${active ? "text-[var(--accent-bright)]" : ""}`} />
-            <span className="relative z-10 truncate">{tab.label}</span>
+            <Icon size={18} aria-hidden className="relative z-10" />
+            <span className="relative z-10 max-w-full truncate">{tab.label}</span>
           </>
         );
         return tab.to === "/tim-kiem" ? (
           <button key={tab.to} type="button" aria-haspopup="dialog" aria-expanded={commandPaletteOpen}
-            className={itemClass} onClick={() => setCommandPaletteOpen(true)}>
+            data-active={active || commandPaletteOpen ? "" : undefined} className={itemClass} onClick={() => setCommandPaletteOpen(true)}>
             {content}
           </button>
         ) : (
-          <Link key={tab.to} to={tab.to} aria-current={active ? "page" : undefined} className={itemClass}>
+          <Link key={tab.to} to={tab.to} aria-current={active ? "page" : undefined} data-active={active ? "" : undefined} className={itemClass}>
             {content}
           </Link>
         );
