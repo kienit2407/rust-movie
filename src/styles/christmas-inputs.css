@@ -81,6 +81,15 @@ html[data-christmas-theme] [data-christmas-card="category"]::after {
   inline-size: 58%;
   block-size: 21px;
 }
+html[data-christmas-theme] [data-christmas-card="category"]:nth-child(3n + 2)::after {
+  inline-size: 49%;
+  block-size: 19px;
+}
+html[data-christmas-theme] [data-christmas-card="category"]:nth-child(3n + 3)::after {
+  inset-inline-start: 7%;
+  inline-size: 54%;
+}
+html[data-christmas-theme] [data-christmas-card="category"] > img { z-index: 3; }
 html[data-christmas-theme] [data-christmas-card="community"]::after {
   inset-inline-start: 14%;
   inline-size: 68%;
