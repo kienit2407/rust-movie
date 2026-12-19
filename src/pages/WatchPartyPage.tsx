@@ -10,7 +10,7 @@ import { CinemaSeatPicker } from "../components/watch-party/CinemaStage";
 import { PartyAuditorium } from "../components/watch-party/PartyAuditorium";
 import CrabLoading from "../components/CrabLoading";
 import { PartyScreen, validPartyMedia } from "../components/watch-party/PartyScreen";
-import { errorText, PartyLobby, partyRecentKey, partyUrl, rememberPartyLogin } from "../components/watch-party/PartyLobby";
+import { errorText, PartyLobby, partyUrl, rememberPartyLogin } from "../components/watch-party/PartyLobby";
 import { usePartyChatSound } from "../components/watch-party/usePartyChatSound";
 import { usePartyRoom } from "../components/watch-party/usePartyRoom";
 import { episodeKey, PartyCatalog } from "../components/watch-party/PartyCatalog";
@@ -53,15 +53,6 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const nextPanel = useRef<"catalog" | "episode" | "close" | null>(null);
   const [clientTime, setClientTime] = useState(() => Date.now());
-
-  const activeRoomCode = room?.code;
-  const expired = problem?.code === "watch_party_closed" || problem?.code === "watch_party_not_found";
-  useEffect(() => {
-    try {
-      if (activeRoomCode) localStorage.setItem(partyRecentKey, activeRoomCode);
-      else if (expired && localStorage.getItem(partyRecentKey) === code) localStorage.removeItem(partyRecentKey);
-    } catch { /* The invitation still works when storage is unavailable. */ }
-  }, [activeRoomCode, code, expired]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClientTime(Date.now()), 500);
@@ -128,10 +119,6 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
     try {
       if (cancel) await cancelParty(code);
       else await departParty(code);
-      try {
-        if (cancel && localStorage.getItem(partyRecentKey) === code) localStorage.removeItem(partyRecentKey);
-        if (!cancel) localStorage.setItem(partyRecentKey, code);
-      } catch { /* The original invitation remains shareable. */ }
       navigate("/xem-chung", { replace: true });
     }
     catch (error) { setProblemText(errorText(error)); }

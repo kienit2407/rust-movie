@@ -18,9 +18,14 @@ export type PartyRoom = {
   messages: PartyMessage[];
   playback: PartyPlayback;
 };
+export type OwnedParty = {
+  code: string; movieTitle: string; movieSlug: string; startsAt: string;
+  capacity: PartyCapacity; memberCount: number; expiresAt: string;
+};
 export type PartyReading = { room: PartyRoom; clockOffset: number };
 
 const errorMessages: Record<string, string> = {
+  watch_party_owner_has_room: "Anh đang có phòng. Hủy phòng đó trước khi tạo phòng mới nhé.",
   watch_party_full: "Phòng đã đủ chỗ.",
   watch_party_seat_taken: "Ghế này vừa có người chọn. Anh chọn ghế khác nhé.",
   watch_party_closed: "Chủ phòng đã đóng phòng hoặc suất chiếu đã kết thúc.",
@@ -75,6 +80,14 @@ export function createParty(input: { movieSlug: string; movieTitle: string; epis
     p_movie_slug: input.movieSlug, p_movie_title: input.movieTitle, p_episode_slug: input.episodeSlug,
     p_source_key: input.sourceKey, p_starts_at: input.startsAt, p_capacity: input.capacity,
   });
+}
+
+export async function readOwnedParty(signal?: AbortSignal): Promise<OwnedParty | null> {
+  const room = await call<OwnedParty | null>("watch_party_my_room", {}, signal);
+  if (room === null) return null;
+  if (!room || !isPartyCode(room.code) || typeof room.movieTitle !== "string" || typeof room.movieSlug !== "string" ||
+      !Number.isFinite(Date.parse(room.startsAt)) || ![2, 3, 10].includes(room.capacity)) throw new PartyError("invalid_response");
+  return room;
 }
 
 export const readParty = (code: string, signal?: AbortSignal) => read("watch_party_snapshot", { p_code: code }, signal);

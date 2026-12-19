@@ -299,9 +299,6 @@
 .party-entry .party-entry-ticket p { margin:0; max-width:32ch; }
 .party-entry .party-entry-ticket .crab-loading { min-height:0; max-width:190px; padding:0; margin:0; }
 .party-entry-actions { display:grid; justify-items:center; gap:.45rem; margin-top:.2rem; }
-.party-invite-heading { display:flex; justify-content:space-between; gap:.32rem; align-items:center; }
-.party-return-room { color:#fac889; white-space:nowrap; font-size:.72rem; text-underline-offset:3px; }
-.party-return-room:hover { text-decoration:underline; }
 .party-exit-dialog { width:min(calc(100% - 32px),470px); }
 .party-room-back { flex:none; }
 
@@ -347,3 +344,24 @@
   .party-room:has([data-landscape]) .party-room-title .party-kicker { display:none; }
   .party-room:has([data-landscape]) .party-room-meta { padding-block:.35rem; }
 }
+
+/* Existing room takes over the same slot as the creation form. */
+.party-owner-state { display:grid; justify-items:center; align-content:center; text-align:center; gap:.55rem; min-height:120px; }
+.party-owner-state .crab-loading { min-height:0; padding:0; max-width:220px; }
+.party-lobby-hero:has(.party-hero-copy:only-child) { grid-template-columns:minmax(0,1fr); }
+.party-owned-room { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; align-self:start;
+  gap:clamp(.55rem,3vw,1.4rem); padding:clamp(.65rem,3vw,1.15rem); width:min(100%,680px); min-width:0;
+  border:1px solid #91625887; border-radius:1.15rem; background:linear-gradient(115deg,#462632b0,#1a141fdf 75%); }
+.party-owned-poster { display:grid; place-items:center; width:clamp(48px,11vw,104px); aspect-ratio:2/3; overflow:hidden;
+  border:1px solid #a47b6875; border-radius:.62rem; background:#281c27; color:var(--party-gold); }
+.party-owned-poster img { display:block; width:100%; height:100%; object-fit:cover; }
+.party-owned-info { min-width:0; }
+.party-owned-info h2 { font-size:.82rem; color:var(--party-gold); font-weight:650; }
+.party-owned-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  overflow-wrap:anywhere; font:650 clamp(1.05rem,4vw,2.2rem)/1.14 var(--font-display); margin:.15rem 0 .4rem; }
+.party-owned-meta,.party-owned-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.42rem .65rem; }
+.party-owned-meta { font-size:.8rem; color:var(--party-fade); }
+.party-owned-meta span { display:inline-flex; align-items:center; gap:.25rem; }
+.party-owned-actions { margin-top:.66rem; }
+.party-owned-actions .party-soft { color:#ffd1c1; }
+@media(max-width:400px) { .party-owned-actions { gap:.35rem; } .party-owned-actions .party-primary{ padding-inline:.65rem; } }

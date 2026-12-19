@@ -309,6 +309,45 @@ try {
   }
   await rejects(create(outsider, 2), /watch_party_room_limit/);
 
+  // Upgrade an existing database that already contains multiple owned rooms.
+  const oldOwner = synthetic[15];
+  const early = await create(oldOwner, 2, future(), "Old screening", "old-screening");
+  const latest = await create(oldOwner, 3, future(), "New screening", "new-screening");
+  const unpruned = await create(synthetic[14]);
+  await rpc(synthetic[14], "depart", unpruned);
+  await db.query("update public.watch_party_rooms set empty_since = clock_timestamp() - interval '10 minutes 1 second' where code = $1", [unpruned]);
+  const lobbyMigration = new URL("../supabase/migrations/20261219120400_watch_party_owner_lobby.sql", import.meta.url);
+  await db.exec(await readFile(lobbyMigration, "utf8"));
+
+  await rejects(rpc(null, "my_room"), /permission denied/);
+  await rejects(as(guest, tx=>tx.query("select watch_party_private.reusable_owned_room($1, statement_timestamp())", [oldOwner])), /permission denied/);
+  equal(await rpc(synthetic[11], "my_room"), null);
+  const newest = await rpc(oldOwner, "my_room");
+  const latestDb = (await db.query("select starts_at::text, expires_at::text from public.watch_party_rooms where code = $1", [latest])).rows[0];
+  equal(Object.keys(newest).sort(), ["capacity","code","expiresAt","memberCount","movieSlug","movieTitle","startsAt"]);
+  equal([newest.code,newest.movieSlug,newest.movieTitle,newest.capacity,newest.memberCount], [latest,"new-screening","New screening",3,1]);
+  equal([Date.parse(newest.startsAt),Date.parse(newest.expiresAt)],[Date.parse(latestDb.starts_at),Date.parse(latestDb.expires_at)]);
+  await rejects(create(oldOwner), /watch_party_owner_has_room/);
+  await rpc(oldOwner, "depart", latest);
+  const retained = await rpc(oldOwner, "my_room");
+  equal([retained.code,retained.memberCount], [latest,0]);
+  await rejects(create(oldOwner), /watch_party_owner_has_room/);
+  await rpc(oldOwner, "cancel", latest);
+  equal((await rpc(oldOwner, "my_room")).code, early);
+  await rejects(create(oldOwner), /watch_party_owner_has_room/);
+  await rpc(oldOwner, "cancel", early);
+  equal(await rpc(oldOwner, "my_room"), null);
+  const replacement = await create(oldOwner);
+  equal((await rpc(oldOwner, "my_room")).code, replacement);
+  await rejects(create(oldOwner), /watch_party_owner_has_room/);
+  equal(await rpc(synthetic[14], "my_room"), null);
+  const afterExpiry = await create(synthetic[14]);
+  equal((await rpc(synthetic[14], "my_room")).code, afterExpiry);
+  await rejects(create(outsider), /watch_party_room_limit/);
+  const simultaneous = await Promise.allSettled([create(synthetic[12]), create(synthetic[12])]);
+  equal(simultaneous.filter(x=>x.status === "fulfilled").length, 1);
+  equal(simultaneous.filter(x=>x.status === "rejected" && /watch_party_owner_has_room/.test(x.reason.message)).length, 1);
+
   console.log("Watch party SQL: " + checks + " assertions passed.");
 } finally {
   await db.close();
