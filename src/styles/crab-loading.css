@@ -11,7 +11,7 @@
 }
 .crab-loading svg {
   display: block;
-  width: clamp(6.5rem, 12vw, 8.25rem);
+  width: clamp(6rem, 10vw, 7.5rem);
   height: auto;
 }
 .crab-loading__label {
@@ -22,50 +22,47 @@
   white-space: nowrap;
 }
 .crab-loading--compact {
-  padding: .15rem .35rem;
+  padding: .1rem .3rem;
   border-radius: 999px;
   background: #0e0b0cf0;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .10);
+  border: 1px solid rgb(255 255 255 / .10);
   animation: crab-loading-appear 150ms ease 120ms both;
 }
 .crab-loading--compact svg {
   width: clamp(4.5rem, 9vw, 6.25rem);
 }
 .crab-loading__travel {
-  animation: crab-scuttle 3.1s linear infinite;
+  animation: crab-scuttle 2.7s ease-in-out infinite;
 }
 .crab-loading__body {
-  animation: crab-bob 440ms ease-in-out infinite;
+  animation: crab-bob 450ms ease-in-out infinite;
 }
 .crab-loading__leg,
 .crab-loading__claw {
   transform-box: view-box;
 }
 .crab-loading__leg {
-  animation: crab-step 440ms ease-in-out infinite;
+  animation: crab-step 450ms ease-in-out infinite;
 }
-.crab-loading__leg--front { transform-origin: 48px 45px; }
-.crab-loading__leg--middle { transform-origin: 49px 48px; animation-delay: -220ms; }
-.crab-loading__leg--rear { transform-origin: 52px 50px; }
-.crab-loading__leg--front.crab-loading__leg--right, .crab-loading__leg--rear.crab-loading__leg--right { animation-delay: -220ms; }
+.crab-loading__leg--front { transform-origin: 43px 43px; }
+.crab-loading__leg--middle { transform-origin: 46px 47px; animation-delay: -225ms; }
+.crab-loading__leg--rear { transform-origin: 50px 49px; }
+.crab-loading__leg--front.crab-loading__leg--right, .crab-loading__leg--rear.crab-loading__leg--right { animation-delay: -225ms; }
 .crab-loading__leg--middle.crab-loading__leg--right { animation-delay: 0ms; }
 .crab-loading__claw {
-  transform-origin: 46px 43px;
-  animation: crab-claw 880ms ease-in-out infinite;
+  transform-origin: 43px 41px;
+  animation: crab-claw 900ms ease-in-out infinite;
 }
-.crab-loading__claw--right { animation-delay: -440ms; }
+.crab-loading__claw--right { animation-delay: -450ms; }
 
 @keyframes crab-scuttle {
-  0%, 7%, 100% { transform: translateX(-13px); }
-  11% { transform: translateX(-11px); }
-  45%, 55% { transform: translateX(13px); }
-  59% { transform: translateX(11px); }
-  93% { transform: translateX(-13px); }
+  0%, 100% { transform: translateX(-13px); }
+  50% { transform: translateX(13px); }
 }
 @keyframes crab-step {
-  0%, 100% { transform: rotate(-7deg); }
-  46% { transform: rotate(10deg) translateY(-1px); }
-  70% { transform: rotate(2deg); }
+  0%, 100% { transform: rotate(-10deg); }
+  46% { transform: rotate(14deg); }
+  68% { transform: rotate(4deg); }
 }
 @keyframes crab-bob {
   0%, 50%, 100% { transform: translateY(0); }

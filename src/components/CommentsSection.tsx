@@ -100,11 +100,16 @@ function CommentEntry({ comment, missing = false, own, react, reply, remove, rep
 }) {
   const name = authorName(comment);
   const stamp = new Date(comment.createdAt);
+  const validDate = !Number.isNaN(stamp.getTime());
   return <article className="film-discussion-entry" data-comment-id={comment.id}>
     <CommentAvatar name={name} src={comment.author?.avatarUrl} />
     <div className="film-discussion-copy">
-      <header><strong>{name}</strong>
-        {!Number.isNaN(stamp.getTime()) && <time dateTime={comment.createdAt}>{stamp.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</time>}
+      <header className="film-discussion-meta">
+        <strong>{name}</strong>
+        {validDate && <><span className="film-discussion-meta-dot" aria-hidden="true" />
+          <time dateTime={comment.createdAt} title={stamp.toLocaleString("vi-VN")}>
+            {stamp.toLocaleDateString("vi-VN", { day: "numeric", month: "short", ...(stamp.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}
+          </time></>}
       </header>
       <CommentBody comment={comment} missing={missing} />
       <div className="film-discussion-actions">
@@ -262,9 +267,11 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     remove={() => void act("delete", comment)} report={() => void act("report", comment)} />;
 
   return <section className="film-discussion" aria-labelledby={rootId} data-motion-item>
-    <h2 id={rootId}><ChatCircleIcon size={21} aria-hidden /> Bình luận</h2>
-    {user ? <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text) => publish(text)} />
-      : <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
+    <div className="film-discussion-heading">
+      <h2 id={rootId}><span className="film-discussion-heading-icon" aria-hidden="true"><ChatCircleIcon size={19} /></span> Bình luận</h2>
+      {!user && <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
+    </div>
+    {user && <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text) => publish(text)} />}
     {(!roots && !errors[ROOT]) ? <p className="film-discussion-status" role="status">Đang tải bình luận…</p> :
      (!roots && errors[ROOT]) ? <ErrorState message="Không tải được bình luận." onRetry={() => void load(ROOT)} /> :
      (!roots?.items.length) ? <EmptyState icon={<ChatCircleIcon size={23} aria-hidden />} title="Chưa có bình luận"
@@ -279,9 +286,11 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
           return <li key={root.id} className="film-discussion-root">
             {entry(root, root)}
             <div className="film-discussion-thread">
-              <button type="button" className="film-discussion-action film-discussion-toggle" aria-expanded={expanded}
+              <button type="button" className="film-discussion-action film-discussion-toggle film-discussion-disclosure" aria-expanded={expanded}
                 aria-controls={expanded ? id : undefined} onClick={() => open(root)}>
-                {expanded ? <CaretUpIcon size={15} aria-hidden /> : <CaretDownIcon size={15} aria-hidden />}
+                <span className="film-discussion-disclosure-icon" aria-hidden="true">
+                  {expanded ? <CaretUpIcon size={13} /> : <CaretDownIcon size={13} />}
+                </span>
                 {count > 0 ? `${expanded ? "Ẩn" : "Xem"} ${count} phản hồi` : expanded ? "Ẩn phản hồi" : "Xem phản hồi"}
               </button>
               {expanded && <div id={id} className="film-discussion-open">
