@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hls, { type Level } from "hls.js";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  ArrowLeftIcon, ArrowRightIcon, ClosedCaptioningIcon as Captions, ListBulletsIcon as ListVideo,
+  SkipBackIcon, SkipForwardIcon, ClosedCaptioningIcon as Captions, ListBulletsIcon as ListVideo,
   LockSimpleIcon as Lock, LockSimpleOpenIcon as LockOpen, MoonIcon as MoonStar,
   SlidersHorizontalIcon as Settings2, TimerIcon as Timer, XIcon as X,
   ArrowCounterClockwiseIcon as RotateCcw, SunIcon as Sun, ListChecksIcon as ListEnd,
@@ -11,6 +11,7 @@ import {
   SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
 } from "@phosphor-icons/react";
 import { Button } from "./reui/watch-primitives";
+import { EpisodePicker } from "./EpisodePicker";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { formatDurationMs, buildFallbackEmbedUrl } from "../utils/format";
@@ -1014,7 +1015,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 380, damping: 34 }}
               data-ctrl
-              className="absolute inset-y-0 right-0 z-40 flex w-64 flex-col bg-[#07080b]/95 backdrop-blur-md"
+              className="absolute inset-y-0 right-0 z-40 flex w-[min(100%,20rem)] flex-col bg-[#111113] text-white"
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>
@@ -1028,16 +1029,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                   ))}
                 </div>
               )}
-              <div className="hide-scrollbar flex-1 overflow-y-auto overscroll-contain p-2">
-                {episodeNames.map((name, i) => (
-                  <Button key={name + i} type="button"
-                    onClick={() => { onSelectEpisode(i); setEpDrawerOpen(false); }}
-                    className={`mb-1 block w-full rounded-md px-3 py-2 text-left text-xs tabular-nums ${
-                      i === currentEpisodeIdx ? "bg-[#e85d3a] font-semibold text-white" : i < (currentEpisodeIdx ?? -1) ? "bg-white/[0.1] text-white/60" : "text-white/80 hover:bg-white/[0.08]"
-                    }`}>
-                    {name}
-                  </Button>
-                ))}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+                <EpisodePicker appearance="screen" episodes={episodeNames} activeIndex={currentEpisodeIdx ?? 0}
+                  onSelect={(index) => { onSelectEpisode(index); setEpDrawerOpen(false); }} />
               </div>
             </motion.div>
           )}
@@ -1087,6 +1081,6 @@ function MovieHistoryButton({ destination, direction, onBeforeNavigate }: { dest
   const label = previous ? "Quay lại phim trước" : "Tiến tới phim kế";
   return <Button data-ctrl size="transport" onClick={() => { onBeforeNavigate(); destination.onNavigate(); }}
     className="pointer-events-auto" aria-label={`${label}: ${destination.title}`} title={`${label}: ${destination.title}`}>
-    {previous ? <ArrowLeftIcon size={22} weight="bold" /> : <ArrowRightIcon size={22} weight="bold" />}
+    {previous ? <SkipBackIcon size={20} weight="fill" /> : <SkipForwardIcon size={20} weight="fill" />}
   </Button>;
 }

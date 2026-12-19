@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, PlayIcon, HardDrivesIcon, SkipBackIcon, SkipForwardIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, HardDrivesIcon, CaretLeftIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
@@ -12,6 +12,8 @@ import { normalizeEpisodeLabel } from "../utils/format";
 import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
 import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
+import { EpisodePicker } from "../components/EpisodePicker";
+import { episodeNumber } from "../utils/episodeGroups";
 
 const SAVE_THROTTLE_MS = 5000;
 const NO_SERVERS: MovieDetail["episodes"] = [];
@@ -24,7 +26,6 @@ export default function WatchPage() {
   const targetId = (location.state as { watchTrailId?: number } | null)?.watchTrailId;
   const navigate = useNavigate();
   const [trailId, setTrailId] = useState<number>();
-  const episodesRef = useRef<HTMLDivElement>(null);
 
   const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
@@ -93,19 +94,13 @@ export default function WatchPage() {
   const servers = movie?.episodes ?? NO_SERVERS;
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
+  const episodeNames = useMemo(() => episodes.map((episode) => episode.name), [episodes]);
   const currentEp = episodes[epIdx] ?? null;
   const standAlone = episodes.length === 1 && (movie?.movieType === "single" || /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(currentEp?.name.trim() ?? ""));
-  const currentEpLabel = currentEp && !standAlone ? normalizeEpisodeLabel(currentEp.name) : "";
+  const currentNumber = currentEp ? episodeNumber(currentEp.name) : null;
+  const currentEpLabel = currentEp && !standAlone ? normalizeEpisodeLabel(currentNumber == null ? currentEp.name : String(currentNumber)) : "";
   const prevStop = watchTrail.neighbor(trailId, -1);
   const nextStop = watchTrail.neighbor(trailId, 1);
-
-  useEffect(() => {
-    const list = episodesRef.current;
-    const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (list && active && list.scrollHeight > list.clientHeight) {
-      list.scrollTop += active.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2 + active.offsetHeight / 2;
-    }
-  }, [serverIdx, epIdx, movie]);
 
   const moveBetweenMovies = useCallback((direction: -1 | 1) => {
     const stop = watchTrail.neighbor(trailId, direction);
@@ -130,7 +125,7 @@ export default function WatchPage() {
 
   const selectEpisode = useCallback(
     (e: number) => {
-      if (e === epIdx) return;
+      if (e === epIdx || !episodes[e]) return;
       resumedRef.current = false;
       lastSaveRef.current = 0;
       watchTrail.update(trailId, { episode: e, position: 0 });
@@ -138,14 +133,15 @@ export default function WatchPage() {
       setResumeMs(0);
       updateUrl(serverIdx, e);
     },
-    [serverIdx, epIdx, trailId, updateUrl],
+    [episodes, serverIdx, epIdx, trailId, updateUrl],
   );
 
   const selectServer = useCallback(
     (s: number) => {
       if (s === serverIdx) return;
       const name = episodes[epIdx]?.name;
-      const match = servers[s]?.serverData.findIndex((ep) => ep.name === name) ?? -1;
+      const number = name == null ? null : episodeNumber(name);
+      const match = servers[s]?.serverData.findIndex((ep) => ep.name === name || (number != null && episodeNumber(ep.name) === number)) ?? -1;
       const nextEp = Math.max(0, match);
       resumedRef.current = false;
       lastSaveRef.current = 0;
@@ -193,9 +189,9 @@ export default function WatchPage() {
   const handleEnded = useCallback(() => {
     if (epIdx + 1 < episodes.length) {
       selectEpisode(epIdx + 1);
-      showToast(`Chuyển sang tập ${String(epIdx + 2).padStart(2, "0")}.`);
+      showToast(`Đang phát ${normalizeEpisodeLabel(episodes[epIdx + 1].name)}.`);
     }
-  }, [epIdx, episodes.length, selectEpisode, showToast]);
+  }, [epIdx, episodes, selectEpisode, showToast]);
 
   if (error) return <div className="px-5 py-24"><ErrorState message={error} onRetry={() => window.location.reload()} /></div>;
   if (!movie)
@@ -239,7 +235,7 @@ export default function WatchPage() {
                   nextMovie={nextStop ? { title: nextStop.title, onNavigate: () => moveBetweenMovies(1) } : undefined}
                   onPlaybackPosition={saveTrailTime}
                   onProgress={handleProgress}
-                  episodeNames={showEpisodeControls ? episodes.map((ep) => normalizeEpisodeLabel(ep.name)) : undefined}
+                  episodeNames={showEpisodeControls ? episodeNames : undefined}
                   currentEpisodeIdx={epIdx}
                   onSelectEpisode={selectEpisode}
                   serverNames={servers.map((server) => server.serverName)}
@@ -272,10 +268,10 @@ export default function WatchPage() {
             {(showEpisodeControls || showSource) && <div className="watch-episode-panel">
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
-                <label className="inline-flex min-h-11 items-center gap-2 text-xs text-[var(--text-secondary)]">
-                  <input type="checkbox" checked={settings.autoNextEpisode} onChange={(e) => updateSettings({ autoNextEpisode: e.target.checked })} className="size-4 accent-[#e85d3a]" />
-                  Tự phát tập sau
-                </label>
+                <Button role="switch" aria-checked={settings.autoNextEpisode} className="watch-auto-switch"
+                  onClick={() => updateSettings({ autoNextEpisode: !settings.autoNextEpisode })}>
+                  <span>Tự phát tập sau</span><span className="watch-auto-track" aria-hidden />
+                </Button>
               </div>}
 
               {showSource && (
@@ -293,23 +289,14 @@ export default function WatchPage() {
                 {episodes.length > 1 && (
                   <div className="mb-3 grid grid-cols-2 gap-2" aria-label="Đổi tập trong phim">
                     <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx === 0} onClick={() => selectEpisode(epIdx - 1)}>
-                      <SkipBackIcon size={16} aria-hidden /> Tập trước
+                      <CaretLeftIcon size={14} weight="bold" aria-hidden /> Tập trước
                     </Button>
                     <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx + 1 === episodes.length} onClick={() => selectEpisode(epIdx + 1)}>
-                      Tập tiếp theo <SkipForwardIcon size={16} aria-hidden />
+                      Tập tiếp theo <CaretRightIcon size={14} weight="bold" aria-hidden />
                     </Button>
                   </div>
                 )}
-                <div ref={episodesRef} className="watch-episode-grid">
-                  {episodes.map((ep, i) => (
-                    <Button key={ep.name + i} variant={i === epIdx ? "default" : "secondary"}
-                      aria-current={i === epIdx ? "true" : undefined} onClick={() => selectEpisode(i)}
-                      title={normalizeEpisodeLabel(ep.name)} className="min-w-0 gap-1.5 px-1 tabular-nums">
-                      {i === epIdx && <PlayIcon size={12} weight="fill" aria-hidden />}
-                      <span className="truncate">{normalizeEpisodeLabel(ep.name)}</span>
-                    </Button>
-                  ))}
-                </div>
+                <EpisodePicker key={serverIdx} episodes={episodeNames} activeIndex={epIdx} onSelect={selectEpisode} />
               </>}
             </div>}
 
