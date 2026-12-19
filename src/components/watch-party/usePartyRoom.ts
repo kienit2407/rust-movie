@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  PartyError, readParty, watchPartyChanges, type PartyReading,
+  PartyError, pulseParty, readParty, watchPartyChanges, type PartyReading,
 } from "../../services/watchParty";
 
 export function usePartyRoom(code: string, viewerId: string) {
@@ -77,6 +77,31 @@ export function usePartyRoom(code: string, viewerId: string) {
       document.removeEventListener("visibilitychange", change);
     };
   }, [accept, code, member, retry, viewerId]);
+
+  useEffect(() => {
+    if (!member) return;
+    let pending: AbortController | undefined;
+    let sent = 0;
+    function heartbeat() {
+      if (pending || Date.now() - sent < 20_000) return;
+      sent = Date.now();
+      const request = new AbortController();
+      pending = request;
+      const limit = window.setTimeout(() => request.abort(), 8000);
+      void pulseParty(code, request.signal).catch(() => undefined).finally(() => {
+        window.clearTimeout(limit);
+        if (pending === request) pending = undefined;
+      });
+    }
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 30_000);
+    document.addEventListener("visibilitychange", heartbeat);
+    return () => {
+      pending?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", heartbeat);
+    };
+  }, [code, member]);
 
   const start = reading?.room.startsAt;
   useEffect(() => {

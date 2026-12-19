@@ -2,10 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon } from "@phosphor-icons/react";
 import { useApp } from "../../context/AppContext";
-import { getMovieDetail, searchMovies } from "../../services/tauriApi";
+import { getMovieDetail } from "../../services/tauriApi";
 import { createParty, isPartyCode, parsePartyInvite, type PartyCapacity } from "../../services/watchParty";
-import type { MovieDetail, MovieSummary } from "../../types/movie";
+import type { MovieDetail } from "../../types/movie";
 import { validPartyMedia } from "./PartyScreen";
+import { PartyCatalog, partyMovieChoices } from "./PartyCatalog";
+import { GlassSelect } from "../GlassSelect";
+import { Button, Input } from "../reui/watch-primitives";
 
 export const partyReturnKey = "rustmovie:watch-party-return";
 export const partyUrl = (code: string) => `/xem-chung/${code}`;
@@ -15,16 +18,11 @@ export function rememberPartyLogin(path: string) {
   try { sessionStorage.setItem(partyReturnKey, JSON.stringify({ path, time: Date.now() })); } catch { /* Authentication remains usable without storage. */ }
 }
 
-type Choice = { source: number; episode: number; label: string; slug: string };
-export function episodeKey(slug: string, idx: number) { return slug || `index-${idx}`; }
-
-const choicesFor = (movie: MovieDetail | null): Choice[] => movie?.episodes.flatMap((server, source) =>
-  server.serverData.flatMap((episode, index) => validPartyMedia(episode.linkM3u8)
-    ? [{ source, episode: index, label: `${episode.name} · ${server.serverName.replace(/^\[|\]$/g, "")}`, slug: episodeKey(episode.slug, index) }]
-    : [])) ?? [];
-
 const capacities = [2, 3, 10] as const;
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+const hours = Array.from({ length: 24 }, (_, i) => ({ value: twoDigits(i), label: `${twoDigits(i)} giờ` }));
+const minutes = Array.from({ length: 60 }, (_, i) => ({ value: twoDigits(i), label: `${twoDigits(i)} phút` }));
 function localDateInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
@@ -36,18 +34,23 @@ export function PartyLobby() {
   const initialSlug = params.get("phim") ?? "";
   const requestedSource = params.get("nguon") ?? "";
   const requestedEpisode = params.get("tap") ?? "";
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<MovieSummary[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchedTerm, setSearchedTerm] = useState("");
-  const [searchError, setSearchError] = useState(false);
-  const [slug, setSlug] = useState(initialSlug);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [movie, setMovie] = useState<MovieDetail | null>(null);
   const [filmError, setFilmError] = useState("");
   const [loadingMovie, setLoadingMovie] = useState(false);
   const [selection, setSelection] = useState("");
   const [capacity, setCapacity] = useState<PartyCapacity>(3);
+  const [showtime, setShowtime] = useState<"schedule" | "now">("schedule");
   const [starts, setStarts] = useState(() => localDateInput(new Date(Date.now() + 5 * 60_000)));
+  const [dayOptions] = useState(() => Array.from({ length: 8 }, (_, i) => {
+    const day = new Date();
+    day.setDate(day.getDate() + i);
+    return {
+      value: localDateInput(day).slice(0, 10),
+      label: i === 0 ? "Hôm nay" : i === 1 ? "Ngày mai" : new Intl.DateTimeFormat("vi-VN", { weekday:"short", month:"2-digit", day:"2-digit" }).format(day),
+    };
+  }));
+  const [day, hour, minute] = starts.match(/^(.*)T(\d{2}):(\d{2})$/)?.slice(1) ?? ["", "", ""];
   const [invite, setInvite] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [problem, setProblem] = useState("");
@@ -55,30 +58,15 @@ export function PartyLobby() {
 
   useEffect(() => {
     let active = true;
-    const q = query.trim();
-    setSearchError(false);
-    if (q.length < 2) { setResults([]); setSearching(false); setSearchedTerm(""); return; }
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      void searchMovies(q, { page: 1, limit: 8 }).then(({ items }) => {
-        if (active) { setResults(items.slice(0, 8)); setSearchedTerm(q); }
-      }).catch(() => { if (active) { setResults([]); setSearchError(true); } })
-        .finally(() => { if (active) setSearching(false); });
-    }, 300);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [query]);
-
-  useEffect(() => {
-    let active = true;
     setMovie(null);
     setSelection("");
     setFilmError("");
-    if (!slug) { setLoadingMovie(false); return; }
+    if (!initialSlug) { setLoadingMovie(false); return; }
     setLoadingMovie(true);
-    void getMovieDetail(slug).then((selectedMovie) => {
+    void getMovieDetail(initialSlug).then((selectedMovie) => {
       if (!active) return;
-      const options = choicesFor(selectedMovie);
-      const first = options.find((option) => slug === initialSlug && String(option.source) === requestedSource &&
+      const options = partyMovieChoices(selectedMovie);
+      const first = options.find((option) => String(option.source) === requestedSource &&
         (option.slug === requestedEpisode || String(option.episode) === requestedEpisode)) ?? options[0];
       setSelection(first ? `${first.source}:${first.episode}` : "");
       setMovie(selectedMovie);
@@ -86,9 +74,9 @@ export function PartyLobby() {
     }).catch(() => { if (active) setFilmError("Không tải được dữ liệu phim. Thử chọn phim khác nhé."); })
       .finally(() => { if (active) setLoadingMovie(false); });
     return () => { active = false; };
-  }, [slug, initialSlug, requestedSource, requestedEpisode]);
+  }, [initialSlug, requestedSource, requestedEpisode]);
 
-  const options = choicesFor(movie);
+  const options = partyMovieChoices(movie);
   const chosen = options.find(({ source, episode }) => `${source}:${episode}` === selection);
 
   async function submit(event: FormEvent) {
@@ -100,8 +88,8 @@ export function PartyLobby() {
       return;
     }
     if (!movie || !chosen || busy) return;
-    const time = new Date(starts);
-    if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) { setProblem("Chọn giờ chiếu trong tương lai nhé."); return; }
+    const time = showtime === "now" ? new Date() : new Date(starts);
+    if (!Number.isFinite(time.getTime()) || (showtime === "schedule" && time.getTime() <= Date.now())) { setProblem("Chọn giờ chiếu trong tương lai nhé."); return; }
     setBusy(true);
     try {
       const code = await createParty({
@@ -129,9 +117,9 @@ export function PartyLobby() {
       }}>
         <TicketIcon weight="duotone" size={25} aria-hidden />
         <label htmlFor="party-invite">Đã có vé mời?</label>
-        <div><input id="party-invite" value={invite} onChange={(event) => { setInvite(event.target.value); setInviteError(""); }}
+        <div><Input id="party-invite" value={invite} onChange={(event) => { setInvite(event.target.value); setInviteError(""); }}
           maxLength={300} placeholder="Dán link hoặc mã phòng" autoComplete="off" spellCheck={false} />
-          <button type="submit" aria-label="Mở phòng từ vé mời"><ArrowRightIcon size={20} aria-hidden /></button>
+          <Button type="submit" aria-label="Mở phòng từ vé mời"><ArrowRightIcon size={20} aria-hidden /></Button>
         </div>
         {inviteError && <small role="alert">{inviteError}</small>}
       </form>
@@ -141,30 +129,21 @@ export function PartyLobby() {
       <div className="party-create-info"><span className="party-kicker">Suất chiếu riêng</span><h2>Tạo phòng</h2>
         <p>Phòng chỉ vào được bằng vé mời. Khách cần đăng nhập để giữ ghế và trò chuyện.</p></div>
       <div className="party-create-fields">
-        <label htmlFor="party-search">Chọn phim</label>
+        <div className="party-library-trigger">
+          <strong>Phim chiếu</strong>
+          <Button type="button" className="party-soft" aria-haspopup="dialog" disabled={loadingMovie} onClick={() => setCatalogOpen(true)}>
+            <MagnifyingGlassIcon size={19} aria-hidden /> {movie ? "Tìm phim khác" : "Tìm phim"}
+          </Button>
+        </div>
         {movie ? <div className="party-selected">
           {validPartyMedia(movie.posterUrl) && <img alt="" src={movie.posterUrl} />}
           <div><strong>{movie.name}</strong><small>{movie.year ?? movie.originName}</small></div>
-          <button type="button" onClick={() => { setSlug(""); setQuery(""); setProblem(""); }}>Đổi phim</button>
-        </div> : <>
-          <div className="party-catalog-query"><MagnifyingGlassIcon size={19} aria-hidden />
-            <input id="party-search" value={query} placeholder="Tìm tên phim…" autoComplete="off" maxLength={100}
-              onChange={(event) => setQuery(event.target.value)} />
-          </div>
-          {searching || loadingMovie ? <p role="status">Đang tìm phim…</p>
-            : query.trim().length >= 2 && searchError ? <p role="alert">Chưa tải được danh mục phim.</p>
-              : searchedTerm === query.trim() && results.length === 0 && searchedTerm && <p>Không tìm thấy phim.</p>}
-          {!searching && !loadingMovie && results.length > 0 && searchedTerm === query.trim() &&
-            <ul className="party-search-results">{results.map((item) => <li key={item.slug}>
-              <button type="button" onClick={() => { setSlug(item.slug); setQuery(""); setProblem(""); }}>{item.name}<small>{item.year}</small></button>
-            </li>)}</ul>}
-        </>}
-        {filmError && <p role="alert">{filmError} {!movie && <button type="button" onClick={() => setSlug("")}>Chọn phim khác</button>}</p>}
-        {movie && !!options.length && <label className="party-field">Tập và nguồn phát
-          <select value={selection} onChange={(event) => setSelection(event.target.value)}>
-            {options.map((option) => <option key={`${option.source}:${option.episode}`} value={`${option.source}:${option.episode}`}>{option.label}</option>)}
-          </select>
-        </label>}
+        </div> : <p>{loadingMovie ? "Đang chọn phim…" : "Mở kho RustMovie để chọn phim và nguồn phát."}</p>}
+        {filmError && <p role="alert">{filmError}</p>}
+        {movie && !!options.length && <div className="party-field">Tập và nguồn phát
+          <GlassSelect value={selection} onChange={setSelection} ariaLabel="Tập và nguồn phát" className="party-library-select"
+            options={options.map(({ source, episode, label }) => ({ value: `${source}:${episode}`, label }))} />
+        </div>}
         <fieldset className="party-capacity">
           <legend>Số ghế (tính cả chủ phòng)</legend>
           <div>{capacities.map((size) => <label key={size}>
@@ -172,15 +151,32 @@ export function PartyLobby() {
             <span><strong>{size}</strong> ghế</span>
           </label>)}</div>
         </fieldset>
-        <label className="party-field">Giờ khởi chiếu <small>{zone}</small>
-          <input type="datetime-local" required value={starts} onChange={(event) => setStarts(event.target.value)} />
-        </label>
+        <fieldset className="party-capacity">
+          <legend>Giờ chiếu</legend>
+          <div>
+            <label><input type="radio" name="party-showtime" checked={showtime === "schedule"} onChange={() => setShowtime("schedule")} /><span>Hẹn giờ</span></label>
+            <label><input type="radio" name="party-showtime" checked={showtime === "now"} onChange={() => setShowtime("now")} /><span>Chiếu ngay</span></label>
+          </div>
+        </fieldset>
+        {showtime === "schedule" && <div className="party-field">Giờ khởi chiếu <small>{zone}</small>
+          <div className="party-showtime-grid">
+            <GlassSelect value={day} options={dayOptions} ariaLabel="Ngày chiếu" className="party-library-select" onChange={(value) => setStarts(`${value}T${hour}:${minute}`)} />
+            <GlassSelect value={hour} options={hours} ariaLabel="Giờ chiếu" className="party-library-select" onChange={(value) => setStarts(`${day}T${value}:${minute}`)} />
+            <GlassSelect value={minute} options={minutes} ariaLabel="Phút chiếu" className="party-library-select" onChange={(value) => setStarts(`${day}T${hour}:${value}`)} />
+          </div>
+        </div>}
         {problem && <p role="alert" className="party-error">{problem}</p>}
-        <button type="submit" className="party-primary"
+        <Button type="submit" className="party-primary"
           disabled={busy || authLoading || (!!user && (!movie || !chosen))}>
           {busy ? "Đang tạo…" : user ? "Tạo phòng và nhận vé mời" : "Đăng nhập để tạo phòng"} <ArrowRightIcon size={18} aria-hidden />
-        </button>
+        </Button>
       </div>
     </form>
+    {catalogOpen && <PartyCatalog onDismiss={() => setCatalogOpen(false)} onChoose={(film, choice) => {
+      setMovie(film);
+      setSelection(`${choice.source}:${choice.episode}`);
+      setFilmError("");
+      setProblem("");
+    }} />}
   </div>;
 }

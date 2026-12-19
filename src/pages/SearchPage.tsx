@@ -130,7 +130,7 @@ export default function SearchPage() {
   const filterChip = 'min-h-11 min-w-0 max-w-full rounded-full border px-3 text-sm';
 
   return (
-    <div className="mx-auto max-w-[1680px] px-4 pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
+    <div className="mx-auto max-w-[1680px] mobile-page-gutter pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
       <div className="relative z-30 mx-auto max-w-3xl">
         <div className="flex items-center gap-2 sm:gap-3">
           <MobileBackButton />
@@ -211,7 +211,7 @@ export default function SearchPage() {
                 Xóa tất cả
               </button>
             </div>
-            <div data-motion-group="compact" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            <div data-motion-group="compact" className="hide-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
               {searchHistory.map((h) => (
                 <span
                   key={h.keyword}

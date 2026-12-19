@@ -1,4 +1,5 @@
 .cinema-stage {
+  box-sizing: border-box;
   --cinema-brass: #d89a56;
   --cinema-coral: #ffad77;
   --cinema-velvet: #742d35;
@@ -349,4 +350,68 @@
   .cinema-stage__chair {
     transition: none;
   }
+}
+
+.cinema-stage__viewport {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+}
+.cinema-stage[data-view="map"] .cinema-stage__screen-shell {
+  transform: none;
+}
+.cinema-stage[data-view="pov"] .cinema-stage__viewport {
+  aspect-ratio: 1000 / 540;
+  background: #140f16;
+}
+.cinema-stage[data-view="pov"] .cinema-stage__architecture { display: none; }
+.cinema-stage__pov-room {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cinema-stage[data-view="pov"] .cinema-stage__screen-shell {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 80%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  transform-origin: top left;
+  transition: none;
+}
+.cinema-stage[data-view="pov"] .cinema-stage__screen-shell::after { display: none; }
+.cinema-stage [hidden] { display: none; }
+.cinema-stage__view-control {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 5px 12px;
+  border-bottom: 1px solid #8b606144;
+  gap: .5rem;
+  background: #20171b;
+  color: #ebc8ae;
+  font-size: .77rem;
+}
+.cinema-stage__view-control button {
+  min-height: 44px;
+  border: 1px solid #96694e;
+  border-radius: 8px;
+  padding: 0 .8rem;
+  color: #ffdeb9;
+  background: #3b2825;
+  cursor: pointer;
+}
+.cinema-stage__view-control button:focus-visible {
+  outline: 2px solid #ffc894;
+  outline-offset: 2px;
 }

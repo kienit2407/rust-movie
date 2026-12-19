@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "../../styles/watch-party-stage.css";
 
 type Capacity = 2 | 3 | 10;
@@ -12,22 +12,100 @@ interface CinemaStageProps {
   screen: ReactNode;
 }
 
+type WorldPoint = readonly [x: number, y: number, z: number];
+const screenExtent = [[-3.55, 4.6, 0], [3.55, 4.6, 0], [3.55, .60625, 0], [-3.55, .60625, 0]] as const;
+
+function seatCamera(column: number, backRow: boolean) {
+  const x = column * 1.45, y = backRow ? 2.13 : 1.33, z = backRow ? 10.1 : 7.5;
+  const angle = Math.atan2(-x, z);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const pitch = backRow ? -.065 : 0;
+  const pitchCos = Math.cos(pitch), pitchSin = Math.sin(pitch);
+  return ([px, py, pz]: WorldPoint) => {
+    const dx = px - x, depth = z - pz;
+    const forward = dx * sin + depth * cos;
+    const up = py - y;
+    const d = Math.max(.45, forward * pitchCos + up * pitchSin);
+    return [500 + 880 * (dx * cos - depth * sin) / d, 434 - 880 * (up * pitchCos - forward * pitchSin) / d] as const;
+  };
+}
+
+// Map the live player's DOM rectangle onto the four corners seen by the same seat camera as the room.
+function projectScreen(width: number, project: ReturnType<typeof seatCamera>) {
+  const ratio = width / 1000;
+  const [[x0,y0], [x1,y1], [x2,y2], [x3,y3]] = screenExtent.map(project);
+  const dx1=x1-x2, dx2=x3-x2, dx3=x0-x1+x2-x3;
+  const dy1=y1-y2, dy2=y3-y2, dy3=y0-y1+y2-y3;
+  const det=dx1*dy2-dx2*dy1;
+  const g=(dx3*dy2-dx2*dy3)/det, h=(dx1*dy3-dx3*dy1)/det;
+  const w=width*.8, height=w*9/16;
+  return `matrix3d(${(x1-x0+g*x1)*ratio/w},${(y1-y0+g*y1)*ratio/w},0,${g/w},${(x3-x0+h*x3)*ratio/height},${(y3-y0+h*y3)*ratio/height},0,${h/height},0,0,1,0,${x0*ratio},${y0*ratio},0,1)`;
+}
+
+function TheaterPerspective({ project, backRow }: { project: ReturnType<typeof seatCamera>; backRow: boolean }) {
+  const ids = useId();
+  const points = (vertices: readonly WorldPoint[]) => vertices.map(v => project(v).join(",")).join(" ");
+  const room = (shape: readonly WorldPoint[], fill: string) => <polygon points={points(shape)} fill={fill} />;
+  function wall(direction: number) {
+    const x = direction * 5.55;
+    return <g key={direction}>
+      {room([[x,-.7,0],[x,5.7,0],[x,5.7,5.7],[x,-.7,5.7]], direction > 0 ? "#21141d" : "#251a25")}
+      {[.3, 1.8, 3.3, 4.8].map(z => <g key={z}>
+        {room([[x,.7,z],[x,4.8,z],[x,4.8,z+1.32],[x,.7,z+1.32]], z === 1.8 ? "#4c262e" : "#341e28")}
+        {room([[x,2.2,z+.65],[x,3.17,z+.65],[x,3.17,z+.76],[x,2.2,z+.76]], "#d79d62")}
+      </g>)}
+    </g>;
+  }
+  return <svg className="cinema-stage__pov-room" viewBox="0 0 1000 540" aria-hidden="true" preserveAspectRatio="xMidYMin slice">
+    <defs>
+      <linearGradient id={ids} x2="0" y2="1"><stop stopColor="#170f19" /><stop offset="1" stopColor="#301e25" /></linearGradient>
+      <radialGradient id={ids+"-light"}><stop stopColor="#8d526338" /><stop offset="1" stopColor="#06050b55" /></radialGradient>
+    </defs>
+    <rect width="1000" height="540" fill={`url(#${ids})`} />
+    {room([[-5.55,-.7,0],[-5.55,5.7,0],[5.55,5.7,0],[5.55,-.7,0]], "#38222c")}
+    {room([[-5.55,-.7,0],[5.55,-.7,0],[5.55,-.7,5.7],[-5.55,-.7,5.7]], "#1c121c")}
+    {room([[-1.05,-.7,0],[1.05,-.7,0],[1.05,-.7,5.7],[-1.05,-.7,5.7]], "#4b3030")}
+    {[-1.05,1.05].map(x => <polygon key={x} points={points([[x,-.68,0],[x+.045,-.68,0],[x+.045,-.68,5.7],[x,-.68,5.7]])} fill="#b98254" />)}
+    {[-1,1].map(wall)}
+    <rect width="1000" height="540" fill={`url(#${ids}-light)`} />
+    {backRow && [-2.9,-1.45,0,1.45,2.9].map(x => <polygon key={x} points={points([[x-.56,-.91,6.5],[x-.56,.13,6.5],[x-.43,.28,6.5],[x+.43,.28,6.5],[x+.56,.13,6.5],[x+.56,-.91,6.5]])} fill="#2c1924" stroke="#704143" strokeWidth="2" />)}
+  </svg>;
+}
+
 export function CinemaStage({ capacity, members, viewerId, pendingSeat, onChooseSeat, screen }: CinemaStageProps) {
   const labelId = useId();
   const rows = capacity === 10 ? [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]] : [Array.from({ length: capacity }, (_, index) => index + 1)];
   const occupied = new Map(members.filter(({ seat }) => seat != null).map((member) => [member.seat, member]));
   const viewer = viewerId ? members.find(({ userId }) => userId === viewerId) : undefined;
   const seat = viewer?.seat ?? null;
+  const [mapForSeat, setMapForSeat] = useState<number | null>(null);
+  const [viewWidth, setViewWidth] = useState(0);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const isMap = seat == null || mapForSeat === seat;
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (!element) return;
+    setViewWidth(element.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setViewWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const aisle = ((seat ?? 1) - 1) % rows[0].length;
   const side = seat == null ? 0 : aisle - (rows[0].length - 1) / 2;
+
+  const backRow = seat != null && seat > 5;
+  const project = seatCamera(side, backRow);
 
   return (
     <section
       className="cinema-stage"
       aria-label="Phòng chiếu"
       data-capacity={capacity}
+      data-view={isMap ? "map" : "pov"}
       style={{ "--cinema-side": String(side), "--cinema-row": seat != null && seat > 5 ? 1 : 0 } as CSSProperties}
     >
+      <div className="cinema-stage__viewport" ref={viewportRef}>
+      {!isMap && <TheaterPerspective project={project} backRow={backRow} />}
       <div className="cinema-stage__architecture" aria-hidden="true">
         <div className="cinema-stage__ceiling" />
         <div className="cinema-stage__floor" />
@@ -36,10 +114,17 @@ export function CinemaStage({ capacity, members, viewerId, pendingSeat, onChoose
         <div className="cinema-stage__sconce cinema-stage__sconce--left" />
         <div className="cinema-stage__sconce cinema-stage__sconce--right" />
       </div>
-      <div className="cinema-stage__screen-shell">
+      <div className="cinema-stage__screen-shell" style={!isMap && viewWidth > 0 ? { transform: projectScreen(viewWidth, project) } : undefined}>
         <div className="cinema-stage__screen">{screen}</div>
       </div>
-      <div className="cinema-stage__seating" aria-labelledby={labelId} role="group">
+      </div>
+      {seat != null && <div className="cinema-stage__view-control">
+        <span aria-live="polite">Đang ngồi · {backRow ? "B" : "A"}{aisle + 1}</span>
+        <button type="button" aria-controls={labelId + "-map"} onClick={() => setMapForSeat(isMap ? null : seat)}>
+          {isMap ? "Góc nhìn ghế" : "Sơ đồ ghế"}
+        </button>
+      </div>}
+      <div id={labelId + "-map"} hidden={!isMap} className="cinema-stage__seating" aria-labelledby={labelId} role="group">
         <div className="cinema-stage__seating-title">
           <span id={labelId}>{seat == null ? "Chọn ghế" : "Đổi ghế"}</span>
           <span className="cinema-stage__available">{capacity - occupied.size}/{capacity} ghế trống</span>
@@ -67,7 +152,10 @@ export function CinemaStage({ capacity, members, viewerId, pendingSeat, onChoose
                     aria-disabled={Boolean(member) && !mine || pendingSeat != null}
                     title={`${seatLabel} • ${description}`}
                     onClick={() => {
-                      if (!member && pendingSeat == null) onChooseSeat(seatNumber);
+                      if (pendingSeat == null && (!member || mine)) {
+                        if (mine) setMapForSeat(null);
+                        else onChooseSeat(seatNumber);
+                      }
                     }}
                   >
                     <span className="cinema-stage__chair" aria-hidden="true">
@@ -85,7 +173,7 @@ export function CinemaStage({ capacity, members, viewerId, pendingSeat, onChoose
           );
         })}
       </div>
-      <div className="cinema-stage__legend" aria-label="Chú thích">
+      <div hidden={!isMap} className="cinema-stage__legend" aria-label="Chú thích">
         <span><i aria-hidden="true" /> Trống</span>
         <span><i aria-hidden="true" /> Đã có người</span>
         <span><i aria-hidden="true" /> Ghế của bạn</span>

@@ -60,7 +60,7 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-[1040px] px-6 pb-16 pt-24 lg:px-8">
+      <div className="mx-auto max-w-[1040px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-8">
         <div className="liquid-glass-card rounded-3xl p-10 text-center">
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white/5 text-[var(--text-muted)]">
             <UserRound className="h-8 w-8" />
@@ -110,7 +110,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] px-6 pb-16 pt-24 lg:px-8">
+    <div className="mx-auto max-w-[1040px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-8">
       {/* Cover banner */}
       <div className="relative">
         <MobileBackButton />

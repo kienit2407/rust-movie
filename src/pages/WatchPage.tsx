@@ -13,6 +13,7 @@ import { normalizeEpisodeLabel } from "../utils/format";
 import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
 import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
+import { MobileEpisodeDisclosure } from "../components/MobileEpisodeDisclosure";
 import { EpisodePicker } from "../components/EpisodePicker";
 import { SourcePicker } from "../components/SourcePicker";
 import { CatalogPosterThumbnail } from "../components/CatalogBadges";
@@ -250,7 +251,7 @@ export default function WatchPage() {
         {error ? (
           <div className="px-5 py-24"><ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /></div>
         ) : movie ? <div className="watch-film-enter">
-        <header className="flex min-h-14 items-center gap-2 px-2 sm:px-4 lg:px-0">
+        <header className="flex min-h-14 items-center gap-2 mobile-page-gutter sm:px-4 lg:px-0">
           <Link to={`/phim/${movie.slug}`} replace className="watch-action gap-2 px-2" aria-label="Chi tiết phim"
             onClick={(event) => {
               if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -294,7 +295,7 @@ export default function WatchPage() {
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
               )}
             </div>
-            <section data-motion-group="panel" className="watch-film-meta px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
+            <section data-motion-group="panel" className="watch-film-meta mobile-page-gutter sm:px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                 {currentEpLabel && <Badge variant="info" data-film-badge="episode">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
@@ -312,7 +313,7 @@ export default function WatchPage() {
               </div>
             </section>
           </div>
-          {(showEpisodeControls || showSource || recommendations.length > 0) && <aside className="min-w-0 px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
+          {(showEpisodeControls || showSource || recommendations.length > 0) && <aside className="min-w-0 mobile-page-gutter sm:px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
             {(showEpisodeControls || showSource) && <div data-motion-item className="watch-episode-panel">
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
@@ -325,7 +326,8 @@ export default function WatchPage() {
               {showSource && <SourcePicker names={serverNames} selectedIndex={activeSourceIndex} movieTitle={movie.name}
                 posterUrl={movie.posterUrl || movie.thumbUrl} onSelect={(index) => selectServer(sourceIndexes[index])} />}
 
-              {showEpisodeControls && <>
+              {showEpisodeControls && <MobileEpisodeDisclosure key={movie.slug} enabled={episodes.length > 1}
+                summary={currentEpLabel} total={episodes.length}>
                 {episodes.length > 1 && (
                   <div className="mb-3 grid grid-cols-2 gap-2" aria-label="Đổi tập trong phim">
                     <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx === 0} onClick={() => selectEpisode(epIdx - 1)}>
@@ -337,7 +339,7 @@ export default function WatchPage() {
                   </div>
                 )}
                 <EpisodePicker key={serverIdx} episodes={episodeNames} activeIndex={epIdx} onSelect={selectEpisode} />
-              </>}
+              </MobileEpisodeDisclosure>}
             </div>}
 
             {recommendations.length > 0 && <section className="mt-6">
@@ -359,7 +361,7 @@ export default function WatchPage() {
             </section>}
           </aside>}
 
-          <div className="min-w-0 px-4 pb-16 pt-5 lg:px-0">
+          <div className="min-w-0 mobile-page-gutter sm:px-4 pb-16 pt-5 lg:px-0">
             <CommentsSection movieSlug={movie.slug} />
           </div>
         </div>

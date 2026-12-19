@@ -1,3 +1,4 @@
+import { Button } from "../reui/watch-primitives";
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import { PlayIcon, SpeakerHighIcon, SpeakerSlashIcon } from "@phosphor-icons/react";
@@ -92,15 +93,15 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
     {wantsMedia ? <>
       <video ref={video} playsInline muted={muted} preload="auto" poster={validPartyMedia(poster) ? poster : undefined}
         aria-label={`Màn chiếu: ${room.movieTitle}`} />
-      {!problem && !autoplayBlocked && <button type="button" className="party-sound" aria-label={muted ? "Bật tiếng" : "Tắt tiếng"}
-        onClick={() => setMuted((value) => !value)}>{muted ? <SpeakerSlashIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}</button>}
+      {!problem && !autoplayBlocked && <Button type="button" className="party-sound" aria-label={muted ? "Bật tiếng" : "Tắt tiếng"}
+        onClick={() => setMuted((value) => !value)}>{muted ? <SpeakerSlashIcon size={18} aria-hidden /> : <SpeakerHighIcon size={18} aria-hidden />}</Button>}
       {(problem || autoplayBlocked) && <div className="party-screen-cover">
         <p>{problem || "Trình duyệt cần anh bấm để phát phim."}</p>
-        <button type="button" onClick={() => {
+        <Button type="button" onClick={() => {
           if (problem) { setProblem(""); setAutoplayBlocked(false); setMediaAttempt((n) => n + 1); return; }
           setAutoplayBlocked(false);
           void video.current?.play().catch(() => setAutoplayBlocked(true));
-        }}>{problem ? "Kết nối lại" : "Phát phim"}</button>
+        }}>{problem ? "Kết nối lại" : "Phát phim"}</Button>
       </div>}
     </> : <>
       {validPartyMedia(poster) && <img src={poster} alt="" aria-hidden className="party-screen-art" />}
@@ -109,13 +110,13 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
         <strong>{room.movieTitle}</strong>
         {!started ? <>
           <time dateTime={room.startsAt} aria-label="Còn lại trước giờ chiếu">{formatPartyCountdown(start - now)}</time>
-          {sourceStatus === "ready" && validPartyMedia(source) && <button type="button" aria-pressed={entered}
+          {sourceStatus === "ready" && validPartyMedia(source) && <Button type="button" aria-pressed={entered}
             onClick={() => setEntered((value) => !value)}>
             <PlayIcon size={16} weight={entered ? "fill" : "regular"} aria-hidden />
             {entered ? "Đã sẵn sàng · tự phát khi tới giờ" : "Sẵn sàng xem"}
-          </button>}
+          </Button>}
         </> : sourceStatus === "ready" && validPartyMedia(source)
-            ? <button type="button" onClick={() => { setEntered(true); setProblem(""); }}><PlayIcon size={17} weight="fill" aria-hidden /> Vào màn chiếu</button>
+            ? <Button type="button" onClick={() => { setEntered(true); setProblem(""); }}><PlayIcon size={17} weight="fill" aria-hidden /> Vào màn chiếu</Button>
             : <p>{sourceStatus === "loading" ? "Đang kết nối nguồn phát…" : "Nguồn phim của suất chiếu không còn khả dụng."}</p>}
       </div>
     </>}

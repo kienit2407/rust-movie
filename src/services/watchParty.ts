@@ -29,6 +29,7 @@ const errorMessages: Record<string, string> = {
   watch_party_not_host: "Chỉ chủ phòng mới có thể điều khiển suất chiếu.",
   watch_party_chat_rate: "Anh đang gửi hơi nhanh. Chờ một nhịp rồi thử lại nhé.",
   watch_party_not_started: "Chưa đến giờ chiếu.",
+  watch_party_already_started: "Suất chiếu đã bắt đầu. Không thể đổi phim.",
   watch_party_invalid_time: "Chọn giờ chiếu trong bảy ngày tới.",
   watch_party_room_limit: "Anh đã đạt giới hạn tạo phòng. Thử lại sau nhé.",
   watch_party_auth_required: "Phiên đăng nhập đã hết. Đăng nhập lại để vào rạp.",
@@ -82,6 +83,13 @@ export const choosePartySeat = (code: string, seat: number) => read("watch_party
 export const sendPartyChat = (code: string, body: string) => read("watch_party_send", { p_code: code, p_body: body });
 export const setPartyPlayback = (code: string, playing: boolean, positionSeconds: number) =>
   read("watch_party_playback", { p_code: code, p_playing: playing, p_position_seconds: positionSeconds });
+export const changePartyMedia = (code: string, input: { movieSlug: string; movieTitle: string; episodeSlug: string; sourceKey: string }) =>
+  read("watch_party_media", { p_code: code, p_movie_slug: input.movieSlug, p_movie_title: input.movieTitle,
+    p_episode_slug: input.episodeSlug, p_source_key: input.sourceKey });
+export const changePartyEpisode = (code: string, episodeSlug: string, sourceKey: string) =>
+  read("watch_party_episode", { p_code: code, p_episode_slug: episodeSlug, p_source_key: sourceKey });
+export const startParty = (code: string) => read("watch_party_start", { p_code: code });
+export const pulseParty = (code: string, signal?: AbortSignal) => call<void>("watch_party_heartbeat", { p_code: code }, signal);
 export const leaveParty = (code: string) => call<void>("watch_party_leave", { p_code: code });
 
 export function watchPartyChanges(code: string, refresh: () => void, ready: (healthy: boolean) => void) {

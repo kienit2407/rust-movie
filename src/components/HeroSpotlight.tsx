@@ -175,7 +175,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       />
 
       {/* Content */}
-      <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-start px-5 pb-24 pt-24 sm:px-8 lg:items-center lg:px-10 lg:pb-16">
+      <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1680px] items-end justify-start mobile-page-gutter pb-24 pt-24 sm:px-8 lg:items-center lg:px-10 lg:pb-16">
         <motion.div
           key={movie.slug}
           className="w-full max-w-[620px]"

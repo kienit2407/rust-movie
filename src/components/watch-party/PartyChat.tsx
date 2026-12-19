@@ -1,5 +1,6 @@
+import { Button } from "../reui/watch-primitives";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { CaretDownIcon, ChatCircleTextIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
+import { ChatCircleTextIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import "../../styles/watch-party-chat.css";
 
 type PartyChatMessage = {
@@ -11,32 +12,43 @@ type PartyChatMessage = {
 };
 
 const limit = 240;
-const quickMessages = [
-  { label: "Sẵn sàng!", body: "Sẵn sàng!" },
-  { label: "Hay quá!", body: "Cảnh này hay quá!" },
-  { label: "Không spoil", body: "Không spoil nha." },
-];
+const timeFormat = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const nicknameColors = ["#ffc384", "#a6ecdc", "#e4baff", "#c3d7ff", "#ffc0d3"];
+
+function nicknameColor(id: string) {
+  let index = 0;
+  for (const letter of id) index = (index * 31 + letter.charCodeAt(0)) >>> 0;
+  return nicknameColors[index % nicknameColors.length];
+}
 
 export function PartyChat({ messages, viewerId, onSend }: {
   messages: readonly PartyChatMessage[];
   viewerId?: string;
   onSend: (body: string) => Promise<void>;
 }) {
-  const heading = useId();
-  const log = useId();
+  const logId = useId();
+  const formId = useId();
+  const errorId = useId();
   const list = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const following = useRef(true);
   const sending = useRef(false);
   const latestId = messages.at(-1)?.id;
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [pausedAt, setPausedAt] = useState<string>();
+  const composerVisible = !!viewerId && open;
 
-  // Match only the newest ID so polling an unchanged list does not move the scroll position.
   useLayoutEffect(() => {
     if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [latestId]);
+
+  useLayoutEffect(() => {
+    if (composerVisible) input.current?.focus({ preventScroll: true });
+  }, [composerVisible]);
 
   function markScroll() {
     const node = list.current;
@@ -51,15 +63,21 @@ export function PartyChat({ messages, viewerId, onSend }: {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }
 
-  async function send(raw: string, fromDraft: boolean) {
-    const body = raw.trim();
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = draft.trim();
     if (!viewerId || !body || body.length > limit || sending.current) return;
     sending.current = true;
     setPending(true);
     setError("");
     try {
       await onSend(body);
-      if (fromDraft) setDraft((value) => value === raw ? "" : value);
+      setDraft((value) => value === draft ? "" : value);
       resume();
     } catch {
       setError("Chưa gửi được tin. Thử lại nhé.");
@@ -69,73 +87,74 @@ export function PartyChat({ messages, viewerId, onSend }: {
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void send(draft, true);
-  }
-
-  const hasUnread = pausedAt !== undefined && pausedAt !== latestId;
   return (
-    <section className="party-chat" aria-labelledby={heading}>
-      <div className="party-chat__top">
-        <h2 id={heading}><ChatCircleTextIcon size={17} weight="duotone" aria-hidden /> Chat nhanh</h2>
-        {hasUnread && <button
-          type="button"
-          className="party-chat__resume"
-          onClick={resume}
-          aria-controls={log}
-        >
-          Tin mới <CaretDownIcon size={12} weight="bold" aria-hidden />
-        </button>}
-      </div>
-
+    <section className="party-chat" aria-label="Chat trong rạp">
       <div
         className="party-chat__log"
         ref={list}
-        id={log}
+        id={logId}
         role="log"
-        aria-labelledby={heading}
+        aria-label="Tin nhắn trong rạp"
         aria-relevant="additions"
         tabIndex={messages.length ? 0 : undefined}
         onScroll={markScroll}
       >
-        {messages.length ? <ol className="party-chat__lines">
+        {messages.length > 0 && <ol className="party-chat__lines">
           {messages.map((message) => {
-            const own = message.userId === viewerId;
-            const name = message.name.trim() || "Khán giả";
-            return <li key={message.id} data-own={own || undefined}>
-              <span className="party-chat__cue" aria-hidden="true" />
-              <p><strong>{own ? "Bạn" : name}</strong><span>{message.body}</span></p>
+            const date = new Date(message.createdAt);
+            const valid = !Number.isNaN(date.getTime());
+            return <li key={message.id}>
+              {valid && <time dateTime={message.createdAt}>{timeFormat.format(date)}</time>}
+              <strong style={{ color: nicknameColor(message.userId) }}>{message.name.trim() || "Khán giả"}:</strong>{" "}
+              <span>{message.body}</span>
             </li>;
           })}
-        </ol> : <p className="party-chat__empty">Chưa có tin nhắn.</p>}
+        </ol>}
       </div>
-
-      {viewerId ? <>
-        <div className="party-chat__quick" role="group" aria-label="Tin nhắn có sẵn">
-          {quickMessages.map(({ label, body }) =>
-            <button type="button" key={label} disabled={pending} onClick={() => void send(body, false)}>{label}</button>)}
-        </div>
-        <form className="party-chat__composer" onSubmit={submit}>
-          <input
-            aria-label="Viết tin nhắn"
-            spellCheck={false}
-            autoComplete="off"
-            enterKeyHint="send"
-            maxLength={limit}
-            placeholder="Nói nhỏ trong rạp…"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              if (error) setError("");
-            }}
-          />
-          <button type="submit" disabled={pending || !draft.trim()} aria-label={pending ? "Đang gửi" : "Gửi tin nhắn"}>
-            <PaperPlaneTiltIcon size={17} weight="fill" aria-hidden />
-          </button>
-        </form>
-        {error && <p className="party-chat__error" role="alert">{error}</p>}
-      </> : <p className="party-chat__locked">Vào phòng để nhắn tin.</p>}
+      <div className="party-chat__actions">
+        {!!viewerId && <Button
+          ref={trigger}
+          type="button"
+          className="party-chat__toggle"
+          aria-label={composerVisible ? "Đóng ô chat" : "Mở ô chat"}
+          aria-expanded={composerVisible}
+          aria-controls={composerVisible ? formId : undefined}
+          onClick={composerVisible ? close : () => setOpen(true)}
+        ><ChatCircleTextIcon size={21} weight="duotone" aria-hidden /></Button>}
+        {pausedAt !== undefined && pausedAt !== latestId && <Button
+          type="button" className="party-chat__resume" aria-controls={logId} onClick={resume}
+        >Tin mới ↓</Button>}
+      </div>
+      {composerVisible && <form
+        id={formId}
+        className="party-chat__composer"
+        onSubmit={(event) => void submit(event)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
+      >
+        <input
+          ref={input}
+          aria-label="Viết tin nhắn"
+          aria-describedby={error ? errorId : undefined}
+          autoComplete="off"
+          enterKeyHint="send"
+          maxLength={limit}
+          placeholder="Nhắn gì đó…"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            if (error) setError("");
+          }}
+        />
+        <Button type="submit" disabled={pending || !draft.trim()} aria-label={pending ? "Đang gửi" : "Gửi tin nhắn"}>
+          <PaperPlaneTiltIcon size={17} weight="fill" aria-hidden />
+        </Button>
+        {error && <p className="party-chat__error" id={errorId} role="alert">{error}</p>}
+      </form>}
     </section>
   );
 }

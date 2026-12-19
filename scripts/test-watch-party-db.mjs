@@ -30,6 +30,10 @@ try {
 
   const migration = new URL("../supabase/migrations/20261219120000_watch_parties.sql", import.meta.url);
   await db.exec(await readFile(migration, "utf8"));
+  const mediaMigration = new URL("../supabase/migrations/20261219120100_watch_party_media.sql", import.meta.url);
+  await db.exec(await readFile(mediaMigration, "utf8"));
+  const presenceMigration = new URL("../supabase/migrations/20261219120200_watch_party_showtime_presence.sql", import.meta.url);
+  await db.exec(await readFile(presenceMigration, "utf8"));
   for (const id of synthetic) await db.query("insert into auth.users values ($1)", [id]);
   await db.query("insert into public.profiles values ($1,'Chủ phòng'),($2,'Khách mời')", [host,guest]);
 
@@ -108,10 +112,39 @@ try {
   const revAfter = (await as(host,tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[code]))).rows[0].revision;
   equal(BigInt(revAfter) > BigInt(revBefore), true);
 
+  const changeMedia = (id, slug = "sky-cinema", title = " Phim mới ", episode = " index-1 ", source = " 0 ") =>
+    rpc(id, "media", code, slug, title, episode, source);
+  const getRevision = async () => BigInt((await as(host, tx =>
+    tx.query("select revision from public.watch_party_rooms where code = $1", [code]))).rows[0].revision);
+  await rejects(changeMedia(null), /permission denied/);
+  await rejects(changeMedia(outsider), /watch_party_not_member/);
+  await rejects(changeMedia(guest), /watch_party_not_host/);
+  await rejects(changeMedia(host, "https://example.test/video"), /watch_party_invalid_movie/);
+  await rejects(changeMedia(host, "sky-cinema", "", "index-1"), /watch_party_invalid_movie/);
+  await rejects(changeMedia(host, "sky-cinema", "Phim mới", "\nindex-1"), /watch_party_invalid_movie/);
+  await rejects(changeMedia(host, "sky-cinema", "Phim mới", "index-1", null), /watch_party_invalid_movie/);
+  equal(await getRevision(), BigInt(revAfter));
+  const previousMedia = snapshot;
+  snapshot = await changeMedia(host);
+  equal([snapshot.movieSlug,snapshot.movieTitle,snapshot.episodeSlug,snapshot.sourceKey],
+    ["sky-cinema","Phim mới","index-1","0"]);
+  equal([snapshot.code,snapshot.hostId,snapshot.capacity,snapshot.startsAt],
+    [previousMedia.code,previousMedia.hostId,previousMedia.capacity,previousMedia.startsAt]);
+  equal(snapshot.members, previousMedia.members);
+  equal(snapshot.messages, previousMedia.messages);
+  equal(snapshot.playback, previousMedia.playback);
+  equal((await rpc(guest, "snapshot", code)).movieSlug, "sky-cinema");
+  equal(await getRevision(), BigInt(revAfter) + 1n);
+  await changeMedia(host);
+  equal(await getRevision(), BigInt(revAfter) + 1n);
+
   // Simulate reaching showtime in the fixture without waiting two minutes.
   await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '20 seconds' where code = $1", [code]);
   snapshot = await rpc(guest, "snapshot", code);
   equal(snapshot.playback, { playing: true, positionSeconds: 0, updatedAt: snapshot.startsAt });
+  await rejects(changeMedia(host, "another-movie"), /watch_party_already_started/);
+  equal((await rpc(guest, "snapshot", code)).movieSlug, "sky-cinema");
+  equal(await getRevision(), BigInt(revAfter) + 1n);
   await rejects(rpc(guest, "playback", code, false, 700), /watch_party_not_host/);
   await rejects(rpc(host, "playback", code, false, -1), /watch_party_invalid_position/);
   await rejects(rpc(host, "playback", code, true, "NaN"), /watch_party_invalid_position/);
@@ -152,6 +185,65 @@ try {
   equal((await rpc(synthetic[9], "seat", room10, 10)).members.length, 10);
   await rejects(rpc(synthetic[10], "join", room10), /watch_party_full/);
   await rejects(rpc(host, "seat", room10, 11), /watch_party_invalid_seat/);
+
+  // Scheduled episode selection and start-now on a different, occupied room.
+  const waiting = await rpc(host, "snapshot", room3);
+  await rejects(rpc(guest, "start", room3), /watch_party_not_host/);
+  await rejects(rpc(guest, "episode", room3, "index-2", "0"), /watch_party_not_host/);
+  await rejects(rpc(host, "episode", room3, "", "0"), /watch_party_invalid_movie/);
+  const scheduledEp = await rpc(host, "episode", room3, "index-2", "0");
+  equal([scheduledEp.movieSlug, scheduledEp.episodeSlug, scheduledEp.sourceKey], [waiting.movieSlug,"index-2","0"]);
+  equal(scheduledEp.startsAt, waiting.startsAt);
+  equal(scheduledEp.playback, waiting.playback);
+  const beforeStart = await rpc(guest, "send", room3, "Chiếu đi");
+  const started = await rpc(host, "start", room3);
+  equal([started.code, started.members, started.messages], [beforeStart.code, beforeStart.members, beforeStart.messages]);
+  equal(started.playback, { playing: true, positionSeconds: 0, updatedAt: started.startsAt });
+  equal(Date.parse(started.startsAt) < Date.parse(waiting.startsAt), true);
+  equal((await rpc(host, "start", room3)).playback, started.playback);
+  equal((await db.query("select expires_at - starts_at = interval '12 hours' as bounded from public.watch_party_rooms where code = $1",[room3])).rows[0].bounded, true);
+  await rpc(host, "playback", room3, false, 101);
+  const pausedEp = await rpc(host, "episode", room3, "index-3", "0");
+  equal([pausedEp.movieSlug, pausedEp.episodeSlug, pausedEp.playback.playing, pausedEp.playback.positionSeconds],
+    [waiting.movieSlug, "index-3", false, 0]);
+  equal(Date.parse(pausedEp.playback.updatedAt) >= Date.parse(started.playback.updatedAt), true);
+  await rpc(host, "playback", room3, true, 42);
+  const playingEp = await rpc(host, "episode", room3, "index-4", "1");
+  equal([playingEp.playback.playing, playingEp.playback.positionSeconds], [true,0]);
+  equal((await rpc(guest, "snapshot", room3)).episodeSlug, "index-4");
+  await rejects(rpc(outsider, "heartbeat", room3), /watch_party_not_member/);
+  await rejects(rpc(null, "heartbeat", room3), /permission denied/);
+  await rejects(as(guest, tx=>tx.query("select watch_party_private.prune_idle()")), /permission denied/);
+
+  // All stale rooms have members in the DB. A live heartbeat protects only the
+  // room it occurs in; an empty future screening and new screening get grace.
+  const idle = await create(guest);
+  const fresh = await create(third);
+  const futureWithoutHeartbeat = await create(third);
+  const staleClosed = await create(third);
+  const expired = await create(third);
+  await rpc(guest, "send", idle, "Old chat");
+  await rpc(third, "send", expired, "Expired chat");
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '6 minutes' where code in ($1,$2)", [room3,idle]);
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '60 seconds' where code = $1", [fresh]);
+  await db.query("update public.watch_party_rooms set starts_at = clock_timestamp() - interval '1 day', expires_at = clock_timestamp() - interval '12 hours' where code = $1", [expired]);
+  await rpc(third, "leave", staleClosed);
+  await db.query("update public.watch_party_rooms set closed_at = clock_timestamp() - interval '6 minutes' where code = $1",[staleClosed]);
+  await db.query("update public.watch_party_members set last_seen_at = clock_timestamp() - interval '6 minutes' where room_code in ($1,$2,$3,$4)", [room3,idle,fresh,futureWithoutHeartbeat]);
+  await db.query("update watch_party_private.maintenance set next_run_at = '-infinity'");
+  const revisionBeforeHeartbeat = (await as(host, tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[room3]))).rows[0].revision;
+  await rpc(host, "heartbeat", room3);
+  equal((await as(host, tx=>tx.query("select revision from public.watch_party_rooms where code = $1",[room3]))).rows[0].revision, revisionBeforeHeartbeat);
+  equal((await db.query("select last_seen_at > clock_timestamp() - interval '5 seconds' as present from public.watch_party_members where room_code = $1 and user_id = $2", [room3,host])).rows[0].present, true);
+  for (const preserved of [room3, fresh, futureWithoutHeartbeat]) {
+    equal((await db.query("select code from public.watch_party_rooms where code = $1", [preserved])).rows, [{ code: preserved }]);
+  }
+  for (const pruned of [idle, staleClosed, expired]) {
+    for (const table of ["rooms", "members", "messages"]) {
+      equal((await db.query("select * from public.watch_party_" + table + " where " + (table === "rooms" ? "code" : "room_code") + " = $1", [pruned])).rows, []);
+    }
+  }
+  equal((await db.query("select next_run_at > clock_timestamp() as throttled from watch_party_private.maintenance")).rows[0].throttled, true);
 
   for (let i = 0; i < 12; i++) {
     const limited = await create(outsider, 2);

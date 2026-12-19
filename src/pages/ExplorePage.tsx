@@ -157,7 +157,7 @@ export default function ExplorePage() {
   const heading = resolvePageTitle(filterType, slug, apiTitle, genres, countries);
 
   return (
-    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
+    <div className="mx-auto max-w-[1680px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-10">
       <header data-motion-item className="relative z-30 mb-8 rounded-3xl p-6">
         <div className="liquid-glass-card pointer-events-none absolute inset-0 rounded-3xl" aria-hidden="true" />
         <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">

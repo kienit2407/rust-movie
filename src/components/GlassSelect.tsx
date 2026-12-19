@@ -15,6 +15,8 @@ export interface GlassSelectProps {
   ariaLabel?: string;
   onChange: (value: string) => void;
   className?: string;
+  disabled?: boolean;
+  portalContainer?: HTMLElement | null;
 }
 
 function SelectMotionList({ ref, ...props }: HTMLMotionProps<"ul"> & { ref: React.Ref<HTMLUListElement> }) {
@@ -41,6 +43,8 @@ export function GlassSelect({
   ariaLabel,
   onChange,
   className = "",
+  disabled = false,
+  portalContainer,
 }: GlassSelectProps) {
   const [open, setOpen] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -153,6 +157,7 @@ export function GlassSelect({
       <button
         ref={buttonRef}
         type="button"
+        disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -234,7 +239,7 @@ export function GlassSelect({
             </SelectMotionList>
           )}
         </AnimatePresence>,
-        document.body,
+        portalContainer ?? document.body,
       )}
     </div>
   );

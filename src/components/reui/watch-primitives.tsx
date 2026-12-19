@@ -35,3 +35,9 @@ const badgeVariants = cva(
 export function Badge({ className, variant, size, radius, ...props }: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return <span data-slot="badge" className={badgeVariants({ variant, size, radius, className })} {...props} />;
 }
+
+
+// A field group may provide the visible focus ring instead of drawing two rings.
+export function Input({ className = "", type = "text", ...props }: ComponentProps<"input">) {
+  return <input type={type} data-slot="input" className={`min-w-0 font-inherit text-base ${className}`} {...props} />;
+}

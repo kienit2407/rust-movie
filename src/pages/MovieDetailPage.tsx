@@ -15,6 +15,7 @@ import {
 } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
+import { MobileEpisodeDisclosure } from "../components/MobileEpisodeDisclosure";
 import CommentsSection from "../components/CommentsSection";
 import { CatalogBadges } from "../components/CatalogBadges";
 import { Button } from "../components/reui/watch-primitives";
@@ -233,7 +234,7 @@ export default function MovieDetailPage() {
       </div>
 
       {/* 2-column info block overlapping the backdrop — borderless */}
-      <div className="relative z-10 mx-auto -mt-36 max-w-[1280px] px-5 sm:px-6 lg:-mt-44 lg:px-10">
+      <div className="relative z-10 mx-auto -mt-36 max-w-[1280px] mobile-page-gutter sm:px-6 lg:-mt-44 lg:px-10">
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
           {/* Left: poster + title + meta + actions + synopsis */}
           <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
@@ -433,10 +434,13 @@ export default function MovieDetailPage() {
                   }} />
 
 
+                <MobileEpisodeDisclosure key={movie.slug} enabled={!standalone && episodes.length > 1}
+                  summary={watchedUpTo >= 0 && savedServer === serverIdx ? episodes[watchedUpTo]?.name : undefined}
+                  total={episodes.length} listClassName="space-y-5">
                 {!standalone && (episodes.length > 24 || groupCount > 1) && (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {groupCount > 1 && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {Array.from({ length: groupCount }, (_, g) => (
                           <button
                             key={g}
@@ -502,6 +506,7 @@ export default function MovieDetailPage() {
                     })}
                   </div>
                 ))}
+                </MobileEpisodeDisclosure>
               </div>
             )}
 

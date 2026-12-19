@@ -135,7 +135,7 @@ export default function HomePage() {
     <div className="pb-16">
       <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading} />
 
-      <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 px-4 sm:space-y-12 sm:px-6 lg:px-10">
+      <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 mobile-page-gutter sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}
         <nav
           data-motion-group aria-label="Danh mục nhanh"

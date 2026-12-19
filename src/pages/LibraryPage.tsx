@@ -58,7 +58,7 @@ export default function LibraryPage() {
   });
 
   return (
-    <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
+    <div className="mx-auto max-w-[1680px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-10">
       <header data-motion-item className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileBackButton />

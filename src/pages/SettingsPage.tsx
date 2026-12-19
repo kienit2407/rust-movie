@@ -134,7 +134,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div data-motion-group="panel" className="mx-auto max-w-[980px] space-y-6 px-4 pb-20 sm:px-6 sm:pb-16 pt-24 lg:px-8">
+    <div data-motion-group="panel" className="mx-auto max-w-[980px] space-y-6 mobile-page-gutter pb-20 sm:px-6 sm:pb-16 pt-24 lg:px-8">
       <div className="flex items-center gap-3">
         <MobileBackButton />
         <div>

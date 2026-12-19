@@ -91,7 +91,7 @@ export default function NotificationsPage() {
   const showCommentsEmpty = !user || !isSupabaseConfigured;
 
   return (
-    <div className="mx-auto max-w-[960px] px-6 pb-16 pt-24 lg:px-8">
+    <div className="mx-auto max-w-[960px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-8">
       <div data-motion-item className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileBackButton />

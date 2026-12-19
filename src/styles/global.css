@@ -483,3 +483,10 @@ button:active,
   [data-detail-actions] > button.rounded-full { width: 44px; }
   [data-detail-actions] > button:not(.rounded-full) { padding-inline: 16px; }
 }
+
+@media (width < 40rem) {
+  .mobile-page-gutter {
+    padding-inline-start: max(1rem, env(safe-area-inset-left));
+    padding-inline-end: max(1rem, env(safe-area-inset-right));
+  }
+}
