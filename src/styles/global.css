@@ -13,9 +13,20 @@ body,
   color: var(--text-primary);
   font-family: var(--font-sans);
   overflow: hidden;
-  overscroll-behavior: none;
+  overscroll-behavior: auto none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Preserve the browser's native horizontal history navigation on the page.
+   Only explicit horizontal controls and the native WebView fallback contain it. */
+html.mac-webview-history,
+html.mac-webview-history body,
+html.mac-webview-history #root {
+  overscroll-behavior-x: none;
+}
+.rail-scroll, [data-ep-strip], .hide-scrollbar, [data-theater], [role="dialog"] {
+  overscroll-behavior-x: contain;
 }
 
 /* Only #app-scroll-container scrolls; every other surface is chrome. */
@@ -464,4 +475,10 @@ button:active,
     overscroll-behavior: contain;
   }
   @media (prefers-reduced-motion: reduce) { .watch-button { transition: none; } }
+}
+
+@layer base {
+  :where(a[href], button:not(:disabled):not([aria-disabled="true"]), summary) {
+    cursor: pointer;
+  }
 }

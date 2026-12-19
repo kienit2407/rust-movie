@@ -6,6 +6,7 @@ import {
   Play,
   Share2,
 } from "lucide-react";
+import { ArrowLeftIcon, HouseIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import {
   getMovieDetail,
@@ -15,23 +16,27 @@ import {
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CommentsSection from "../components/CommentsSection";
-import { MobileBackButton } from "../components/MobileBackButton";
+import { CatalogBadges } from "../components/CatalogBadges";
+import { Button } from "../components/reui/watch-primitives";
 import { MovieCardPortrait } from "../components/MovieCards";
 import { DetailPageSkeleton } from "../components/Skeletons";
-import { AudioBadge, ErrorState } from "../components/StateViews";
-import { detectAudioBadge, extractYoutubeId } from "../utils/format";
+import { ErrorState } from "../components/StateViews";
+import { SourcePicker } from "../components/SourcePicker";
+import { extractYoutubeId } from "../utils/format";
 
 type DetailTab = "episodes" | "comments" | "cast" | "recommendations" | "trailer";
 
+const fullLabel = (label: string | undefined) => /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(label?.trim() ?? "");
+
 /** Dot-separated metadata line: "★ 8.1 • 2026 • FHD • 48 tập • 1 giờ/tập". */
-function DetailMetaLine({ movie }: { movie: MovieDetail }) {
+function DetailMetaLine({ movie, standalone }: { movie: MovieDetail; standalone: boolean }) {
   const parts: string[] = [];
   if (typeof movie.tmdbRating === "number" && movie.tmdbRating > 0) {
     parts.push(`★ ${movie.tmdbRating.toFixed(1)}`);
   }
   if (movie.year != null) parts.push(String(movie.year));
   if (movie.quality) parts.push(movie.quality.toUpperCase());
-  if (movie.episodeCurrent) {
+  if (!standalone && movie.episodeCurrent) {
     parts.push(
       movie.episodeTotal
         ? `${movie.episodeCurrent}/${movie.episodeTotal} tập`
@@ -62,7 +67,7 @@ export default function MovieDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>("episodes");
-  const [serverIdx, setServerIdx] = useState(0);
+  const [serverChoice, setServerChoice] = useState<number | null>(null);
   const [epQuery, setEpQuery] = useState("");
   const [epGroup, setEpGroup] = useState(0);
 
@@ -70,7 +75,7 @@ export default function MovieDetailPage() {
     setLoading(true);
     setError(null);
     setTab("episodes");
-    setServerIdx(0);
+    setServerChoice(null);
     setEpQuery("");
     setEpGroup(0);
     try {
@@ -101,24 +106,36 @@ export default function MovieDetailPage() {
   }, [load]);
 
   const servers = movie?.episodes ?? [];
+  const playableSources = servers.flatMap((server, index) => server.serverData.length > 0 ? [index] : []);
+  const movieType = movie?.movieType.trim().toLowerCase();
+  const standalone = playableSources.length > 0 && playableSources.every((i) => servers[i].serverData.length === 1) && (
+    movieType === "single" || (movieType !== "series" && (
+      fullLabel(movie?.episodeCurrent) || playableSources.every((i) => fullLabel(servers[i].serverData[0].name))
+    ))
+  );
+  // SourcePicker shows only playable alternatives for a standalone film, but
+  // keeps the original API index for the Watch URL.
+  const sourceIndexes = standalone ? playableSources : servers.map((_, index) => index);
+  const resume = movie ? getProgressForMovie(movie.slug) : null;
+  const savedServer = resume?.lastServerIndex ?? -1;
+  const defaultServer = standalone && sourceIndexes.includes(savedServer) ? savedServer : sourceIndexes[0] ?? 0;
+  const serverIdx = serverChoice ?? defaultServer;
   const activeServer = servers[serverIdx] ?? null;
   const episodes = useMemo(() => activeServer?.serverData ?? [], [activeServer]);
-  const resume = movie ? getProgressForMovie(movie.slug) : null;
   const ytId = movie ? extractYoutubeId(movie.trailerUrl) : null;
 
   // Episode grouping for long series (50 per block) + quick search.
   const EP_GROUP_SIZE = 50;
   const groupCount = Math.max(1, Math.ceil(episodes.length / EP_GROUP_SIZE));
   const groupedEpisodes = useMemo(() => {
-    if (groupCount <= 1) return episodes;
-    const start = epGroup * EP_GROUP_SIZE;
-    return episodes.slice(start, start + EP_GROUP_SIZE);
+    const start = groupCount <= 1 ? 0 : epGroup * EP_GROUP_SIZE;
+    return episodes.slice(start, start + EP_GROUP_SIZE)
+      .map((episode, offset) => ({ episode, index: start + offset }));
   }, [episodes, epGroup, groupCount]);
 
   const filteredEpisodes = useMemo(() => {
-    if (!epQuery.trim()) return groupedEpisodes;
     const q = epQuery.trim().toLowerCase();
-    return groupedEpisodes.filter((ep) => ep.name.toLowerCase().includes(q));
+    return q ? groupedEpisodes.filter(({ episode }) => episode.name.toLowerCase().includes(q)) : groupedEpisodes;
   }, [groupedEpisodes, epQuery]);
 
   if (loading) {
@@ -145,8 +162,18 @@ export default function MovieDetailPage() {
   if (ytId) tabs.push({ id: "trailer", label: "Trailer" });
 
   const backdropSrc = movie.thumbUrl || movie.posterUrl;
+  const posterFormats = [movie.lang, ...playableSources.map((index) => servers[index].serverName)].filter(Boolean).join(" · ");
+  const routerIndex = typeof window === "undefined" ? undefined : window.history.state?.idx;
+  const canGoBack = Number.isInteger(routerIndex) && routerIndex > 0;
+  const backLabel = canGoBack ? "Quay lại" : "Về trang chủ";
   const favorited = isFavorite(movie.slug);
   const watchedUpTo = resume?.lastEpisodeIndex ?? -1;
+  const canResumeStandalone = standalone && savedServer === serverIdx && resume?.lastEpisodeIndex === 0 && resume.positionMs > 0;
+  const watchPath = `/xem-phim/${movie.slug}`;
+  const watchTarget = standalone
+    // No explicit episode for same-source resume: Watch restores its timestamp.
+    ? `${watchPath}?server=${serverIdx}${canResumeStandalone ? "" : "&ep=0"}`
+    : watchPath;
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -175,8 +202,17 @@ export default function MovieDetailPage() {
               "linear-gradient(180deg, rgba(10,10,12,0.55) 0%, rgba(10,10,12,0.15) 30%, rgba(10,10,12,0.78) 74%, #0a0a0c 100%), linear-gradient(90deg, rgba(10,10,12,0.85) 0%, rgba(10,10,12,0.35) 50%, rgba(10,10,12,0.1) 100%)",
           }}
         />
-        <div className="absolute left-4 top-4 z-10 sm:left-6 sm:top-5">
-          <MobileBackButton />
+        {/* Keep this inside the cover, below the fixed 64px navigation hit area. */}
+        <div className="absolute left-4 top-[4.75rem] z-10 sm:left-6 lg:left-8">
+          <Button data-detail-back aria-label={`${backLabel} từ chi tiết phim`} title={backLabel}
+            className="gap-2 rounded-full border border-white/25 bg-black/70 px-3 text-white backdrop-blur-md hover:bg-black/90 focus-visible:outline-white"
+            onClick={() => {
+              if (canGoBack) navigate(-1);
+              else navigate("/", { replace: true });
+            }}>
+            {canGoBack ? <ArrowLeftIcon size={17} aria-hidden /> : <HouseIcon size={17} aria-hidden />}
+            {backLabel}
+          </Button>
         </div>
       </div>
 
@@ -185,11 +221,10 @@ export default function MovieDetailPage() {
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
           {/* Left: poster + title + meta + actions + synopsis */}
           <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
-            <img
-              src={movie.posterUrl}
-              alt={movie.name}
-              className="mx-auto aspect-[2/3] w-40 shrink-0 rounded-xl object-cover shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]"
-            />
+            <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-detail-poster>
+              <img src={movie.posterUrl || movie.thumbUrl} alt={movie.name} className="h-full w-full object-cover" />
+              <CatalogBadges lang={posterFormats} movieType={movie.movieType} layout="poster" />
+            </div>
 
             <div className="min-w-0 flex-1">
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white lg:text-[42px] lg:leading-[1.08]">
@@ -199,24 +234,19 @@ export default function MovieDetailPage() {
                 <p className="mt-1.5 text-sm font-medium text-white/55">{movie.originName}</p>
               )}
 
-              <DetailMetaLine movie={movie} />
-
-              {/* Audio badges (deduped) */}
-              <div className="mt-3">
-                <AudioBadge lang={movie.lang} />
-              </div>
+              <DetailMetaLine movie={movie} standalone={standalone} />
 
               {/* Primary action row */}
               <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate(`/xem-phim/${movie.slug}`)}
+                  onClick={() => navigate(watchTarget)}
                   className="inline-flex h-12 items-center gap-2 rounded-md bg-white px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
                   <Play className="h-[18px] w-[18px] fill-black" />
-                  {resume && resume.lastEpisodeIndex >= 0
-                    ? `Tiếp tục · Tập ${resume.lastEpisodeIndex + 1}`
-                    : "Xem Ngay"}
+                  {standalone
+                    ? (canResumeStandalone ? "Tiếp tục xem" : "Xem Ngay")
+                    : (resume && resume.lastEpisodeIndex >= 0 ? `Tiếp tục · Tập ${resume.lastEpisodeIndex + 1}` : "Xem Ngay")}
                 </button>
 
                 <button
@@ -379,38 +409,16 @@ export default function MovieDetailPage() {
           <div className="mt-6">
             {tab === "episodes" && (
               <div className="space-y-5">
-                {servers.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {servers.map((s, i) => {
-                      const badge = detectAudioBadge(movie.lang, s.serverName);
-                      const active = i === serverIdx;
-                      return (
-                        <button
-                          key={s.serverName + i}
-                          type="button"
-                          onClick={() => {
-                            setServerIdx(i);
-                            setEpGroup(0);
-                          }}
-                          className={`rounded-md px-4 py-2 text-sm font-medium transition ${
-                            active
-                              ? "bg-white text-black"
-                              : "bg-white/[0.07] text-[var(--text-secondary)] hover:bg-white/[0.14] hover:text-white"
-                          }`}
-                        >
-                          {s.serverName}
-                          {badge && (
-                            <span className={`ml-1.5 text-xs ${active ? "text-black/60" : "text-[var(--text-muted)]"}`}>
-                              {badge.label}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <SourcePicker names={sourceIndexes.map((index) => servers[index].serverName)}
+                  selectedIndex={sourceIndexes.indexOf(serverIdx)} onSelect={(index) => {
+                    setServerChoice(sourceIndexes[index]);
+                    setEpGroup(0);
+                  }} />
+                {standalone && sourceIndexes.length === 1 && activeServer?.serverName.trim() && (
+                  <p className="text-sm text-[var(--text-secondary)]">Nguồn phát: {activeServer.serverName}</p>
                 )}
 
-                {(episodes.length > 24 || groupCount > 1) && (
+                {!standalone && (episodes.length > 24 || groupCount > 1) && (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {groupCount > 1 && (
                       <div className="flex items-center gap-1.5">
@@ -441,19 +449,18 @@ export default function MovieDetailPage() {
                   </div>
                 )}
 
-                {filteredEpisodes.length === 0 ? (
+                {!standalone && (filteredEpisodes.length === 0 ? (
                   <p className="text-sm text-[var(--text-muted)]">
                     Không có tập nào khả dụng.
                   </p>
                 ) : (
                   <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
-                    {filteredEpisodes.map((ep, i) => {
-                      const globalIdx = epGroup * EP_GROUP_SIZE + i;
+                    {filteredEpisodes.map(({ episode: ep, index: globalIdx }) => {
                       const isCurrent = globalIdx === watchedUpTo;
                       const isWatched = globalIdx < watchedUpTo;
                       return (
                         <button
-                          key={ep.name + i}
+                          key={ep.name + globalIdx}
                           type="button"
                           onClick={() =>
                             navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${globalIdx}`)
@@ -477,7 +484,7 @@ export default function MovieDetailPage() {
                       );
                     })}
                   </div>
-                )}
+                ))}
               </div>
             )}
 

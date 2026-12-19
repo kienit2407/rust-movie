@@ -1,3 +1,4 @@
+import { CatalogBadges } from "../components/CatalogBadges";
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, Film, MessageSquare, Sparkles } from 'lucide-react';
@@ -253,13 +254,8 @@ export default function NotificationsPage() {
                         <p className="mt-0.5 truncate text-xs text-white/55">{m.originName}</p>
                       )}
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/60">
-                        {m.episodeCurrent && (
-                          <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-white/85">
-                            {m.episodeCurrent}
-                          </span>
-                        )}
+                        <CatalogBadges lang={m.lang} episodeCurrent={m.episodeCurrent} movieType={m.movieType} layout="inline" />
                         {m.quality && <span>{m.quality}</span>}
-                        {m.lang && <span>· {m.lang}</span>}
                         {m.year != null && <span className="tabular-nums">· {m.year}</span>}
                       </div>
                     </div>

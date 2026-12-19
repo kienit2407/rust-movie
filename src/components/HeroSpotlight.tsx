@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
+import '../styles/hero-spotlight.css';
 
 interface HeroSpotlightProps {
   movies: MovieSummary[];
@@ -123,11 +124,10 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   }
 
   const favorited = isFavorite(movie.slug);
-  const backdropSrc = movie.thumbUrl || movie.posterUrl;
 
   return (
     <section
-      className={`relative w-full overflow-hidden bg-[var(--bg-base)] ${HERO_HEIGHT}`}
+      className={`hero-spotlight relative w-full overflow-hidden bg-[var(--bg-base)] ${HERO_HEIGHT}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onPointerDown={onPointerDown}
@@ -135,22 +135,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
       onPointerCancel={onPointerCancel}
       aria-roledescription="carousel"
     >
-      {/* Backdrop crossfade + ultra-light Ken Burns (scale 1.0 → 1.04, GPU only) */}
-      <AnimatePresence>
-        <motion.img
-          key={movie.slug}
-          src={backdropSrc}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[center_22%] will-change-transform"
-          initial={{ opacity: 0, scale: 1 }}
-          animate={{ opacity: 1, scale: 1.04 }}
-          exit={{ opacity: 0 }}
-          transition={{
-            opacity: { duration: 0.6, ease: 'easeOut' },
-            scale: { duration: 8.5, ease: 'linear' },
-          }}
-        />
-      </AnimatePresence>
+      <HeroArtwork key={movie.slug} thumbnail={movie.thumbUrl} poster={movie.posterUrl} />
 
       {/* Two-layer cinematic gradient: dark left for text legibility +
           seamless melt into the page background at the bottom edge. */}
@@ -182,7 +167,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
           <motion.h1
             variants={contentItem}
-            className="mt-2 font-display text-[34px] font-bold leading-[1.05] tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.6)] line-clamp-2 sm:text-5xl lg:text-[64px]"
+            className="mt-2 font-display text-[34px] font-bold leading-[1.13] tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.6)] line-clamp-2 text-balance sm:text-5xl lg:text-[64px]"
           >
             {movie.name}
           </motion.h1>
@@ -202,12 +187,12 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
           {/* Netflix CTA cluster */}
           <motion.div
             variants={contentItem}
-            className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3"
+            className="mt-6 flex flex-wrap items-center gap-2 sm:gap-3"
           >
             <button
               type="button"
               onClick={() => navigate(`/xem-phim/${movie.slug}`)}
-              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white px-6 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97] sm:h-12 sm:px-7 sm:text-[15px]"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white px-4 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97] sm:h-12 sm:px-7 sm:text-[15px]"
             >
               <Play className="h-[18px] w-[18px] shrink-0 fill-black" aria-hidden />
               {t('desktopWatchNow')}
@@ -216,10 +201,12 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
             <button
               type="button"
               onClick={() => navigate(`/phim/${movie.slug}`)}
-              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white/[0.16] px-5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.26] sm:h-12 sm:px-6 sm:text-[15px]"
+              aria-label="Thông tin chi tiết"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white/[0.16] px-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.26] sm:h-12 sm:px-6 sm:text-[15px]"
             >
               <Info className="h-[18px] w-[18px] shrink-0" aria-hidden />
-              Thông tin chi tiết
+              <span className="sm:hidden">Chi tiết</span>
+              <span className="hidden sm:inline">Thông tin chi tiết</span>
             </button>
 
             <motion.button
@@ -268,3 +255,82 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 }
 
 export default HeroSpotlight;
+type Artwork = { src: string; width: number; height: number };
+type Frame = { width: number; height: number };
+
+function useArtwork(src: string) {
+  const [candidate, setCandidate] = useState<Artwork | null>();
+  useEffect(() => {
+    if (!src) return;
+    const image = new Image();
+    image.onload = () => setCandidate({
+      src,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+    });
+    image.onerror = () => setCandidate(null);
+    image.src = src;
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [src]);
+  return src && (candidate === null || candidate?.src === src) ? candidate : undefined;
+}
+
+function fillsFrame(artwork: Artwork, frame: Frame) {
+  return frame.width > 0 && frame.height > 0 &&
+    artwork.width / artwork.height >= 1.3 &&
+    artwork.width >= frame.width && artwork.height >= frame.height;
+}
+
+function HeroArtwork({ thumbnail, poster }: { thumbnail: string; poster: string }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<Frame>({ width: 0, height: 0 });
+  useEffect(() => {
+    const host = frameRef.current;
+    if (!host) return;
+    const measure = () => setFrame({ width: host.clientWidth, height: host.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const primaryUrl = thumbnail || poster;
+  const primary = useArtwork(primaryUrl);
+  const alternateUrl = primaryUrl !== poster && (primary === null ||
+    (primary && (primary.width / primary.height < 1.3 || (frame.width >= 640 && !fillsFrame(primary, frame)))))
+    ? poster : '';
+  const alternate = useArtwork(alternateUrl);
+
+  // An oversized hero frame doesn't make a small provider image sharper.
+  // Favor real full-size art; otherwise keep a readable, unscaled inset.
+  const coverage = (asset: Artwork) => Math.min(asset.width / Math.max(1, frame.width), asset.height / Math.max(1, frame.height));
+  const alternateIsBetter = alternate && (!primary ||
+    (alternate.width / alternate.height >= 1.3 &&
+     (primary.width / primary.height < 1.3 || coverage(alternate) > coverage(primary))));
+  const artwork = alternateIsBetter ? alternate : primary;
+  const placement = artwork && fillsFrame(artwork, frame) ? 'cover' : 'native';
+
+  return (
+    <div ref={frameRef} className="hero-spotlight-art" aria-hidden>
+      <AnimatePresence initial={false}>
+        {artwork && <motion.img
+          key={artwork.src}
+          className="hero-spotlight-art-image"
+          data-placement={placement}
+          src={artwork.src}
+          width={artwork.width}
+          height={artwork.height}
+          alt=""
+          draggable={false}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ opacity: { duration: 0.25 } }}
+        />}
+      </AnimatePresence>
+    </div>
+  );
+}

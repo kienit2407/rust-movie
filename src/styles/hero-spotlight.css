@@ -1,0 +1,42 @@
+.hero-spotlight button:not(:disabled) { cursor: pointer; }
+.hero-spotlight-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg-base);
+}
+.hero-spotlight-art-image {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+}
+.hero-spotlight-art-image[data-placement="cover"] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+.hero-spotlight-art-image[data-placement="native"] {
+  top: 50%;
+  right: max(0px, calc((100% - 1680px) / 2));
+  max-width: 68%;
+  max-height: 88%;
+  width: auto;
+  height: auto;
+  translate: 0 -50%;
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 94%, transparent),
+    linear-gradient(180deg, transparent, #000 14%, #000 89%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 767px) {
+  .hero-spotlight-art-image[data-placement="native"] {
+    top: 8%;
+    right: 50%;
+    max-width: 100%;
+    max-height: 72%;
+    translate: 50% 0;
+    mask-image: linear-gradient(180deg, transparent, #000 8%, #000 90%, transparent);
+  }
+}

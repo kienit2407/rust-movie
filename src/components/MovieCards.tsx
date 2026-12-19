@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
 import { useApp } from '../context/AppContext';
-import { AudioBadge } from './StateViews';
+import { CatalogBadges } from './CatalogBadges';
 import { computeProgressPercent, formatDurationMs } from '../utils/format';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, X, Plus, Check, Info, Film } from 'lucide-react';
@@ -86,7 +86,7 @@ function CardQuickActions({
 }) {
   const navigate = useNavigate();
   return (
-    <span className="hover-card-actions absolute inset-x-2 bottom-2 z-10 flex items-center gap-1.5">
+    <span className="hover-card-actions absolute left-2 top-2 z-10 flex items-center gap-1.5">
       <button
         type="button"
         aria-label={`Phát ${movie.name}`}
@@ -115,7 +115,7 @@ function CardQuickActions({
         to={`/phim/${movie.slug}`}
         onClick={(e) => e.stopPropagation()}
         aria-label="Thông tin"
-        className="ml-auto flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/50 text-white shadow-lg backdrop-blur-sm transition-transform duration-150 hover:scale-110 hover:border-white"
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/50 text-white shadow-lg backdrop-blur-sm transition-transform duration-150 hover:scale-110 hover:border-white"
       >
         <Info className="h-4 w-4" aria-hidden />
       </Link>
@@ -149,13 +149,14 @@ export function MovieCardPortrait({ movie, fluid = false }: MovieCardPortraitPro
         <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
           <div className="relative aspect-[2/3] overflow-hidden">
             <img
-              src={movie.posterUrl}
+              src={movie.posterUrl || movie.thumbUrl}
               alt={movie.name}
               loading="lazy"
               className="h-full w-full object-cover"
             />
             {/* Soft bottom scrim keeps the title legible over busy posters */}
             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity duration-200 group-hover/card:opacity-100" />
+            <CatalogBadges lang={movie.lang} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} />
           </div>
         </Link>
         <CardQuickActions
@@ -198,14 +199,12 @@ export function MovieCardLandscape({ movie }: MovieCardLandscapeProps) {
         <Link to={`/phim/${movie.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
           <div className="relative aspect-video overflow-hidden">
             <img
-              src={movie.thumbUrl}
+              src={movie.thumbUrl || movie.posterUrl}
               alt={movie.name}
               loading="lazy"
               className="h-full w-full object-cover"
             />
-            <span className="absolute bottom-2 left-2 z-10 transition-opacity duration-200 lg:group-hover/card:opacity-0">
-              <AudioBadge lang={movie.lang} />
-            </span>
+            <CatalogBadges lang={movie.lang} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} />
           </div>
         </Link>
         <CardQuickActions
@@ -266,9 +265,10 @@ export function MovieCardTop10({ movie, rank }: MovieCardTop10Props) {
           />
         )}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/85 to-transparent" />
-        <span className="absolute inset-x-2 bottom-2 truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>
-          {movie.name}
-        </span>
+        <div className="absolute inset-x-2 bottom-2 flex min-w-0 flex-col gap-1">
+          <CatalogBadges lang={movie.lang} episodeCurrent={movie.episodeCurrent} movieType={movie.movieType} layout="stack" />
+          <span className="truncate text-xs font-semibold text-white sm:text-sm" title={movie.name}>{movie.name}</span>
+        </div>
       </div>
     </Link>
   );
@@ -299,12 +299,8 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
             className="h-full w-full object-cover"
           />
 
-          {/* Episode badge */}
-          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-medium tabular-nums text-[var(--text-primary)] backdrop-blur-sm">
-            {/^(Tập|Full)\b/i.test(item.lastEpisodeName)
-              ? item.lastEpisodeName
-              : `Tập ${item.lastEpisodeName}`}
-          </span>
+          <CatalogBadges lang={item.lang} episodeCurrent={item.episodeCurrent}
+            movieType={item.movieType} savedEpisode={item.lastEpisodeName} />
 
           {/* Copper progress bar */}
           <span className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">
@@ -349,18 +345,14 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
       <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
         <div className="relative aspect-video overflow-hidden">
           <img
-            src={item.thumbUrl}
+            src={item.thumbUrl || item.posterUrl}
             alt={item.name}
             loading="lazy"
             className="h-full w-full object-cover"
           />
 
-          {/* Episode badge */}
-          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-medium tabular-nums text-[var(--text-primary)] backdrop-blur-sm">
-            {/^(Tập|Full)\b/i.test(item.lastEpisodeName)
-              ? item.lastEpisodeName
-              : `Tập ${item.lastEpisodeName}`}
-          </span>
+          <CatalogBadges lang={item.lang} episodeCurrent={item.episodeCurrent}
+            movieType={item.movieType} savedEpisode={item.lastEpisodeName} />
 
           {/* Copper progress bar */}
           <span className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">

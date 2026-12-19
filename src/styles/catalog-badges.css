@@ -1,0 +1,60 @@
+.catalog-badges {
+  --catalog-gap: 3px;
+  display: flex;
+  gap: var(--catalog-gap);
+  min-width: 0;
+  max-width: 100%;
+}
+.catalog-badges--poster, .catalog-badges--stack {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.catalog-badges--poster {
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  z-index: 2;
+  max-width: calc(100% - 10px);
+}
+.catalog-badges--inline {
+  flex-wrap: wrap;
+  align-items: center;
+  --catalog-gap: 4px;
+}
+.catalog-badges [data-catalog-badge] {
+  box-sizing: border-box;
+  min-height: 17px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid rgb(255 255 255 / .17);
+  background: #5f6070;
+  color: #fff;
+  text-align: left;
+  font-size: 10px;
+  line-height: 1.12;
+  letter-spacing: -.012em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-badges--poster [data-catalog-badge],
+.catalog-badges--stack [data-catalog-badge] {
+  /* A near-opaque surface keeps the text legible without blurring each card. */
+  color-scheme: dark;
+}
+.catalog-badges [data-catalog-badge] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-badges [data-catalog-badge="narration"] { background: #217740; }
+.catalog-badges [data-catalog-badge="dub"] { background: #1568cf; }
+.catalog-badges [data-catalog-badge="episode"] {
+  color: #fff;
+  background: #b6323a;
+}
+@media (min-width: 768px) {
+  .catalog-badges { --catalog-gap: 4px; }
+  .catalog-badges--poster { left: 6px; bottom: 7px; }
+  .catalog-badges [data-catalog-badge] { min-height: 19px; padding-inline: 7px; font-size: 11px; }
+}

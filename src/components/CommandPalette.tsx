@@ -17,6 +17,7 @@ import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { searchMovies } from "../services/tauriApi";
 import type { MovieSummary } from "../types/movie";
+import { CatalogBadges } from "./CatalogBadges";
 
 type QuickJump = {
   label: string;
@@ -277,19 +278,13 @@ export default function CommandPalette() {
                         <div className="truncate text-[12px] text-[var(--text-muted)]">
                           {m.originName}
                           {m.year ? ` · ${m.year}` : ""}
+                          {m.quality ? ` · ${m.quality}` : ""}
+                        </div>
+                        <div className="mt-1">
+                          <CatalogBadges lang={m.lang} episodeCurrent={m.episodeCurrent} movieType={m.movieType} layout="inline" />
                         </div>
                       </div>
-                      {(m.quality || m.episodeCurrent) && (
-                        <span
-                          className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-hover)]"
-                          style={{
-                            border: "1px solid var(--border-subtle)",
-                            background: "var(--bg-elevated)",
-                          }}
-                        >
-                          {m.episodeCurrent || m.quality}
-                        </span>
-                      )}
+
                     </button>
                   ))}
                 </div>

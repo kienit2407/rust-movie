@@ -901,7 +901,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 </div>
 
                 <div className="flex items-center gap-0.5 text-white sm:gap-2">
-                  <div className="relative flex items-center" data-ctrl>
+                  <div className="relative flex shrink-0 items-center gap-2.5" data-ctrl data-volume-control>
                     <Button size="icon" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>
                     <input type="range" aria-label="Âm lượng" min={0} max={1} step={0.05} value={muted ? 0 : volume}
                       onChange={(e) => { const v = videoRef.current; if (v) { v.volume = Number(e.target.value); v.muted = v.volume === 0; } }}

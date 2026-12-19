@@ -14,8 +14,9 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 
 import { I18nProvider } from "./i18n";
-import { AppProvider } from "./context/AppContext";
+import { AppProvider, useApp } from "./context/AppContext";
 import { isTauriRuntime } from "./services/tauriApi";
+import { createHistoryGesture, ownsWheel } from "./utils/historyGesture";
 
 import { AppHeader, MobileBottomNav } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
@@ -37,7 +38,10 @@ import SettingsPage from "./pages/SettingsPage";
 function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { platform, authModalOpen, commandPaletteOpen } = useApp();
+  const isMacWebView = platform.os === "macos" && isTauriRuntime();
   const scrollRef = useRef<HTMLElement | null>(null);
+  const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
@@ -81,40 +85,38 @@ function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [navigate]);
 
-  // Trackpad swipe back/forward (macOS Safari/Chrome: two-finger horizontal
-  // swipe fires native "swipe" events, or wheel deltaX on Chrome). Ignore
-  // while a horizontal rail (episode strip, carousels) is under the pointer.
+  // Browsers own native back/forward gestures. A macOS Tauri WebView has no
+  // browser chrome to do it for us, so qualify a single horizontal wheel burst.
   useEffect(() => {
-    let lastNav = 0;
-    let wheelTimer = 0;
-    const canGo = () => Date.now() - lastNav > 400;
-    const fromRail = (e: Event) =>
-      !!(e.target instanceof Element && e.target.closest("[data-ep-strip], .hide-scrollbar"));
-    function onSwipe(e: Event) {
-      if (fromRail(e)) return;
-      const se = e as unknown as { direction: string };
-      if (!canGo()) return;
-      if (se.direction === "left") { lastNav = Date.now(); navigate(-1); }
-      else if (se.direction === "right") { lastNav = Date.now(); navigate(1); }
+    if (!isMacWebView) return;
+    document.documentElement.classList.add("mac-webview-history");
+    // Router navigation can change the effect closure while momentum is still
+    // arriving. Keep the burst state across renders to prevent a second step.
+    const gesture = (historyGestureRef.current ??= createHistoryGesture());
+
+    function onWheel(event: WheelEvent) {
+      const direction = gesture({
+        time: event.timeStamp,
+        x: event.deltaX,
+        y: event.deltaY,
+        blocked: event.defaultPrevented || event.deltaMode !== 0 ||
+          event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          authModalOpen || commandPaletteOpen || Boolean(document.fullscreenElement) ||
+          ownsWheel(event.target, scrollRef.current),
+      });
+      if (direction === null) return;
+      // Don't go back beyond this HashRouter's history.
+      if (direction === -1 && !(window.history.state?.idx > 0)) return;
+      if (event.cancelable) event.preventDefault();
+      navigate(direction);
     }
-    function onWheel(e: WheelEvent) {
-      if (fromRail(e) || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      window.clearTimeout(wheelTimer);
-      wheelTimer = window.setTimeout(() => {
-        if (canGo() && Math.abs(e.deltaX) > 60) {
-          lastNav = Date.now();
-          navigate(e.deltaX < 0 ? -1 : 1);
-        }
-      }, 50);
-    }
-    window.addEventListener("swipe", onSwipe);
-    window.addEventListener("wheel", onWheel, { passive: true });
+
+    window.addEventListener("wheel", onWheel, { passive: false });
     return () => {
-      window.removeEventListener("swipe", onSwipe);
+      document.documentElement.classList.remove("mac-webview-history");
       window.removeEventListener("wheel", onWheel);
-      window.clearTimeout(wheelTimer);
     };
-  }, [navigate]);
+  }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
