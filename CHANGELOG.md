@@ -1,5 +1,14 @@
 # Thay đổi của Rust Movie
 
+## [1.0.8]
+
+- Thêm phòng xem chung bằng vé mời cho 2, 3 hoặc 10 người; hẹn giờ hoặc chiếu ngay từ kho RustMovie.
+- Màn phim nằm giữa, không cuộn cả trang. Sơ đồ ghế mở nổi; thay ghế sẽ đổi góc nhìn mà không tải lại phim.
+- Chủ phòng điều khiển phát, dừng, tua và chuyển tập cho cả rạp trong sidebar.
+- Chat hiện ở góc dưới trái với âm báo tin mới, có công tắc và nút thử âm trong cài đặt.
+- Giao diện mobile có lề hai bên; danh sách tập phim mặc định thu gọn để tránh bấm nhầm.
+- Tính năng xem chung trên máy chủ yêu cầu cấu hình Supabase và các migration dành riêng cho phòng xem.
+
 ## [1.0.7]
 
 - Giao diện mới: banner giữ khung rộng và chuyển phim mượt, nền đổi màu theo poster, nút kính mờ và bố cục mobile gọn hơn.
