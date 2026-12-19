@@ -1,14 +1,16 @@
 import { Button } from "../components/reui/watch-primitives";
-import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeftIcon, ArmchairIcon, ClockIcon, FilmStripIcon, LinkIcon, MagnifyingGlassIcon, SignOutIcon, SlidersHorizontalIcon, TicketIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArmchairIcon, ClockIcon, FilmStripIcon, LinkIcon, MagnifyingGlassIcon, SignOutIcon, SlidersHorizontalIcon, TicketIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, isTauriRuntime } from "../services/tauriApi";
 import { changePartyEpisode, changePartyMedia, choosePartySeat, isPartyCode, joinParty, leaveParty, playbackPosition, sendPartyChat, setPartyPlayback, startParty } from "../services/watchParty";
-import { CinemaStage } from "../components/watch-party/CinemaStage";
+import { CinemaSeatPicker, CinemaStage } from "../components/watch-party/CinemaStage";
 import { PartyChat } from "../components/watch-party/PartyChat";
 import { PartyScreen, validPartyMedia } from "../components/watch-party/PartyScreen";
 import { errorText, PartyLobby, partyUrl, rememberPartyLogin } from "../components/watch-party/PartyLobby";
+import { usePartyChatSound } from "../components/watch-party/usePartyChatSound";
 import { usePartyRoom } from "../components/watch-party/usePartyRoom";
 import { episodeKey, PartyCatalog } from "../components/watch-party/PartyCatalog";
 import "../styles/watch-party.css";
@@ -27,6 +29,8 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
   const navigate = useNavigate();
   const { reading, accept, problem, stale, connected, reconnect } = usePartyRoom(code, viewerId);
   const room = reading?.room;
+  const chatSound = usePartyChatSound(room?.messages, viewerId);
+  const [soundStatus, setSoundStatus] = useState("");
   const movieSlug = room?.movieSlug;
   const sourceKey = room?.sourceKey;
   const episode = room?.episodeSlug;
@@ -39,7 +43,10 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
   const [shareFallback, setShareFallback] = useState("");
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const nextPanel = useRef<"catalog" | "episode" | "close" | null>(null);
   const [clientTime, setClientTime] = useState(() => Date.now());
 
   useEffect(() => {
@@ -97,80 +104,140 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
     finally { setBusy(false); }
   }
 
+  function openAfterTools(panel: "catalog" | "episode" | "close") {
+    nextPanel.current = panel;
+    setToolsOpen(false);
+  }
+
+  async function exitRoom() {
+    setBusy(true); setProblemText("");
+    try { await leaveParty(code); navigate("/xem-chung", { replace: true }); }
+    catch (error) { setProblemText(errorText(error)); }
+    finally { setBusy(false); }
+  }
+
   return <div className="party-room">
     <header className="party-room-header">
       <Link to="/xem-chung" className="party-soft"><ArrowLeftIcon size={18} aria-hidden /> Sảnh rạp</Link>
       <div className="party-room-title"><span className="party-kicker">Phòng xem chung</span><h1>{room.movieTitle}</h1></div>
-      <Button type="button" className="party-soft" aria-haspopup="dialog" onClick={() => setCatalogOpen(true)}>
-        <MagnifyingGlassIcon size={18} aria-hidden /> Tìm phim
-      </Button>
-      <Button type="button" className="party-soft" onClick={async () => {
-        const base = isTauriRuntime() ? "https://rustmovie.cv/" : `${window.location.origin}${window.location.pathname}`;
-        const url = `${base}#${partyUrl(code)}`;
-        try { await navigator.clipboard.writeText(url); setShareFallback(""); setToast("Đã chép vé mời."); }
-        catch { setShareFallback(url); setToast("Chưa chép tự động được. Anh có thể chép link bên dưới."); }
-      }}><LinkIcon size={17} aria-hidden /> Chép vé mời</Button>
+      <div className="party-room-header-actions">
+        <CinemaSeatPicker capacity={room.capacity} members={room.members} viewerId={viewerId} pendingSeat={pendingSeat}
+          onChooseSeat={async (picked) => {
+            if (pendingSeat != null || picked === seat) return;
+            setPendingSeat(picked); setProblemText("");
+            try { accept(await choosePartySeat(code, picked)); }
+            finally { setPendingSeat(null); }
+          }} />
+      <Dialog.Root open={toolsOpen} onOpenChange={setToolsOpen}>
+        <Dialog.Trigger asChild>
+          <Button ref={toolsTrigger} className="party-soft" aria-label="Cài đặt phòng"><SlidersHorizontalIcon size={19} aria-hidden /> <span>Cài đặt</span></Button>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="party-panel-overlay" />
+          <Dialog.Content className="party-panel party-room-drawer" onCloseAutoFocus={(event) => {
+            const next = nextPanel.current;
+            nextPanel.current = null;
+            if (!next) return;
+            event.preventDefault();
+            toolsTrigger.current?.focus();
+            if (next === "catalog") setCatalogOpen(true);
+            if (next === "episode") setSettingsOpen(true);
+            if (next === "close") { setProblemText(""); setConfirmClose(true); }
+          }}>
+            <header><Dialog.Title>Cài đặt phòng</Dialog.Title>
+              <Dialog.Close asChild><Button className="party-catalog-icon" aria-label="Đóng cài đặt"><XIcon size={20} aria-hidden /></Button></Dialog.Close>
+            </header>
+            <Dialog.Description>{isHost ? "Điều khiển suất chiếu và chia sẻ vé." : "Chia sẻ vé và xem thông tin suất chiếu."}</Dialog.Description>
+            {isHost && <section className="party-host-controls" aria-label="Điều khiển màn chiếu dành cho chủ phòng">
+              <h3>Màn chiếu</h3>
+              {!started ? <Button type="button" className="party-primary" disabled={busy || stale} onClick={async () => {
+                setBusy(true); setProblemText("");
+                try { accept(await startParty(code)); setToast("Đã mở màn chiếu."); }
+                catch (error) { setProblemText(errorText(error)); }
+                finally { setBusy(false); }
+              }}>Chiếu ngay</Button> : <div className="party-playback-buttons">
+                <Button className="party-soft" type="button" disabled={busy || stale}
+                  onClick={() => void changePlayback(room.playback.playing, current - 10)} aria-label="Tua lùi 10 giây">−10s</Button>
+                <Button className="party-primary" type="button" disabled={busy || stale}
+                  onClick={() => void changePlayback(!room.playback.playing, current)}>{room.playback.playing ? "Tạm dừng cả phòng" : "Phát cho cả phòng"}</Button>
+                <Button className="party-soft" type="button" disabled={busy || stale}
+                  onClick={() => void changePlayback(room.playback.playing, current + 10)} aria-label="Tua tới 10 giây">+10s</Button>
+              </div>}
+              <Button className="party-soft" type="button" disabled={busy || stale} aria-haspopup="dialog"
+                onClick={() => openAfterTools("episode")}><SlidersHorizontalIcon size={17} aria-hidden /> Tập và nguồn</Button>
+            </section>}
+            {!isHost && <p>Chủ phòng điều khiển phát và tua cho cả rạp.</p>}
+            <section className="party-drawer-actions" aria-label="Vé mời và kho phim">
+              <Button type="button" className="party-soft" aria-haspopup="dialog" onClick={() => openAfterTools("catalog")}>
+                <MagnifyingGlassIcon size={18} aria-hidden /> Tìm phim
+              </Button>
+              <Button type="button" className="party-soft" onClick={async () => {
+                const base = isTauriRuntime() ? "https://rustmovie.cv/" : `${window.location.origin}${window.location.pathname}`;
+                const url = `${base}#${partyUrl(code)}`;
+                try { await navigator.clipboard.writeText(url); setShareFallback(""); setToast("Đã chép vé mời."); }
+                catch { setShareFallback(url); setToast("Chưa chép tự động được. Anh có thể chép link bên dưới."); }
+              }}><LinkIcon size={17} aria-hidden /> Chép vé mời</Button>
+              {shareFallback && <input className="party-share-fallback" aria-label="Link vé mời" readOnly value={shareFallback} onFocus={(event) => event.currentTarget.select()} />}
+            </section>
+            <section className="party-drawer-actions" aria-label="Âm báo chat">
+              <div className="party-chat-sound-controls">
+                <Button className="party-soft" role="switch" aria-label="Âm báo chat" aria-checked={chatSound.enabled}
+                  onClick={() => { chatSound.toggle(); setSoundStatus(""); }}>Âm báo chat: {chatSound.enabled ? "Bật" : "Tắt"}</Button>
+                <Button className="party-soft" onClick={async () => {
+                  setSoundStatus(await chatSound.testSound() ? "Đã phát âm thử." : "Trình duyệt chưa phát được âm thử.");
+                }}>Thử âm</Button>
+              </div>
+              {soundStatus && <p className="party-sound-status" role="status">{soundStatus}</p>}
+            </section>
+            {toast && <p role="status">{toast}</p>}
+            {problemText && <p role="alert" className="party-error">{problemText}</p>}
+            <Button type="button" className="party-soft party-leave" disabled={busy} onClick={() => {
+              if (isHost) openAfterTools("close");
+              else void exitRoom();
+            }}><SignOutIcon size={18} aria-hidden /> {isHost ? "Đóng phòng" : "Rời phòng"}</Button>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      </div>
     </header>
-    {shareFallback && <input className="party-share-fallback" aria-label="Link vé mời" readOnly value={shareFallback} onFocus={(event) => event.currentTarget.select()} />}
     <div className="party-room-meta">
       <span data-screening={started || undefined}><ClockIcon size={16} aria-hidden /> {started ? "Đã đến giờ chiếu" : "Đang chờ suất chiếu"}</span>
       <time dateTime={room.startsAt}>{hour}</time>
       {activeEpisode && !/^(full|trọn bộ)$/i.test(activeEpisode) && <span><FilmStripIcon size={16} aria-hidden />
         {/^[\d]+$/.test(activeEpisode) ? `Tập ${activeEpisode}` : activeEpisode}</span>}
       <span><UsersThreeIcon size={17} aria-hidden /> {room.members.length}/{room.capacity} người</span>
-      <span><ArmchairIcon size={16} aria-hidden /> {seat ? `Ghế ${seat > 5 ? "B" : "A"}${String(seat > 5 ? seat - 5 : seat).padStart(2, "0")}` : "Chưa chọn ghế"}</span>
+      <span className="party-room-seat" aria-live="polite"><ArmchairIcon size={16} aria-hidden /> {seat ? `Ghế ${seat > 5 ? "B" : "A"}${seat > 5 ? seat - 5 : seat}` : "Chưa chọn ghế"}</span>
       <span className="party-connection" data-live={connected && !stale || undefined}>{stale ? "Đang kết nối lại…" : connected ? "Trực tiếp" : "Đang đồng bộ"}</span>
     </div>
     {stale && <p className="party-error" role="status">Chưa cập nhật được trạng thái phòng. <Button type="button" onClick={reconnect}>Kết nối lại</Button></p>}
-    <div className="party-auditorium">
-      <CinemaStage capacity={room.capacity} members={room.members} viewerId={viewerId} pendingSeat={pendingSeat}
-        screen={<PartyScreen reading={reading} now={now} source={selectedMedia.url} poster={selectedMedia.poster} sourceStatus={selectedMedia.status} />}
-        onChooseSeat={async (picked) => {
-          if (pendingSeat != null || picked === seat) return;
-          setPendingSeat(picked); setProblemText("");
-          try { accept(await choosePartySeat(code, picked)); }
-          catch (error) { setProblemText(errorText(error)); }
-          finally { setPendingSeat(null); }
-        }} />
+    <div className="party-auditorium-frame"><div className="party-auditorium">
+      <CinemaStage capacity={room.capacity} seat={seat}
+        screen={<PartyScreen reading={reading} now={now} source={selectedMedia.url} poster={selectedMedia.poster} sourceStatus={selectedMedia.status} />} />
       <div className="party-chat-anchor">
         <PartyChat messages={room.messages} viewerId={viewerId}
           onSend={async (body) => { accept(await sendPartyChat(code, body)); }} />
       </div>
     </div>
-    <div className="party-room-bottom">
-      <div className="party-room-tools">
-        {problemText && <p className="party-error" role="alert">{problemText}</p>}
-        {isHost && <div className="party-host-controls" aria-label="Điều khiển màn chiếu dành cho chủ phòng">
-          <span>Chủ phòng</span>
-          <Button className="party-soft" type="button" disabled={busy || stale} aria-haspopup="dialog"
-            onClick={() => setSettingsOpen(true)}><SlidersHorizontalIcon size={17} aria-hidden /> Tập và nguồn</Button>
-          {!started ? <Button type="button" className="party-soft" disabled={busy || stale} onClick={async () => {
-            setBusy(true); setProblemText("");
-            try { accept(await startParty(code)); setToast("Đã mở màn chiếu."); }
-            catch (error) { setProblemText(errorText(error)); }
-            finally { setBusy(false); }
-          }}>Chiếu ngay</Button> : <>
-            <Button className="party-soft" type="button" disabled={busy || stale}
-              onClick={() => void changePlayback(room.playback.playing, current - 10)} aria-label="Tua lùi 10 giây">−10s</Button>
-            <Button className="party-soft" type="button" disabled={busy || stale}
-              onClick={() => void changePlayback(!room.playback.playing, current)}>{room.playback.playing ? "Tạm dừng cả phòng" : "Phát cho cả phòng"}</Button>
-            <Button className="party-soft" type="button" disabled={busy || stale}
-              onClick={() => void changePlayback(room.playback.playing, current + 10)} aria-label="Tua tới 10 giây">+10s</Button>
-          </>}
-        </div>}
-        {!isHost && started && <p>Chủ phòng điều khiển phát và tua để cả rạp xem cùng mốc.</p>}
-        {toast && <p role="status">{toast}</p>}
-        {confirmClose && <p role="alert">Đóng phòng sẽ kết thúc suất chiếu của mọi người.</p>}
-        <Button type="button" className="party-soft party-leave" disabled={busy} onClick={async () => {
-          if (isHost && !confirmClose) { setConfirmClose(true); return; }
-          setBusy(true); setProblemText("");
-          try { await leaveParty(code); navigate("/xem-chung", { replace: true }); }
-          catch (error) { setProblemText(errorText(error)); }
-          finally { setBusy(false); }
-        }}><SignOutIcon size={18} aria-hidden /> {isHost ? confirmClose ? "Xác nhận đóng phòng" : "Đóng phòng" : "Rời phòng"}</Button>
-        {confirmClose && <Button type="button" className="party-soft" onClick={() => setConfirmClose(false)}>Hủy</Button>}
-      </div>
     </div>
+    {!toolsOpen && !confirmClose && problemText && <p className="party-error" role="alert">{problemText}</p>}
+    {!toolsOpen && toast && <p className="party-room-toast" role="status">{toast}</p>}
+    <Dialog.Root open={confirmClose} onOpenChange={(open) => { if (!busy) setConfirmClose(open); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="party-panel-overlay" />
+        <Dialog.Content className="party-panel party-close-dialog" role="alertdialog"
+          onCloseAutoFocus={(event) => { event.preventDefault(); toolsTrigger.current?.focus(); }}>
+          <Dialog.Title>Đóng phòng xem chung?</Dialog.Title>
+          <Dialog.Description>Suất chiếu sẽ kết thúc ngay và mọi người sẽ rời phòng.</Dialog.Description>
+          {problemText && <p role="alert" className="party-error">{problemText}</p>}
+          <div className="party-close-actions">
+            <Dialog.Close asChild><Button className="party-soft" disabled={busy}>Hủy</Button></Dialog.Close>
+            <Button className="party-close-danger" disabled={busy} onClick={() => void exitRoom()}>
+              {busy ? "Đang đóng…" : "Xác nhận đóng phòng"}
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
     {catalogOpen && <PartyCatalog confirmLabel="Đổi phim cho cả phòng" onDismiss={() => setCatalogOpen(false)}
       browseReason={started ? "Suất chiếu đã bắt đầu. Có thể xem kho phim, nhưng không thể đổi suất này." : "Chỉ chủ phòng mới được đổi phim cho suất chiếu."}
       onChoose={isHost && !started ? async (film, choice) => {

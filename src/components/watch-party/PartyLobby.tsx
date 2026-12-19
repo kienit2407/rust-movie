@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import { useApp } from "../../context/AppContext";
 import { getMovieDetail } from "../../services/tauriApi";
 import { createParty, isPartyCode, parsePartyInvite, type PartyCapacity } from "../../services/watchParty";
@@ -18,11 +19,19 @@ export function rememberPartyLogin(path: string) {
   try { sessionStorage.setItem(partyReturnKey, JSON.stringify({ path, time: Date.now() })); } catch { /* Authentication remains usable without storage. */ }
 }
 
+const compactLobbyQuery = "(max-width: 640px) and (max-height: 785px), (max-height: 570px)";
+const compactLobbySnapshot = () => window.matchMedia(compactLobbyQuery).matches;
+function subscribeToCompactLobby(onChange: () => void) {
+  const media = window.matchMedia(compactLobbyQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 const capacities = [2, 3, 10] as const;
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const twoDigits = (value: number) => String(value).padStart(2, "0");
-const hours = Array.from({ length: 24 }, (_, i) => ({ value: twoDigits(i), label: `${twoDigits(i)} giờ` }));
-const minutes = Array.from({ length: 60 }, (_, i) => ({ value: twoDigits(i), label: `${twoDigits(i)} phút` }));
+const hours = Array.from({ length: 24 }, (_, i) => ({ value: twoDigits(i), label: twoDigits(i) }));
+const minutes = Array.from({ length: 60 }, (_, i) => ({ value: twoDigits(i), label: twoDigits(i) }));
 function localDateInput(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
@@ -39,6 +48,9 @@ export function PartyLobby() {
   const [filmError, setFilmError] = useState("");
   const [loadingMovie, setLoadingMovie] = useState(false);
   const [selection, setSelection] = useState("");
+  const compactLobby = useSyncExternalStore(subscribeToCompactLobby, compactLobbySnapshot);
+  const [slotOpen, setSlotOpen] = useState(false);
+  const [slotContent, setSlotContent] = useState<HTMLDivElement | null>(null);
   const [capacity, setCapacity] = useState<PartyCapacity>(3);
   const [showtime, setShowtime] = useState<"schedule" | "now">("schedule");
   const [starts, setStarts] = useState(() => localDateInput(new Date(Date.now() + 5 * 60_000)));
@@ -102,48 +114,7 @@ export function PartyLobby() {
     finally { setBusy(false); }
   }
 
-  return <div className="party-lobby">
-    <header className="party-lobby-hero">
-      <div>
-        <span className="party-kicker"><FilmSlateIcon size={19} aria-hidden /> RustMovie · Xem chung</span>
-        <h1>Một suất chiếu.<br />Nhiều người cùng xem.</h1>
-        <p>Đặt giờ, gửi vé cho bạn bè rồi chọn chỗ trong rạp. Phim chạy cùng một mốc thời gian cho cả phòng.</p>
-      </div>
-      <form className="party-invite" aria-label="Vào phòng bằng vé mời" onSubmit={(event) => {
-        event.preventDefault();
-        const code = parsePartyInvite(invite);
-        if (code) navigate(partyUrl(code));
-        else setInviteError("Link hoặc mã phòng chưa đúng.");
-      }}>
-        <TicketIcon weight="duotone" size={25} aria-hidden />
-        <label htmlFor="party-invite">Đã có vé mời?</label>
-        <div><Input id="party-invite" value={invite} onChange={(event) => { setInvite(event.target.value); setInviteError(""); }}
-          maxLength={300} placeholder="Dán link hoặc mã phòng" autoComplete="off" spellCheck={false} />
-          <Button type="submit" aria-label="Mở phòng từ vé mời"><ArrowRightIcon size={20} aria-hidden /></Button>
-        </div>
-        {inviteError && <small role="alert">{inviteError}</small>}
-      </form>
-    </header>
-
-    <form className="party-create" onSubmit={(event) => void submit(event)}>
-      <div className="party-create-info"><span className="party-kicker">Suất chiếu riêng</span><h2>Tạo phòng</h2>
-        <p>Phòng chỉ vào được bằng vé mời. Khách cần đăng nhập để giữ ghế và trò chuyện.</p></div>
-      <div className="party-create-fields">
-        <div className="party-library-trigger">
-          <strong>Phim chiếu</strong>
-          <Button type="button" className="party-soft" aria-haspopup="dialog" disabled={loadingMovie} onClick={() => setCatalogOpen(true)}>
-            <MagnifyingGlassIcon size={19} aria-hidden /> {movie ? "Tìm phim khác" : "Tìm phim"}
-          </Button>
-        </div>
-        {movie ? <div className="party-selected">
-          {validPartyMedia(movie.posterUrl) && <img alt="" src={movie.posterUrl} />}
-          <div><strong>{movie.name}</strong><small>{movie.year ?? movie.originName}</small></div>
-        </div> : <p>{loadingMovie ? "Đang chọn phim…" : "Mở kho RustMovie để chọn phim và nguồn phát."}</p>}
-        {filmError && <p role="alert">{filmError}</p>}
-        {movie && !!options.length && <div className="party-field">Tập và nguồn phát
-          <GlassSelect value={selection} onChange={setSelection} ariaLabel="Tập và nguồn phát" className="party-library-select"
-            options={options.map(({ source, episode, label }) => ({ value: `${source}:${episode}`, label }))} />
-        </div>}
+  const slotFields = <>
         <fieldset className="party-capacity">
           <legend>Số ghế (tính cả chủ phòng)</legend>
           <div>{capacities.map((size) => <label key={size}>
@@ -158,13 +129,83 @@ export function PartyLobby() {
             <label><input type="radio" name="party-showtime" checked={showtime === "now"} onChange={() => setShowtime("now")} /><span>Chiếu ngay</span></label>
           </div>
         </fieldset>
-        {showtime === "schedule" && <div className="party-field">Giờ khởi chiếu <small>{zone}</small>
+        {showtime === "schedule" && <div className="party-field">Ngày và giờ <small>{zone}</small>
           <div className="party-showtime-grid">
-            <GlassSelect value={day} options={dayOptions} ariaLabel="Ngày chiếu" className="party-library-select" onChange={(value) => setStarts(`${value}T${hour}:${minute}`)} />
-            <GlassSelect value={hour} options={hours} ariaLabel="Giờ chiếu" className="party-library-select" onChange={(value) => setStarts(`${day}T${value}:${minute}`)} />
-            <GlassSelect value={minute} options={minutes} ariaLabel="Phút chiếu" className="party-library-select" onChange={(value) => setStarts(`${day}T${hour}:${value}`)} />
+            <GlassSelect value={day} options={dayOptions} ariaLabel="Ngày chiếu" portalContainer={compactLobby ? slotContent : undefined} className="party-library-select" onChange={(value) => setStarts(`${value}T${hour}:${minute}`)} />
+            <GlassSelect value={hour} options={hours} ariaLabel="Giờ chiếu" portalContainer={compactLobby ? slotContent : undefined} className="party-library-select" onChange={(value) => setStarts(`${day}T${value}:${minute}`)} />
+            <GlassSelect value={minute} options={minutes} ariaLabel="Phút chiếu" portalContainer={compactLobby ? slotContent : undefined} className="party-library-select" onChange={(value) => setStarts(`${day}T${hour}:${value}`)} />
           </div>
         </div>}
+  </>;
+
+  return <div className="party-lobby">
+    <header className="party-lobby-hero">
+      <div className="party-hero-copy">
+        <span className="party-kicker"><FilmSlateIcon size={19} aria-hidden /> RustMovie · Xem chung</span>
+        <h1>Một suất chiếu.<br /> Nhiều người cùng xem.</h1>
+        <p>Đặt giờ, gửi vé cho bạn bè rồi chọn chỗ trong rạp. Phim chạy cùng một mốc thời gian cho cả phòng.</p>
+      </div>
+      <form className="party-invite" aria-label="Vào phòng bằng vé mời" onSubmit={(event) => {
+        event.preventDefault();
+        const code = parsePartyInvite(invite);
+        if (code) navigate(partyUrl(code));
+        else setInviteError("Link hoặc mã phòng chưa đúng.");
+      }}>
+        <label htmlFor="party-invite"><TicketIcon weight="duotone" size={22} aria-hidden /> Đã có vé mời?</label>
+        <div><Input id="party-invite" value={invite} onChange={(event) => { setInvite(event.target.value); setInviteError(""); }}
+          maxLength={300} placeholder="Dán link hoặc mã phòng" autoComplete="off" spellCheck={false} />
+          <Button type="submit" aria-label="Mở phòng từ vé mời"><ArrowRightIcon size={20} aria-hidden /></Button>
+        </div>
+        {inviteError && <small role="alert">{inviteError}</small>}
+      </form>
+    </header>
+
+    <form className="party-create" onSubmit={(event) => void submit(event)}>
+      <div className="party-create-info">
+        <span className="party-kicker">Suất chiếu riêng</span>
+        <h2>Tạo phòng</h2>
+        <p>Phòng chỉ vào được bằng vé mời. Khách cần đăng nhập để giữ ghế và trò chuyện.</p>
+      </div>
+      <div className="party-create-fields" role="region" aria-label="Thiết lập suất chiếu">
+        <section className="party-create-group" aria-label="Chọn phim">
+        <div className="party-library-trigger">
+          <strong>Phim chiếu</strong>
+          <Button type="button" className="party-soft" aria-haspopup="dialog" disabled={loadingMovie} onClick={() => setCatalogOpen(true)}>
+            <MagnifyingGlassIcon size={19} aria-hidden /> {movie ? "Tìm phim khác" : "Tìm phim"}
+          </Button>
+        </div>
+        {movie ? <div className="party-selected">
+          {validPartyMedia(movie.posterUrl) && <img alt="" src={movie.posterUrl} />}
+          <div><strong title={movie.name}>{movie.name}</strong><small>{movie.year ?? movie.originName}</small></div>
+        </div> : <p role={loadingMovie ? "status" : undefined}>{loadingMovie ? "Đang chọn phim…" : "Chọn phim từ kho RustMovie."}</p>}
+        {filmError && <p role="alert">{filmError}</p>}
+        {movie && !!options.length && <div className="party-field">Tập và nguồn phát
+          <GlassSelect value={selection} onChange={setSelection} ariaLabel="Tập và nguồn phát" className="party-library-select"
+            options={options.map(({ source, episode, label }) => ({ value: `${source}:${episode}`, label }))} />
+        </div>}
+        </section>
+        {compactLobby ? <Dialog.Root open={slotOpen} onOpenChange={setSlotOpen}>
+          <Dialog.Trigger asChild><Button className="party-soft party-slot-trigger" type="button" aria-label="Ghế và giờ chiếu">
+            <SlidersHorizontalIcon size={17} aria-hidden />
+            <span>Ghế và giờ chiếu</span><small>{capacity} ghế · {showtime === "now" ? "Chiếu ngay" : `${hour}:${minute}`}</small>
+          </Button></Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="party-panel-overlay" />
+            <Dialog.Content ref={setSlotContent} className="party-panel party-close-dialog party-slot-dialog"
+              onEscapeKeyDown={(event) => {
+                if (slotContent?.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) event.preventDefault();
+              }}>
+              <header><Dialog.Title>Ghế và giờ chiếu</Dialog.Title>
+                <Dialog.Close asChild><Button className="party-catalog-icon" aria-label="Đóng cài đặt suất chiếu"><XIcon size={20} aria-hidden /></Button></Dialog.Close>
+              </header>
+              <Dialog.Description className="sr-only">Chọn số ghế, hẹn giờ hoặc chiếu ngay.</Dialog.Description>
+              {slotFields}
+              <Dialog.Close asChild><Button type="button" className="party-primary">Xong</Button></Dialog.Close>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root> : <section className="party-create-group" aria-label="Ghế và giờ chiếu">{slotFields}</section>}
+      </div>
+      <div className="party-create-actions">
         {problem && <p role="alert" className="party-error">{problem}</p>}
         <Button type="submit" className="party-primary"
           disabled={busy || authLoading || (!!user && (!movie || !chosen))}>

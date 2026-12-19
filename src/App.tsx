@@ -59,7 +59,9 @@ function AppShell() {
   }, [christmas]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
-  const theater = isWatchPage || location.pathname.startsWith("/xem-chung/");
+  const partyLobby = /^\/xem-chung\/?$/.test(location.pathname);
+  const partyRoute = /^\/xem-chung(?:\/|$)/.test(location.pathname);
+  const theater = isWatchPage || (partyRoute && !partyLobby);
 
   // OAuth currently returns to the origin. Keep a room invitation in this tab.
   useEffect(() => {
@@ -150,7 +152,7 @@ function AppShell() {
 
   return (
     <div data-page-mesh={theater ? undefined : ""}
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
+      className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
       {!theater && <AppHeader scrolled={scrolled} />}
 
@@ -158,12 +160,13 @@ function AppShell() {
         id="app-scroll-container"
         ref={scrollRef}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 24)}
-        className="flex-1 overflow-y-auto overflow-x-hidden"
+        className={`min-h-0 flex-1 ${partyLobby ? "overflow-clip" : "overflow-y-auto overflow-x-hidden"}`}
       >
         <AnimatePresence mode="wait">
           <motion.div
+            className={partyLobby ? "h-full" : undefined}
             key={isWatchPage ? "/xem-phim" : location.pathname}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: partyRoute ? 0 : 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24, ease: "easeOut" }}
@@ -187,9 +190,9 @@ function AppShell() {
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-        <div className="pb-24 md:pb-0">
+        {!partyLobby && !location.pathname.startsWith("/xem-chung/") && <div className="pb-24 md:pb-0">
           <AppFooter christmas={christmas} />
-        </div>
+        </div>}
       </main>
 
       {christmas && <>

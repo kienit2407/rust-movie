@@ -23,11 +23,13 @@ export function usePartyRoom(code: string, viewerId: string) {
     let next = 0;
     let ended = false;
     let queued = false;
+    let queuedRealtime = false;
+    let scheduledRealtime = false;
     let healthy = false;
     let stopped = false;
-    async function refresh() {
-      if (ended || stopped || document.hidden) return;
-      if (request) { queued = true; return; }
+    async function refresh(realtime = false) {
+      if (ended || stopped || (document.hidden && !realtime)) return;
+      if (request) { queued = true; queuedRealtime ||= realtime; return; }
       const current = new AbortController();
       request = current;
       const timeout = window.setTimeout(() => current.abort(), 7500);
@@ -47,20 +49,30 @@ export function usePartyRoom(code: string, viewerId: string) {
       } finally {
         window.clearTimeout(timeout);
         if (request === current) request = undefined;
-        if (queued && !ended) { queued = false; change(); }
+        if (queued && !ended) {
+          schedule(queuedRealtime);
+          queued = queuedRealtime = false;
+        }
       }
     }
-    function change() {
+    function schedule(realtime = false) {
+      scheduledRealtime ||= realtime;
       window.clearTimeout(next);
-      next = window.setTimeout(() => void refresh(), 120);
+      next = window.setTimeout(() => {
+        const allowHidden = scheduledRealtime;
+        scheduledRealtime = false;
+        void refresh(allowHidden);
+      }, 120);
     }
+    // Realtime notifications still arrive for an open room in another tab; don't poll in background.
+    const change = () => schedule();
     setConnected(false);
     refreshRef.current = change;
     const tick = window.setInterval(() => {
       if (!healthy || interval++ % 3 === 2) void refresh();
     }, 7000);
     let interval = 0;
-    const unwatch = member ? watchPartyChanges(code, change, (value) => {
+    const unwatch = member ? watchPartyChanges(code, () => schedule(true), (value) => {
       if (ended) return;
       healthy = value;
       setConnected(value);

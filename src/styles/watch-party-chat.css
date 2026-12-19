@@ -100,7 +100,8 @@
   from { opacity: 0; transform: translate(-50%, .25rem); }
 }
 
-.party-chat__composer:focus-within { border-color: #e0ad8aab; }
+.party-chat__composer:focus-within { border-color:#f6ba88; box-shadow:0 0 0 1px #f6ba8870,0 4px 14px #07050888; }
+.party-room .party-chat__composer input:focus-visible { outline:none; }
 .party-chat__composer input {
   color: var(--party-chat-ink);
   flex: 1;
