@@ -228,23 +228,23 @@ export default function SettingsPage() {
       {/* Section 3 — Bộ nhớ & Cache */}
       <Section title={t("desktopStorage")} icon={<Database className="h-4 w-4" />}>
         <div data-motion-group="compact" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+          <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {stats ? formatBytes(stats.dbSizeBytes) : '—'}
             </p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">SQLite DB</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+          <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {stats ? stats.memoryCacheEntries.toLocaleString('vi-VN') : '—'}
             </p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">Mục trong memory cache</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+          <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favorites.length}</p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">Phim yêu thích</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
+          <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{watchHistory.length}</p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">Lượt đã xem</p>
           </div>
@@ -332,7 +332,7 @@ export default function SettingsPage() {
       </Section>
 
       {/* Section 5 — Đóng góp ý kiến & Thông tin ứng dụng */}
-      <section className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] p-4 sm:p-6">
+      <section data-glass-tile className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--bg-elevated)] p-4 sm:p-6">
         <div className="flex items-start gap-4">
           <img src="/app-icon.png" alt="Rust Movie" className="size-9 shrink-0 rounded-xl sm:size-12" />
           <div className="min-w-0 flex-1">

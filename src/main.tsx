@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import "./styles/global.css";
 import App from "./App";
+import "./styles/card-glass.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
