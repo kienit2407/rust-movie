@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Search, SearchX, X } from 'lucide-react';
@@ -6,12 +6,13 @@ import { useApp } from '../context/AppContext';
 import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
-import { GlassSelect } from '../components/GlassSelect';
+import { Button } from '../components/reui/watch-primitives';
 import { MobileBackButton } from '../components/MobileBackButton';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
 const PAGE_SIZE = 24;
+type FilterKey = 'sort' | 'year' | 'country' | 'category';
 
 const YEARS: number[] = Array.from({ length: 27 }, (_, i) => 2026 - i);
 
@@ -34,15 +35,22 @@ export default function SearchPage() {
   const genre = searchParams.get('category') ?? searchParams.get('genre') ?? '';
 
   const [input, setInput] = useState(q);
+  const [activeFilter, setActiveFilter] = useState<FilterKey | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const panelId = 'search-filter-options';
+  const requestRef = useRef(0);
   const [movies, setMovies] = useState<MovieSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
   const runSearch = useCallback(async () => {
+    const requestId = ++requestRef.current;
     if (!q) {
       setMovies([]);
       setTotal(0);
+      setLoading(false);
+      setError(false);
       return;
     }
     setLoading(true);
@@ -56,21 +64,29 @@ export default function SearchPage() {
       params.set('page', String(page));
       params.set('limit', String(PAGE_SIZE));
       const res = await searchMovies(q, params.toString());
+      if (requestId !== requestRef.current) return;
       setMovies(res.items);
       setTotal(res.pagination.totalItems);
     } catch {
-      setError(true);
+      if (requestId === requestRef.current) setError(true);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   }, [q, sort, year, country, genre, page]);
 
+  const invalidateSearch = useCallback(() => { requestRef.current++; }, []);
+
   useEffect(() => {
     void runSearch();
-  }, [runSearch]);
+    return invalidateSearch;
+  }, [runSearch, invalidateSearch]);
+
+  // The popup can change the query while this route stays mounted.
+  useEffect(() => { setInput(q); setActiveFilter(null); }, [q]);
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
+    if (key === 'category') next.delete('genre');
     if (value) next.set(key, value);
     else next.delete(key);
     if (key !== 'page') next.delete('page');
@@ -100,72 +116,88 @@ export default function SearchPage() {
     document.getElementById('app-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const filters: {
+    key: FilterKey;
+    name: string;
+    value: string;
+    options: { value: string; label: string }[];
+  }[] = [
+    { key: 'sort', name: 'Sắp xếp', value: sort, options: [{ value: '', label: 'Mặc định' }, ...SORTS] },
+    { key: 'year', name: 'Năm', value: year, options: [{ value: '', label: 'Mọi năm' }, ...YEARS.map((y) => ({ value: String(y), label: String(y) }))] },
+    { key: 'country', name: 'Quốc gia', value: country, options: [{ value: '', label: 'Mọi quốc gia' }, ...countries.map((c) => ({ value: c.slug, label: c.name }))] },
+    { key: 'category', name: 'Thể loại', value: genre, options: [{ value: '', label: 'Mọi thể loại' }, ...genres.map((g) => ({ value: g.slug, label: g.name }))] },
+  ];
+  const choices = filters.find((filter) => filter.key === activeFilter);
+  const filterChip = 'min-h-11 min-w-0 max-w-full rounded-full border px-3 text-sm';
+
   return (
     <div className="mx-auto max-w-[1680px] px-4 pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
       <div className="relative z-30 mx-auto max-w-3xl">
-        <MobileBackButton />
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitSearch(input);
-          }}
-          className="relative"
-        >
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/40" />
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            type="search"
-            name="q"
-            placeholder="Tìm phim, bộ phim, đạo diễn..."
-            className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-12 pr-12 text-base text-white placeholder:text-white/40 outline-none transition focus:border-white/30 sm:py-4 sm:text-lg"
-          />
-          <button
-            type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-white px-3.5 py-1.5 text-sm font-semibold text-black transition hover:bg-white/90 sm:px-4 sm:py-2"
+        <div className="flex items-center gap-2 sm:gap-3">
+          <MobileBackButton />
+          <form
+            aria-label="Tìm phim trên trang kết quả"
+            onSubmit={(e) => { e.preventDefault(); submitSearch(input); }}
+            className="flex min-h-12 min-w-0 flex-1 items-center gap-1 rounded-full border border-white/12 bg-white/[0.06] py-0.5 pl-3 pr-0.5 focus-within:border-white/35 sm:min-h-14 sm:gap-2 sm:pl-4"
           >
-            Tìm
-          </button>
-        </form>
-
-        <div className="hide-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0">
-          <GlassSelect
-            ariaLabel="Sắp xếp"
-            value={sort}
-            onChange={(v) => updateParam('sort', v)}
-            options={[
-              { value: '', label: 'Sắp xếp' },
-              ...SORTS.map((s) => ({ value: s.value, label: s.label })),
-            ]}
-          />
-          <GlassSelect
-            ariaLabel="Lọc theo năm"
-            value={year}
-            onChange={(v) => updateParam('year', v)}
-            options={[
-              { value: '', label: 'Mọi năm' },
-              ...YEARS.map((y) => ({ value: String(y), label: String(y) })),
-            ]}
-          />
-          <GlassSelect
-            ariaLabel="Lọc theo quốc gia"
-            value={country}
-            onChange={(v) => updateParam('country', v)}
-            options={[
-              { value: '', label: 'Tất cả quốc gia' },
-              ...countries.map((c) => ({ value: c.slug, label: c.name })),
-            ]}
-          />
-          <GlassSelect
-            ariaLabel="Lọc theo thể loại"
-            value={genre}
-            onChange={(v) => updateParam('category', v)}
-            options={[
-              { value: '', label: 'Tất cả thể loại' },
-              ...genres.map((g) => ({ value: g.slug, label: g.name })),
-            ]}
-          />
+            <Search className="size-4 shrink-0 text-white/55 sm:size-5" aria-hidden />
+            <input
+              ref={searchRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              type="text"
+              name="q"
+              enterKeyHint="search"
+              aria-label="Tên phim"
+              placeholder="Tìm phim, bộ phim, đạo diễn..."
+              className="h-11 w-0 min-w-0 flex-1 bg-transparent px-1 text-base text-white outline-none placeholder:text-white/50"
+            />
+            {input && <button type="button" aria-label="Xóa từ khóa trên trang kết quả"
+              onClick={() => { setInput(''); updateParam('q', ''); searchRef.current?.focus(); }}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-white/65 hover:bg-white/10 hover:text-white">
+              <X className="size-4" aria-hidden />
+            </button>}
+            <Button type="submit" variant="default" className="shrink-0 rounded-full px-4">Tìm</Button>
+          </form>
         </div>
+
+        <div aria-label="Bộ lọc tìm kiếm" role="group" className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
+          {filters.map((filter) => {
+            const selected = filter.options.find((option) => option.value === filter.value);
+            return <Button key={filter.key} type="button"
+              aria-label={filter.value && selected ? `${filter.name}: ${selected.label}` : filter.name}
+              aria-expanded={activeFilter === filter.key} aria-controls={activeFilter === filter.key ? panelId : undefined}
+              onClick={() => setActiveFilter((v) => v === filter.key ? null : filter.key)}
+              className={`${filterChip} ${filter.value || activeFilter === filter.key ? 'border-white/35 bg-white/[0.13] text-white' : 'border-white/10 text-white/80'}`}>
+              <span className="truncate">{filter.value && selected ? selected.label : filter.name}</span>
+            </Button>;
+          })}
+        </div>
+
+        {choices && (
+          <div id={panelId} role="group" aria-label={`Chọn ${choices.name.toLowerCase()}`}
+            className="mt-2 max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-white/[0.045] p-2.5 sm:max-h-56 sm:p-3"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                setActiveFilter(null);
+                document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)?.focus();
+              }
+            }}>
+            <div className="flex flex-wrap gap-2">
+              {choices.options.map((option) => (
+                <Button key={option.value} type="button" aria-pressed={option.value === choices.value}
+                  onClick={() => {
+                    updateParam(choices.key, option.value);
+                    document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)?.focus();
+                    setActiveFilter(null);
+                  }}
+                  className={`${filterChip} ${option.value === choices.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
+                  <span className="truncate">{option.label}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {searchHistory.length > 0 && (
           <div className="mt-4 sm:mt-6">
@@ -176,7 +208,7 @@ export default function SearchPage() {
                 onClick={clearSearchHistory}
                 className="text-xs text-white/50 transition hover:text-white"
               >
-                Clear all
+                Xóa tất cả
               </button>
             </div>
             <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">

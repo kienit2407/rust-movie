@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "./reui/watch-primitives";
 import { EpisodePicker } from "./EpisodePicker";
+import { SourcePicker } from "./SourcePicker";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { formatDurationMs, buildFallbackEmbedUrl } from "../utils/format";
@@ -433,12 +434,17 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     return () => { if (sleepTimerRef.current) window.clearInterval(sleepTimerRef.current); };
   }, [sleep, showOsd]);
 
+  const closeEpisodeDrawer = useCallback(() => {
+    setEpDrawerOpen(false);
+    wrapRef.current?.querySelector<HTMLButtonElement>('[aria-label="Danh sách tập"]')?.focus({ preventScroll: true });
+  }, []);
+
   // --- Keyboard shortcuts (desktop) --------------------------------------------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       const k = e.key.toLowerCase();
-      if (k === "escape") { setSettingsOpen(false); setEpDrawerOpen(false); setShowKeys(false); return; }
+      if (k === "escape") { setSettingsOpen(false); if (epDrawerOpen) closeEpisodeDrawer(); setShowKeys(false); return; }
       if (el?.closest("input, textarea, select, button, a, [contenteditable=true]") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (k === " ") {
         e.preventDefault();
@@ -484,7 +490,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd]);
+  }, [togglePlay, seekBy, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, epDrawerOpen, closeEpisodeDrawer]);
 
   // Auto-next countdown (ended) + next-up pre-roll card.
   useEffect(() => {
@@ -1019,16 +1025,10 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>
-                <Button type="button" onClick={() => setEpDrawerOpen(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></Button>
+                <Button type="button" onClick={closeEpisodeDrawer} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></Button>
               </div>
-              {serverNames && serverNames.length > 1 && onSelectServer && (
-                <div className="flex flex-wrap gap-1 border-b border-white/10 px-3 py-2">
-                  {serverNames.map((s, i) => (
-                    <Button key={s + i} type="button" onClick={() => onSelectServer(i)}
-                      className={`rounded-md px-2 py-1 text-[11px] ${i === currentServerIdx ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{s}</Button>
-                  ))}
-                </div>
-              )}
+              {serverNames && onSelectServer && <SourcePicker placement="drawer" names={serverNames}
+                selectedIndex={currentServerIdx ?? 0} onSelect={onSelectServer} />}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
                 <EpisodePicker appearance="screen" episodes={episodeNames} activeIndex={currentEpisodeIdx ?? 0}
                   onSelect={(index) => { onSelectEpisode(index); setEpDrawerOpen(false); }} />

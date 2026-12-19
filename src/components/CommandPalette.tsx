@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Clock,
   Home,
@@ -34,6 +35,7 @@ export default function CommandPalette() {
   } = useApp();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
   const tr = (key: string, fallback: string) => {
     const val = t(key);
     return val === key ? fallback : val;
@@ -43,6 +45,7 @@ export default function CommandPalette() {
   const [results, setResults] = useState<MovieSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(-1);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -58,23 +61,32 @@ export default function CommandPalette() {
     [t]
   );
 
-  // Reset + focus on open
+  const close = useCallback(() => setCommandPaletteOpen(false), [setCommandPaletteOpen]);
+
+  // The browser's modal top layer prevents the app header, results and filters
+  // from competing for stacking order or keyboard focus.
   useEffect(() => {
-    if (commandPaletteOpen) {
-      setQuery("");
-      setResults([]);
-      setSelected(-1);
-      setLoading(false);
-      const id = requestAnimationFrame(() => inputRef.current?.focus());
-      return () => cancelAnimationFrame(id);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!commandPaletteOpen) {
+      if (dialog.open) dialog.close();
+      return;
     }
-  }, [commandPaletteOpen]);
+    const seed = location.pathname === "/tim-kiem" ? new URLSearchParams(location.search).get("q") ?? "" : "";
+    setQuery(seed);
+    setResults([]);
+    setSelected(-1);
+    setLoading(Boolean(seed));
+    if (!dialog.open) dialog.showModal();
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [commandPaletteOpen, location.pathname, location.search]);
 
   // Debounced live search (280ms)
   useEffect(() => {
     const q = query.trim();
     setSelected(-1);
-    if (!q) {
+    if (!commandPaletteOpen || !q) {
       setResults([]);
       setLoading(false);
       return;
@@ -99,20 +111,7 @@ export default function CommandPalette() {
       cancelled = true;
       window.clearTimeout(id);
     };
-  }, [query]);
-
-  const close = () => setCommandPaletteOpen(false);
-
-  // Escape closes the palette even when focus has left the input
-  // (e.g. after clicking a result row).
-  useEffect(() => {
-    if (!commandPaletteOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [commandPaletteOpen]);
+  }, [query, commandPaletteOpen]);
 
   const goMovie = (m: MovieSummary) => {
     close();
@@ -124,15 +123,14 @@ export default function CommandPalette() {
     if (!q) return;
     addSearchHistory(q);
     close();
-    navigate(`/tim-kiem?q=${encodeURIComponent(q)}`);
+    const params = location.pathname === "/tim-kiem" ? new URLSearchParams(location.search) : new URLSearchParams();
+    params.set("q", q);
+    params.delete("page");
+    navigate(`/tim-kiem?${params.toString()}`);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-      return;
-    }
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (results.length === 0) return;
@@ -162,30 +160,22 @@ export default function CommandPalette() {
     el?.scrollIntoView({ block: "nearest" });
   }, [selected, results]);
 
-  return (
-    <AnimatePresence>
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      id="movie-search-popup"
+      aria-label={t("desktopSearch")}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClose={() => { if (!dialogRef.current?.open) close(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent px-3 pt-[max(12px,env(safe-area-inset-top))] text-inherit backdrop:bg-black/65 backdrop:backdrop-blur-sm sm:pt-[12vh]"
+    >
       {commandPaletteOpen && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-[14vh]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) close();
-          }}
-          style={{ background: "rgba(5,6,10,0.55)", backdropFilter: "blur(6px)" }}
-        >
           <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("desktopSearch")}
-            initial={{ opacity: 0, scale: 0.96, y: -8 }}
+            initial={{ opacity: 0, scale: 0.98, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -8 }}
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="liquid-glass w-[620px] max-w-[92vw] overflow-hidden rounded-3xl"
-            onKeyDown={onKeyDown}
+            transition={{ duration: 0.16 }}
+            className="liquid-glass mx-auto flex max-h-[min(650px,calc(100dvh-24px))] w-full max-w-[620px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#151519] sm:max-h-[73dvh]"
           >
             {/* Input row */}
             <div
@@ -197,10 +187,13 @@ export default function CommandPalette() {
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={onKeyDown}
                 name="desktop-search"
+                type="text"
+                enterKeyHint="search"
                 aria-label={t("desktopSearchPlaceholder")}
                 placeholder={t("desktopSearchPlaceholder")}
-                className="h-[54px] flex-1 bg-transparent text-[15px] text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
+                className="min-h-[54px] min-w-0 flex-1 bg-transparent text-base text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
               />
               {query && (
                 <button
@@ -210,14 +203,18 @@ export default function CommandPalette() {
                     setQuery("");
                     inputRef.current?.focus();
                   }}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--text-primary)]"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--text-primary)]"
                 >
                   <X size={14} />
                 </button>
               )}
+              <button type="button" aria-label={tr("desktopSearchClose", "Đóng tìm kiếm")} onClick={close}
+                className="min-h-11 shrink-0 px-1 text-sm text-white/70 hover:text-white">
+                {tr("desktopSearchClose", "Đóng")}
+              </button>
             </div>
 
-            <div ref={listRef} className="max-h-[46vh] overflow-y-auto p-2">
+            <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
               {/* Loading skeleton */}
               {loading && (
                 <div className="space-y-1 p-1">
@@ -381,9 +378,19 @@ export default function CommandPalette() {
               )}
             </div>
 
+            {query.trim() && (
+              <div className="shrink-0 border-t border-white/10 px-3 py-1.5">
+                <button type="button" onClick={submitQuery}
+                  className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full px-3 text-left text-sm text-white/85 hover:bg-white/[0.08] hover:text-white">
+                  <Search size={16} className="shrink-0" aria-hidden />
+                  <span className="truncate">{t("desktopSearch")}: {query.trim()}</span>
+                </button>
+              </div>
+            )}
+
             {/* Footer hints */}
             <div
-              className="flex items-center gap-4 px-4 py-2 text-[11px] text-[var(--text-muted)]"
+              className="hidden shrink-0 items-center gap-4 px-4 py-2 text-[11px] text-[var(--text-muted)] sm:flex"
               style={{ borderTop: "1px solid var(--border-subtle)" }}
             >
               <span>
@@ -400,8 +407,8 @@ export default function CommandPalette() {
               </span>
             </div>
           </motion.div>
-        </motion.div>
       )}
-    </AnimatePresence>
+    </dialog>,
+    document.body,
   );
 }

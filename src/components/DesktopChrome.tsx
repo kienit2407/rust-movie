@@ -48,6 +48,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
     user,
     profile,
     setAuthModalOpen,
+    commandPaletteOpen,
+    setCommandPaletteOpen,
   } = useApp();
   const { t } = useI18n();
   const location = useLocation();
@@ -57,17 +59,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
   const [maximized, setMaximized] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Focus the expandable search input as it opens.
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen]);
-
   const isMacDesktop = isTauriRuntime() && platform.os === "macos";
   const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
 
@@ -105,7 +98,6 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
     setDropdown(null);
     setMobileMenuOpen(false);
     setMobileSection(null);
-    setSearchOpen(false);
   }, [location.pathname, location.search]);
 
   const navItems = [
@@ -348,59 +340,23 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           </nav>
         </div>
 
-        {/* Right: expandable search + utility icons + account + Windows controls */}
+        {/* Search uses the original shared popup; it never widens the header. */}
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {/* Expandable search: icon by default, smooth width/opacity expand on
-              click; ESC closes; Enter submits to the search page. ⌘K opens the
-              command palette (handled globally in AppContext). */}
-          <div className="flex items-center">
-            <div
-              className={`overflow-hidden transition-[width,opacity] duration-300 ease-[var(--ease-cinema)] ${
-                searchOpen ? "w-44 opacity-100 sm:w-60" : "w-0 opacity-0"
-              }`}
-            >
-              <input
-                ref={searchInputRef}
-                type="search"
-                name="q"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setSearchOpen(false);
-                    setSearchQuery("");
-                  } else if (e.key === "Enter" && searchQuery.trim()) {
-                    navigate(`/tim-kiem?q=${encodeURIComponent(searchQuery.trim())}`);
-                    setSearchOpen(false);
-                  }
-                }}
-                onBlur={() => {
-                  if (!searchQuery.trim()) setSearchOpen(false);
-                }}
-                placeholder={t("desktopSearchPlaceholder")}
-                aria-label={t("desktopSearch")}
-                className="h-9 w-44 rounded-full bg-white/[0.08] pl-4 pr-3 text-[13px] text-white placeholder:text-white/40 outline-none ring-1 ring-white/10 focus:ring-white/25 sm:w-60"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (searchOpen) {
-                  if (searchQuery.trim()) {
-                    navigate(`/tim-kiem?q=${encodeURIComponent(searchQuery.trim())}`);
-                  }
-                  setSearchOpen(false);
-                } else {
-                  setSearchOpen(true);
-                }
-              }}
-              aria-label={t("desktopSearch")}
-              aria-expanded={searchOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
-            >
-              <Search size={17} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDropdown(null);
+              setMobileMenuOpen(false);
+              setCommandPaletteOpen(true);
+            }}
+            title={t("desktopSearch")}
+            aria-label={t("desktopSearch")}
+            aria-haspopup="dialog"
+            aria-expanded={commandPaletteOpen}
+            className="flex size-11 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white"
+          >
+            <Search size={18} aria-hidden />
+          </button>
 
           <Link
             to="/thu-vien"
@@ -639,6 +595,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
 // ---------------------------------------------------------------------------
 
 export function MobileBottomNav() {
+  const { commandPaletteOpen, setCommandPaletteOpen } = useApp();
   const location = useLocation();
   const { t } = useI18n();
 
@@ -678,26 +635,28 @@ export function MobileBottomNav() {
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = tab.match(location.pathname);
-        return (
-          <Link
-            key={tab.to}
-            to={tab.to}
-            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${
-              active ? "text-white" : "text-white/60 hover:text-white/90"
-            }`}
-          >
+        const itemClass = `relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${active ? "text-white" : "text-white/60 hover:text-white/90"}`;
+        const content = (
+          <>
             {active && (
               <motion.span
                 layoutId="mobile-bottom-nav-pill"
-                className="absolute inset-0 rounded-full bg-white/[0.14] border border-white/[0.12]"
+                className="absolute inset-0 rounded-full border border-white/[0.12] bg-white/[0.14]"
                 transition={{ type: "spring", stiffness: 460, damping: 34 }}
               />
             )}
-            <Icon
-              size={18}
-              className={`relative z-10 ${active ? "text-[var(--accent-bright)]" : ""}`}
-            />
+            <Icon size={18} aria-hidden className={`relative z-10 ${active ? "text-[var(--accent-bright)]" : ""}`} />
             <span className="relative z-10 truncate">{tab.label}</span>
+          </>
+        );
+        return tab.to === "/tim-kiem" ? (
+          <button key={tab.to} type="button" aria-haspopup="dialog" aria-expanded={commandPaletteOpen}
+            className={itemClass} onClick={() => setCommandPaletteOpen(true)}>
+            {content}
+          </button>
+        ) : (
+          <Link key={tab.to} to={tab.to} aria-current={active ? "page" : undefined} className={itemClass}>
+            {content}
           </Link>
         );
       })}

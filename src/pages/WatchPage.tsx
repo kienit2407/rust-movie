@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, HardDrivesIcon, CaretLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
@@ -13,6 +13,7 @@ import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
 import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
 import { EpisodePicker } from "../components/EpisodePicker";
+import { SourcePicker } from "../components/SourcePicker";
 import { episodeNumber } from "../utils/episodeGroups";
 
 const SAVE_THROTTLE_MS = 5000;
@@ -26,6 +27,8 @@ export default function WatchPage() {
   const targetId = (location.state as { watchTrailId?: number } | null)?.watchTrailId;
   const navigate = useNavigate();
   const [trailId, setTrailId] = useState<number>();
+  const watchPageRef = useRef<HTMLDivElement>(null);
+  const restoreDrawerFocus = useRef(false);
 
   const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
@@ -92,6 +95,7 @@ export default function WatchPage() {
   }, [slug, targetId]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
+  const serverNames = useMemo(() => servers.map((server) => server.serverName), [servers]);
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
   const episodeNames = useMemo(() => episodes.map((episode) => episode.name), [episodes]);
@@ -138,10 +142,12 @@ export default function WatchPage() {
 
   const selectServer = useCallback(
     (s: number) => {
-      if (s === serverIdx) return;
+      if (s === serverIdx || !servers[s]) return;
       const name = episodes[epIdx]?.name;
       const number = name == null ? null : episodeNumber(name);
-      const match = servers[s]?.serverData.findIndex((ep) => ep.name === name || (number != null && episodeNumber(ep.name) === number)) ?? -1;
+      const nextEpisodes = servers[s].serverData;
+      const exact = nextEpisodes.findIndex((ep) => ep.name === name);
+      const match = exact >= 0 || number == null ? exact : nextEpisodes.findIndex((ep) => episodeNumber(ep.name) === number);
       const nextEp = Math.max(0, match);
       resumedRef.current = false;
       lastSaveRef.current = 0;
@@ -153,6 +159,25 @@ export default function WatchPage() {
     },
     [serverIdx, episodes, epIdx, servers, trailId, updateUrl],
   );
+
+  const selectServerFromDrawer = useCallback((index: number) => {
+    if (index === serverIdx || !servers[index]) return;
+    restoreDrawerFocus.current = true;
+    selectServer(index);
+  }, [serverIdx, servers, selectServer]);
+
+  useEffect(() => {
+    if (!restoreDrawerFocus.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      restoreDrawerFocus.current = false;
+      const fullscreen = document.fullscreenElement;
+      const focusTarget = fullscreen
+        ? fullscreen.querySelector<HTMLButtonElement>('[aria-label="Danh sách tập"]')
+        : watchPageRef.current?.querySelector<HTMLButtonElement>('[data-source-picker="page"] [aria-checked="true"]');
+      focusTarget?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [serverIdx]);
 
   const handleProgress = useCallback(
     (positionMs: number, durationMs: number) => {
@@ -210,7 +235,7 @@ export default function WatchPage() {
         ? "Phụ đề" : movie.lang;
 
   return (
-    <div className="watch-page min-h-screen">
+    <div className="watch-page min-h-screen" ref={watchPageRef}>
       <div className="mx-auto max-w-[1568px] lg:px-8">
         <header className="flex min-h-14 items-center gap-2 px-2 sm:px-4 lg:px-0">
           <Link to={`/phim/${movie.slug}`} className="watch-action gap-2 px-2" aria-label="Chi tiết phim">
@@ -238,9 +263,9 @@ export default function WatchPage() {
                   episodeNames={showEpisodeControls ? episodeNames : undefined}
                   currentEpisodeIdx={epIdx}
                   onSelectEpisode={selectEpisode}
-                  serverNames={servers.map((server) => server.serverName)}
+                  serverNames={serverNames}
                   currentServerIdx={serverIdx}
-                  onSelectServer={selectServer}
+                  onSelectServer={selectServerFromDrawer}
                 />
               ) : (
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
@@ -274,16 +299,7 @@ export default function WatchPage() {
                 </Button>
               </div>}
 
-              {showSource && (
-                <label className="mb-3 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-                  <HardDrivesIcon size={18} className="shrink-0" aria-hidden />
-                  <span className="shrink-0">Nguồn phát</span>
-                  <select aria-label="Nguồn phát" value={serverIdx} onChange={(e) => selectServer(Number(e.target.value))}
-                    className="min-h-11 min-w-0 flex-1 rounded-md border border-white/10 bg-[var(--bg-elevated)] px-2 text-[var(--text-primary)]">
-                    {servers.map((server, i) => <option key={server.serverName + i} value={i}>{server.serverName}</option>)}
-                  </select>
-                </label>
-              )}
+              {showSource && <SourcePicker names={serverNames} selectedIndex={serverIdx} onSelect={selectServer} />}
 
               {showEpisodeControls && <>
                 {episodes.length > 1 && (
