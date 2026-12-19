@@ -12,20 +12,21 @@ export function validPartyMedia(source: unknown): source is string {
   } catch { return false; }
 }
 
-export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
+export function PartyScreen({ reading, source, poster, now, sourceStatus, onRetry }: {
   reading: PartyReading;
   source?: string;
   poster?: string;
   now: number;
   sourceStatus: "loading" | "ready" | "missing";
+  onRetry: () => void;
 }) {
   const { room, clockOffset } = reading;
   const start = Date.parse(room.startsAt);
   const started = now >= start;
   const [entered, setEntered] = useState(false);
   const [muted, setMuted] = useState(true);
-  const [problem, setProblem] = useState("");
-  const [mediaAttempt, setMediaAttempt] = useState(0);
+  const [failedSource, setFailedSource] = useState<string>();
+  const problem = failedSource && failedSource === source ? "Nguồn phim không tải được. Anh thử kết nối lại nhé." : "";
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const playing = room.playback.playing;
@@ -37,16 +38,17 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
     const node = video.current;
     if (!wantsMedia || !source || !node) return;
     let engine: Hls | undefined;
-    const failed = () => setProblem("Nguồn phim không tải được. Anh thử kết nối lại nhé.");
+    const failed = () => setFailedSource(source);
     node.addEventListener("error", failed);
-    if (node.canPlayType("application/vnd.apple.mpegurl") || /\.mp4(?:[?#]|$)/i.test(source)) node.src = source;
-    else if (Hls.isSupported()) {
+    if (!/\.mp4(?:[?#]|$)/i.test(source) && Hls.isSupported()) {
       engine = new Hls({ backBufferLength: 30 });
       engine.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) failed();
       });
-      engine.loadSource(source);
       engine.attachMedia(node);
+      engine.loadSource(source);
+    } else if (/\.mp4(?:[?#]|$)/i.test(source) || node.canPlayType("application/vnd.apple.mpegurl")) {
+      node.src = source;
     } else failed();
     return () => {
       node.removeEventListener("error", failed);
@@ -55,7 +57,7 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
       node.removeAttribute("src");
       node.load();
     };
-  }, [wantsMedia, source, mediaAttempt]);
+  }, [wantsMedia, source]);
 
   useEffect(() => {
     const node = video.current;
@@ -74,7 +76,9 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
       node.playbackRate = playing && Math.abs(delta) >= 0.28 && Math.abs(delta) < 1.35 ? (delta > 0 ? 1.04 : 0.96) : 1;
       if (playing && !finished && node.paused && !waiting && !autoplayBlocked) {
         waiting = true;
-        void node.play().catch(() => { if (alive) setAutoplayBlocked(true); }).finally(() => { waiting = false; });
+        void node.play().catch((error: unknown) => {
+          if (alive && error instanceof DOMException && error.name === "NotAllowedError") setAutoplayBlocked(true);
+        }).finally(() => { waiting = false; });
       } else if ((!playing || finished) && !node.paused) node.pause();
     };
     correct();
@@ -87,7 +91,13 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
       node.removeEventListener("loadedmetadata", correct);
       node.removeEventListener("canplay", correct);
     };
-  }, [wantsMedia, playing, anchor, position, clockOffset, problem, autoplayBlocked, mediaAttempt]);
+  }, [wantsMedia, source, playing, anchor, position, clockOffset, problem, autoplayBlocked]);
+
+  const retry = () => {
+    setFailedSource(undefined);
+    setAutoplayBlocked(false);
+    onRetry();
+  };
 
   return <div className="party-screen">
     {wantsMedia ? <>
@@ -98,7 +108,7 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
       {(problem || autoplayBlocked) && <div className="party-screen-cover">
         <p>{problem || "Trình duyệt cần anh bấm để phát phim."}</p>
         <Button type="button" onClick={() => {
-          if (problem) { setProblem(""); setAutoplayBlocked(false); setMediaAttempt((n) => n + 1); return; }
+          if (problem) { retry(); return; }
           setAutoplayBlocked(false);
           void video.current?.play().catch(() => setAutoplayBlocked(true));
         }}>{problem ? "Kết nối lại" : "Phát phim"}</Button>
@@ -116,8 +126,11 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus }: {
             {entered ? "Đã sẵn sàng · tự phát khi tới giờ" : "Sẵn sàng xem"}
           </Button>}
         </> : sourceStatus === "ready" && validPartyMedia(source)
-            ? <Button type="button" onClick={() => { setEntered(true); setProblem(""); }}><PlayIcon size={17} weight="fill" aria-hidden /> Vào màn chiếu</Button>
-            : <p>{sourceStatus === "loading" ? "Đang kết nối nguồn phát…" : "Nguồn phim của suất chiếu không còn khả dụng."}</p>}
+            ? <Button type="button" onClick={() => { setEntered(true); setFailedSource(undefined); }}><PlayIcon size={17} weight="fill" aria-hidden /> Vào màn chiếu</Button>
+            : sourceStatus === "loading" ? <p>Đang kết nối nguồn phát…</p> : <>
+              <p>Nguồn phim của suất chiếu không tải được.</p>
+              <Button type="button" onClick={retry}>Kết nối lại</Button>
+            </>}
       </div>
     </>}
   </div>;

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Khi nguồn phát lỗi trong phòng xem chung, tải lại nguồn của tập đang chiếu trên thiết bị gặp lỗi mà không làm gián đoạn người khác.
+
 - Chủ phòng thấy phòng hiện tại ngay ở sảnh và có thể vào lại bằng tài khoản, không cần vé. Hủy phòng đang có trước khi tạo phòng mới.
 - Rời phòng không hủy suất chiếu. Khi người cuối rời đi, giữ vé mời thêm 10 phút; chủ phòng có thể hủy ngay.
 - Căn giữa màn kiểm tra đăng nhập và vé vào rạp.

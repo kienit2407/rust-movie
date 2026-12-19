@@ -38,7 +38,8 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
   const movieSlug = room?.movieSlug;
   const sourceKey = room?.sourceKey;
   const episode = room?.episodeSlug;
-  const mediaKey = JSON.stringify([movieSlug, sourceKey, episode]);
+  const [mediaRefresh, setMediaRefresh] = useState(0);
+  const mediaKey = JSON.stringify([movieSlug, sourceKey, episode, mediaRefresh]);
   const [media, setMedia] = useState<{ key?: string; url?: string; poster?: string; episodeLabel?: string; status: "loading" | "ready" | "missing" }>({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [pendingSeat, setPendingSeat] = useState<number | null>(null);
@@ -68,7 +69,7 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
     if (!movieSlug || sourceKey == null || episode == null) return;
     let active = true;
     setMedia({ status: "loading", key: mediaKey });
-    void getMovieDetail(movieSlug).then((movie) => {
+    void getMovieDetail(movieSlug, { fresh: mediaRefresh > 0 }).then((movie) => {
       if (!active) return;
       const server = movie.episodes[Number(sourceKey)];
       const selected = server?.serverData.find((item, index) => episodeKey(item.slug, index) === episode);
@@ -76,7 +77,7 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
         status: validPartyMedia(selected?.linkM3u8) ? "ready" : "missing" });
     }).catch(() => { if (active) setMedia({ key: mediaKey, status: "missing" }); });
     return () => { active = false; };
-  }, [mediaKey, movieSlug, sourceKey, episode]);
+  }, [mediaKey, movieSlug, sourceKey, episode, mediaRefresh]);
 
   if (!room || !reading) {
     const canJoin = problem?.code === "watch_party_not_member";
@@ -220,7 +221,8 @@ function PartyRoom({ code, viewerId }: { code: string; viewerId: string }) {
     </div>
     {stale && <p className="party-error" role="status">Chưa cập nhật được trạng thái phòng. <Button type="button" onClick={reconnect}>Kết nối lại</Button></p>}
     <PartyAuditorium capacity={room.capacity} seat={seat} messages={room.messages} viewerId={viewerId}
-      screen={<PartyScreen reading={reading} now={now} source={selectedMedia.url} poster={selectedMedia.poster} sourceStatus={selectedMedia.status} />}
+      screen={<PartyScreen reading={reading} now={now} source={selectedMedia.url} poster={selectedMedia.poster}
+        sourceStatus={selectedMedia.status} onRetry={() => setMediaRefresh((attempt) => attempt + 1)} />}
       onSend={async (body) => { accept(await sendPartyChat(code, body)); }}
       playback={isHost && started ? { playing: room.playback.playing, disabled: busy || stale,
         toggle: () => void changePlayback(!room.playback.playing, current) } : undefined} />

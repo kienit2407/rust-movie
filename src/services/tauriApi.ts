@@ -449,9 +449,10 @@ export function getLatestMovies(page: number, limit: number): Promise<MovieListR
   return invoke<MovieListResponse>("get_latest_movies", { page, limit });
 }
 
-export function getMovieDetail(slug: string): Promise<MovieDetail> {
+export function getMovieDetail(slug: string, { fresh = false } = {}): Promise<MovieDetail> {
   if (!isTauriRuntime()) {
     return fetch(`${KKPHIM_API}/phim/${encodeURIComponent(slug)}`, {
+      cache: fresh ? "no-store" : "default",
       headers: { Accept: "application/json" },
     })
       .then(async (response) => {
