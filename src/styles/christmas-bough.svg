@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="88" viewBox="0 0 238 88" fill="none">
+  <defs>
+    <linearGradient id="needle" x2=".9" y2="1">
+      <stop stop-color="#193a29"/><stop offset=".62" stop-color="#527b55"/><stop offset="1" stop-color="#98ab78"/>
+    </linearGradient>
+    <radialGradient id="bulb"><stop stop-color="#fff2bd"/><stop offset=".44" stop-color="#f4ba76"/><stop offset="1" stop-color="#e6915040"/></radialGradient>
+  </defs>
+  <path d="M-5-4C8 15 32 24 55 18c44-11 93-9 169-17M-6-5C17 21 24 37 62 62m-42-42C23 40 23 59 41 83M43 12c31 8 53 21 96 24m-42-24c24-3 53 2 104-11" stroke="#213f34" stroke-width="3"/>
+  <g stroke="url(#needle)" stroke-linecap="round" stroke-width="1.2">
+    <path d="M65 15 44 4m16 13L34 14m34 2L54 7m9 12L34 27m43-12L62 4m14 13-23 10m34-10L78 6m16 8L76 25m28-11L91 6m16 8L93 25m23-14-13-8m21 8-14 10m29-10-11-8m19 7-13 8m24-9 22 4m7-6 18 3m-38-2 22-8"/>
+    <path d="M20 28 3 23m20 11-18-1m18 7L9 41m19 5-17 6m19 0-12 9m14-5-9 17m11-12-3 15m6-10 14 11m-16-15 11 5M24 30l19 8m-11 3 22 3m-19 1 11 10m-7-4 25 2m-19 1 14 10m-5-7 16 5m-20-8 5-15m-11 8-4-17m1 10-7-16"/>
+    <path d="M62 20l9 12m2-10 10 11m-2-9 15 14m2-10 16 12m-8-9 24 10m-14-9 23 5m-31-7 6-8m-24 4 5-11m29 18 13-4m-9 5 22 1"/>
+  </g>
+  <path d="M7 23c15 24 31 32 57 24C91 38 72 13 113 22c23 5 51 4 78-9" stroke="#aa7d4d" stroke-width=".55" opacity=".72"/>
+  <g fill="#ad4a3b"><circle cx="31" cy="42" r="2.2"/><circle cx="35" cy="46" r="2"/><circle cx="31" cy="49" r="1.65"/><circle cx="98" cy="18" r="2"/><circle cx="102" cy="15" r="1.5"/></g>
+  <g fill="url(#bulb)"><circle cx="15" cy="33" r="4.3"/><circle cx="50" cy="51" r="4.5"/><circle cx="77" cy="38" r="4.2"/><circle cx="115" cy="23" r="4.3"/><circle cx="151" cy="24" r="3.8"/><circle cx="183" cy="16" r="3.5"/></g>
+  <path d="M43 53v5m0 13v4m-10-11h5m10 0h5m-10-4v9m-4-4h8" stroke="#ffdfa3" stroke-width=".7" opacity=".82"/>
+</svg>
