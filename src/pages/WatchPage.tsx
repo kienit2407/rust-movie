@@ -271,7 +271,7 @@ export default function WatchPage() {
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
               )}
             </div>
-            <section className="watch-film-meta px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
+            <section data-motion-group="panel" className="watch-film-meta px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                 {currentEpLabel && <Badge variant="info" data-film-badge="episode">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
@@ -290,7 +290,7 @@ export default function WatchPage() {
             </section>
           </div>
           {(showEpisodeControls || showSource || recommendations.length > 0) && <aside className="min-w-0 px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
-            {(showEpisodeControls || showSource) && <div className="watch-episode-panel">
+            {(showEpisodeControls || showSource) && <div data-motion-item className="watch-episode-panel">
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
                 <Button role="switch" aria-checked={settings.autoNextEpisode} className="watch-auto-switch"
@@ -318,7 +318,7 @@ export default function WatchPage() {
 
             {recommendations.length > 0 && <section className="mt-6">
               <h2 className="mb-3 text-base font-semibold">Có thể bạn cũng thích</h2>
-              <div className="space-y-1">
+              <div data-motion-group className="space-y-1">
                 {recommendations.map((m) => (
                   <Link key={m.slug} to={`/phim/${m.slug}`}
                     className="group flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.06]">

@@ -64,7 +64,7 @@ export function SourcePicker({ names, selectedIndex, onSelect, placement = "page
     <div className="watch-source-picker" data-source-picker={placement}>
       <div className="watch-source-label" id={headingId}><HardDrivesIcon size={15} aria-hidden /> Nguồn phát</div>
       {/* Match the app's horizontal source strip on phones; clicking never scrolls the full page. */}
-      <div className="watch-source-options" ref={chips} role="radiogroup" aria-labelledby={headingId} data-ep-strip>
+      <div data-motion-group="compact" className="watch-source-options" ref={chips} role="radiogroup" aria-labelledby={headingId} data-ep-strip>
         {sources.map(({ label, kind }, index) => {
           const selected = index === selectedIndex;
           const Icon = sourceTypeIcon[kind];

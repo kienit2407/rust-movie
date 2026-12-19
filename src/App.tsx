@@ -10,6 +10,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import { PageMotion } from "./components/PageMotion";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -131,10 +132,10 @@ function AppShell() {
         <AnimatePresence mode="wait">
           <motion.div
             key={isWatchPage ? "/xem-phim" : location.pathname}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            transition={{ duration: 0.24, ease: "easeOut" }}
           >
             <ErrorBoundary region="routes">
               <Routes location={location}>
@@ -172,6 +173,7 @@ export default function App() {
     <I18nProvider>
       <AppProvider>
         <MotionConfig reducedMotion="user">
+          <PageMotion />
           <HashRouter>
             <AppShell />
             {!isTauriRuntime() && <Analytics />}

@@ -137,8 +137,8 @@ export default function HomePage() {
       <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 px-4 sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}
         <nav
-          aria-label="Danh mục nhanh"
-          className="fade-up hide-scrollbar relative z-20 -mt-6 flex gap-3 overflow-x-auto pb-2 pt-7 sm:gap-4"
+          data-motion-group aria-label="Danh mục nhanh"
+          className="hide-scrollbar relative z-20 -mt-6 flex gap-3 overflow-x-auto pb-2 pt-7 sm:gap-4"
         >
           {CATEGORY_CARDS.map((cat) => (
             <Link
@@ -168,7 +168,7 @@ export default function HomePage() {
       ) : (
         <>
           {watchHistory.length > 0 && (
-            <div className="fade-up fade-up-1">
+            <div data-motion-item>
               <HorizontalRail
                 title={t("home.continueWatching") ?? "Xem tiếp"}
                 viewAllTo="/thu-vien"
@@ -184,7 +184,7 @@ export default function HomePage() {
             </div>
           )}
 
-          <section aria-label="Top 10" className="fade-up fade-up-1">
+          <section aria-label="Top 10" data-motion-item>
             <HorizontalRail title={t("home.top10") ?? "Top 10 Phim Nổi Bật"}>
               {loading ? (
                 <Top10RailSkeleton />
@@ -195,7 +195,7 @@ export default function HomePage() {
           </section>
 
           {/* Country rails sit directly on the seamless dark canvas — no box. */}
-          <section aria-label="Country spotlight" className="fade-up fade-up-2 space-y-10 sm:space-y-12">
+          <section aria-label="Country spotlight" className="space-y-10 sm:space-y-12">
             <div>
               {loading ? (
                 <PortraitRailSkeleton />
@@ -240,7 +240,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          <section aria-label="Single movies" className="fade-up fade-up-3">
+          <section aria-label="Single movies" data-motion-item>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
@@ -255,7 +255,7 @@ export default function HomePage() {
             )}
           </section>
 
-          <section aria-label="Series movies" className="fade-up fade-up-4">
+          <section aria-label="Series movies" data-motion-item>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (
@@ -270,7 +270,7 @@ export default function HomePage() {
             )}
           </section>
 
-          <section aria-label="Anime" className="fade-up fade-up-5">
+          <section aria-label="Anime" data-motion-item>
             {loading ? (
               <PortraitRailSkeleton />
             ) : (

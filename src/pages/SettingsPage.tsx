@@ -140,7 +140,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[980px] space-y-6 px-6 pb-16 pt-24 lg:px-8">
+    <div data-motion-group="panel" className="mx-auto max-w-[980px] space-y-6 px-6 pb-16 pt-24 lg:px-8">
       <div className="flex items-center gap-3">
         <MobileBackButton />
         <div>
@@ -151,7 +151,7 @@ export default function SettingsPage() {
 
       {/* Section 1 — Ngôn ngữ */}
       <Section title={t("desktopLanguage")} icon={<Globe className="h-4 w-4" />}>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div data-motion-group="compact" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {SUPPORTED_LOCALES.map((l) => {
             const active = l.code === settings.language;
             return (
@@ -180,7 +180,7 @@ export default function SettingsPage() {
 
       {/* Section 2 — Trình phát video */}
       <Section title={t("desktopPlayback")} icon={<MonitorPlay className="h-4 w-4" />}>
-        <div className="divide-y divide-white/5">
+        <div data-motion-group="compact" className="divide-y divide-white/5">
           <Row
             label="Tự động chuyển tập"
             hint="Tự sang tập kế tiếp khi xem xong."
@@ -220,7 +220,7 @@ export default function SettingsPage() {
 
       {/* Section 3 — Bộ nhớ & Cache */}
       <Section title={t("desktopStorage")} icon={<Database className="h-4 w-4" />}>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div data-motion-group="compact" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {stats ? formatBytes(stats.dbSizeBytes) : '—'}
@@ -284,7 +284,7 @@ export default function SettingsPage() {
 
       {/* Section 4 — Tài khoản */}
       <Section title={t("desktopAccount")} icon={<LogIn className="h-4 w-4" />}>
-        <div className="divide-y divide-white/5">
+        <div data-motion-group="compact" className="divide-y divide-white/5">
           <Row
             label="Trạng thái"
             hint={user ? 'Đã đăng nhập bằng Google.' : 'Chưa đăng nhập — dữ liệu lưu cục bộ.'}

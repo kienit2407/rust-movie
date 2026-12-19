@@ -61,6 +61,7 @@ export function HorizontalRail({
         {/* Vertical padding gives hover-scaled cards room so nothing clips. */}
         <div
           ref={scrollerRef}
+          data-motion-group="rail"
           className="rail-scroll hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-6 pt-3 sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10"
         >
           {children}
@@ -86,7 +87,7 @@ function CardQuickActions({
 }) {
   const navigate = useNavigate();
   return (
-    <span className="hover-card-actions absolute left-2 top-2 z-10 flex items-center gap-1.5">
+    <span data-motion-quick-actions className="hover-card-actions absolute left-2 top-2 z-10 flex items-center gap-1.5">
       <button
         type="button"
         aria-label={`Phát ${movie.name}`}

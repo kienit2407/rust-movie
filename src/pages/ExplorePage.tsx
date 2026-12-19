@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Film, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getMoviesByFilter } from '../services/tauriApi';
@@ -159,7 +158,7 @@ export default function ExplorePage() {
 
   return (
     <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
-      <header className="relative z-30 mb-8 rounded-3xl p-6">
+      <header data-motion-item className="relative z-30 mb-8 rounded-3xl p-6">
         <div className="liquid-glass-card pointer-events-none absolute inset-0 rounded-3xl" aria-hidden="true" />
         <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -252,19 +251,16 @@ export default function ExplorePage() {
 
       {!loading && !error && movies.length > 0 && (
         <>
-          <motion.div
-            initial="hidden"
-            animate="show"
-            variants={{ show: { transition: { staggerChildren: 0.03 } } }}
+          <div data-motion-group
             className="relative z-10 grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
           >
             {movies.map((m) => (
               <MovieCardPortrait key={m.slug || m.id} movie={m} fluid />
             ))}
-          </motion.div>
+          </div>
 
           {totalPages > 1 && (
-            <nav className="mt-12 flex items-center justify-center gap-4">
+            <nav data-motion-group="compact" className="mt-12 flex items-center justify-center gap-4">
               <button
                 type="button"
                 disabled={page <= 1}

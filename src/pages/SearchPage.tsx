@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Search, SearchX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { searchMovies } from '../services/tauriApi';
@@ -211,7 +210,7 @@ export default function SearchPage() {
                 Xóa tất cả
               </button>
             </div>
-            <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            <div data-motion-group="compact" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {searchHistory.map((h) => (
                 <span
                   key={h.keyword}
@@ -248,19 +247,16 @@ export default function SearchPage() {
 
         {q && !loading && !error && movies.length > 0 && (
           <>
-            <motion.div
-              initial="hidden"
-              animate="show"
-              variants={{ show: { transition: { staggerChildren: 0.03 } } }}
+            <div data-motion-group
               className="grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
             >
               {movies.map((m) => (
                 <MovieCardPortrait key={m.id} movie={m} fluid />
               ))}
-            </motion.div>
+            </div>
 
             {totalPages > 1 && (
-              <nav className="mt-12 flex items-center justify-center gap-4">
+              <nav data-motion-group="compact" className="mt-12 flex items-center justify-center gap-4">
                 <button
                   type="button"
                   disabled={page <= 1}

@@ -59,7 +59,7 @@ export default function LibraryPage() {
 
   return (
     <div className="mx-auto max-w-[1680px] px-6 pb-16 pt-24 lg:px-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <header data-motion-item className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileBackButton />
           <h1 className="font-display text-3xl font-bold text-white">Thư viện của tôi</h1>
@@ -86,7 +86,7 @@ export default function LibraryPage() {
         </div>
       </header>
 
-      <div className="mb-8 inline-flex rounded-full border border-white/10 bg-white/5 p-1">
+      <div data-motion-group="compact" className="mb-8 inline-flex rounded-full border border-white/10 bg-white/5 p-1">
         <button
           type="button"
           onClick={() => setTab('favorites')}
@@ -145,7 +145,7 @@ export default function LibraryPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div data-motion-group className="grid grid-cols-3 gap-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {favorites.map((m) => (
                 <div key={m.slug} className="group relative">
                   <MovieCardPortrait movie={toMovieSummary(m)} fluid />
@@ -217,7 +217,7 @@ export default function LibraryPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-3 sm:gap-5 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div data-motion-group className="grid grid-cols-3 gap-3 sm:gap-5 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {watchHistory.map((h, i) => (
                   <ContinueWatchingCardPortrait
                     key={i}

@@ -121,9 +121,10 @@ export function GlassSelect({
             <motion.ul
               ref={listRef}
               role="listbox"
-              initial={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.97 }}
+              data-motion-group="compact"
+              initial={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.97 }}
+              exit={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.94 }}
               transition={{ type: "spring", stiffness: 480, damping: 34 }}
               style={{
                 left: pos.left,

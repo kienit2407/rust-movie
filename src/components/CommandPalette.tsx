@@ -173,9 +173,9 @@ export default function CommandPalette() {
     >
       {commandPaletteOpen && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.98, y: -4 }}
+            initial={{ opacity: 0, scale: 0.95, y: -16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.16 }}
+            transition={{ duration: 0.32, ease: [0.18, 0.78, 0.25, 1] }}
             className="liquid-glass mx-auto flex max-h-[min(650px,calc(100dvh-24px))] w-full max-w-[620px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#151519] sm:max-h-[73dvh]"
           >
             {/* Input row */}
@@ -245,7 +245,7 @@ export default function CommandPalette() {
 
               {/* Results */}
               {!loading && results.length > 0 && (
-                <div>
+                <div data-motion-group="compact">
                   {results.map((m, idx) => (
                     <button
                       key={m.id}
@@ -292,7 +292,7 @@ export default function CommandPalette() {
 
               {/* Empty state: history + quick jumps */}
               {!loading && !query.trim() && (
-                <div className="space-y-3 p-1">
+                <div data-motion-group="compact" className="space-y-3 p-1">
                   {searchHistory.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between px-2 pb-1.5">
@@ -342,7 +342,7 @@ export default function CommandPalette() {
                     <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       {tr("desktopSearchQuickJump", "Truy cập nhanh")}
                     </div>
-                    <div className="grid grid-cols-2 gap-1">
+                    <div data-motion-group="compact" className="grid grid-cols-2 gap-1">
                       {quickJumps.map((j) => {
                         const Icon = j.icon;
                         return (

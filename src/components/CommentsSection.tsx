@@ -131,7 +131,7 @@ export default function CommentsSection({ movieSlug }: CommentsSectionProps) {
 
   if (!isSupabaseConfigured) {
     return (
-      <section className="mt-10 rounded-2xl border border-white/5 bg-[#12141b]/70 px-6 py-8 text-center">
+      <section data-motion-item className="mt-10 rounded-2xl border border-white/5 bg-[#12141b]/70 px-6 py-8 text-center">
         <MessageCircle className="mx-auto mb-3 h-6 w-6 text-zinc-500" aria-hidden="true" />
         <p className="text-sm text-zinc-400">
           {tr("comments.disabledNotice", "Phần bình luận sẽ kích hoạt khi Supabase được cấu hình.")}
@@ -231,7 +231,7 @@ export default function CommentsSection({ movieSlug }: CommentsSectionProps) {
   };
 
   return (
-    <section className="mt-10 space-y-6">
+    <section data-motion-item className="mt-10 space-y-6">
       <header className="flex items-center gap-3">
         <MessageCircle className="h-5 w-5 text-[#c97b4a]" aria-hidden="true" />
         <h2 className="text-lg font-semibold text-zinc-100">
@@ -290,7 +290,7 @@ export default function CommentsSection({ movieSlug }: CommentsSectionProps) {
           description="Hãy là người đầu tiên bình luận cho bộ phim này."
         />
       ) : (
-        <ul className="divide-y divide-white/[0.07] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-5">
+        <ul data-motion-group className="divide-y divide-white/[0.07] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-5">
           {comments.map((c) => {
             const replies = repliesMap[c.id] ?? [];
             const isExpanded = Boolean(expandedReplies[c.id]);

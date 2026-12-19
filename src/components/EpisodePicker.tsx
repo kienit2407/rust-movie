@@ -47,7 +47,7 @@ export function EpisodePicker({ episodes, activeIndex, onSelect, appearance = "p
   return (
     <div className="episode-picker" data-episode-picker={appearance}>
       {groups.length > 1 && (
-        <div className="episode-picker-ranges" role="group" aria-label="Khoảng tập">
+        <div data-motion-group="compact" className="episode-picker-ranges" role="group" aria-label="Khoảng tập">
           {groups.map((item) => (
             <Button key={item.key} aria-pressed={group.key === item.key} className="episode-range"
               onClick={() => setBrowse({ key: item.key, episode: activeIndex })}>
@@ -67,7 +67,7 @@ export function EpisodePicker({ episodes, activeIndex, onSelect, appearance = "p
           {invalid && <p id={`${fieldId}-error`} role="status">Không tìm thấy số tập trong nguồn này.</p>}
         </form>
       )}
-      <div ref={listRef} className="episode-picker-list" role="group" aria-label="Tập trong khoảng đang chọn">
+      <div data-motion-group="compact" ref={listRef} className="episode-picker-list" role="group" aria-label="Tập trong khoảng đang chọn">
         {group.indexes.map((index) => {
           const number = episodeNumber(episodes[index]);
           const label = number == null ? normalizeEpisodeLabel(episodes[index]) : `Tập ${number}`;

@@ -221,12 +221,12 @@ export default function MovieDetailPage() {
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
           {/* Left: poster + title + meta + actions + synopsis */}
           <div className="flex min-w-0 flex-1 flex-col gap-6 sm:flex-row">
-            <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-detail-poster>
+            <div className="relative mx-auto aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] sm:mx-0 sm:w-48 lg:w-[240px]" data-motion-item data-detail-poster>
               <img src={movie.posterUrl || movie.thumbUrl} alt={movie.name} className="h-full w-full object-cover" />
               <CatalogBadges lang={posterFormats} movieType={movie.movieType} layout="poster" />
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div data-motion-group="panel" className="min-w-0 flex-1">
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white lg:text-[42px] lg:leading-[1.08]">
                 {movie.name}
               </h1>
@@ -316,7 +316,7 @@ export default function MovieDetailPage() {
           </div>
 
           {/* Right: compact facts column — plain linked text, no pill spam */}
-          <aside className="w-full shrink-0 space-y-4 text-sm lg:w-72 lg:pt-2">
+          <aside data-motion-group="compact" className="w-full shrink-0 space-y-4 text-sm lg:w-72 lg:pt-2">
             {movie.category.length > 0 && (
               <p className="leading-relaxed">
                 <span className="text-[var(--text-muted)]">Thể loại: </span>
@@ -454,7 +454,7 @@ export default function MovieDetailPage() {
                     Không có tập nào khả dụng.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
+                  <div data-motion-group="compact" className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
                     {filteredEpisodes.map(({ episode: ep, index: globalIdx }) => {
                       const isCurrent = globalIdx === watchedUpTo;
                       const isWatched = globalIdx < watchedUpTo;
@@ -522,7 +522,7 @@ export default function MovieDetailPage() {
                   Chưa có phim đề xuất cùng thể loại.
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+                <div data-motion-group className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                   {related.map((m) => (
                     <MovieCardPortrait key={m.slug} movie={m} fluid />
                   ))}

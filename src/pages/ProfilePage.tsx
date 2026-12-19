@@ -79,7 +79,7 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div data-motion-group="panel" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Link
             to="/yeu-thich"
             className="liquid-glass-card group rounded-2xl p-5 transition hover:border-[var(--accent)]/50"
@@ -144,7 +144,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Avatar overlapping the cover */}
-      <div className="-mt-12 pl-8">
+      <div data-motion-item className="-mt-12 pl-8">
         <div className="relative inline-block">
           <div className="w-24 h-24 rounded-full border-4 border-[var(--bg-base)] bg-[var(--bg-surface)] overflow-hidden">
             {avatarUrl ? (
@@ -183,7 +183,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Identity + display name */}
-      <div className="mt-4">
+      <div data-motion-group="panel" className="mt-4">
         <h1 className="text-2xl font-semibold text-[var(--text-primary)]">
           {profile?.displayName || user.displayName || user.email || 'Thành viên'}
         </h1>
@@ -208,7 +208,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Stats row */}
-      <div className="mt-8 flex gap-4">
+      <div data-motion-group="panel" className="mt-8 flex gap-4">
         <div className="liquid-glass-card flex-1 rounded-2xl p-5">
           <p className="text-2xl font-semibold tabular-nums text-[var(--text-primary)]">{favorites.length}</p>
           <p className="mt-1 text-sm text-[var(--text-muted)]">Phim yêu thích</p>
@@ -220,7 +220,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Account actions */}
-      <div className="liquid-glass-card mt-6 rounded-2xl p-5">
+      <div data-motion-item className="liquid-glass-card mt-6 rounded-2xl p-5">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">Tài khoản</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <button

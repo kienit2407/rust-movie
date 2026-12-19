@@ -1,0 +1,41 @@
+@keyframes cinema-item-arrive {
+  from { opacity: .28; translate: 0 var(--item-distance, 18px); }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion-entered] {
+    animation: cinema-item-arrive var(--item-duration, 440ms)
+      cubic-bezier(.18, .78, .25, 1) var(--item-delay, 0ms) backwards;
+  }
+
+  [data-motion-item], [data-motion-group] > :nth-child(6n + 1) { --item-delay: 0ms; }
+  [data-motion-group] > :nth-child(6n + 2) { --item-delay: 40ms; }
+  [data-motion-group] > :nth-child(6n + 3) { --item-delay: 80ms; }
+  [data-motion-group] > :nth-child(6n + 4) { --item-delay: 120ms; }
+  [data-motion-group] > :nth-child(6n + 5) { --item-delay: 160ms; }
+  [data-motion-group] > :nth-child(6n + 6) { --item-delay: 200ms; }
+
+  [data-motion-group="compact"] { --item-distance: 8px; --item-duration: 340ms; }
+  [data-motion-group="panel"] { --item-distance: 22px; --item-duration: 470ms; }
+
+  [data-motion-entered]:focus-within { animation: none; }
+
+  :where(#app-scroll-container, [role="dialog"], [role="menu"])
+    :where(.liquid-glass-pill, .cta-copper, .hero-spotlight button, .watch-button, .watch-control,
+      .episode-picker button, .watch-source-picker button, button[aria-pressed], button[role="switch"]):not(:disabled):active {
+    scale: .95;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  [data-motion-quick-actions] {
+    translate: 0 -7px;
+    transition: opacity 180ms ease-out, translate 250ms cubic-bezier(.18, .78, .25, 1);
+  }
+
+  .group\/card:hover [data-motion-quick-actions],
+  .group\/card:focus-within [data-motion-quick-actions] {
+    translate: 0 0;
+  }
+}

@@ -92,7 +92,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="mx-auto max-w-[960px] px-6 pb-16 pt-24 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div data-motion-item className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileBackButton />
           <div>
@@ -177,7 +177,7 @@ export default function NotificationsPage() {
               description="Khi ai đó trả lời hoặc thích bình luận của bạn, thông báo sẽ hiện ngay tại đây."
             />
           ) : (
-            <ul className="space-y-3">
+            <ul data-motion-group="panel" className="space-y-3">
               {notifications.map((n) => (
                 <li key={n.id}>
                   <Link
@@ -224,7 +224,7 @@ export default function NotificationsPage() {
             description="Vui lòng thử lại sau ít phút."
           />
         ) : (
-          <ul className="space-y-3">
+          <ul data-motion-group="panel" className="space-y-3">
             {latestMovies.map((m) => {
               const isTracked = trackedSlugs.has(m.slug);
               return (
