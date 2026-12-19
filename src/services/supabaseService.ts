@@ -436,6 +436,8 @@ interface RawCommentRow {
   reply_to_comment_id?: string | null;
   body: string;
   created_at: string;
+  children?: { count: number }[];
+  likes?: { count: number }[];
   author?:
     | { id: string; display_name?: string | null; avatar_url?: string | null }
     | { id: string; display_name?: string | null; avatar_url?: string | null }[]
@@ -446,7 +448,9 @@ interface RawCommentRow {
     | null;
 }
 
-function toComment(row: RawCommentRow): MovieComment {
+export type ThreadComment = MovieComment & { viewerLiked?: boolean };
+
+function toComment(row: RawCommentRow): ThreadComment {
   const rawAuthor = Array.isArray(row.author)
     ? (row.author[0] ?? null)
     : (row.author ?? null);
@@ -461,8 +465,8 @@ function toComment(row: RawCommentRow): MovieComment {
     replyToUserId: row.reply_to_user_id ?? null,
     replyToCommentId: row.reply_to_comment_id ?? null,
     content: row.body,
-    likeCount: 0,
-    replyCount: 0,
+    likeCount: row.likes?.[0]?.count ?? 0,
+    replyCount: row.children?.[0]?.count ?? 0,
     createdAt: row.created_at,
     author: rawAuthor
       ? {
@@ -484,42 +488,37 @@ function toComment(row: RawCommentRow): MovieComment {
 const COMMENT_SELECT =
   "id, movie_slug, user_id, parent_id, reply_to_user_id, reply_to_comment_id, body, created_at, author:profiles!movie_comments_user_id_fkey(id, display_name, avatar_url), replyToAuthor:profiles!movie_comments_reply_to_user_id_fkey(id, display_name)";
 
-export async function fetchMovieComments(
-  movieSlug: string,
-  limit = 30,
-  before?: string,
-): Promise<MovieComment[]> {
-  if (!supabase) return [];
-  let query = supabase
-    .from("movie_comments")
-    .select(COMMENT_SELECT)
-    .eq("movie_slug", movieSlug)
-    .is("parent_id", null)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (before) query = query.lt("created_at", before);
-  const { data, error } = await query;
-  if (error) {
-    console.warn("[supabase] fetchMovieComments failed:", error.message);
-    return [];
-  }
-  return ((data ?? []) as unknown as RawCommentRow[]).map(toComment);
-}
+export interface CommentPage { items: ThreadComment[]; hasMore: boolean; cursor?: ThreadComment }
 
-export async function fetchCommentReplies(commentId: string): Promise<MovieComment[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from("movie_comments")
-    .select(COMMENT_SELECT)
-    .eq("parent_id", commentId)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: true });
-  if (error) {
-    console.warn("[supabase] fetchCommentReplies failed:", error.message);
-    return [];
+export async function fetchCommentPage(
+  movieSlug: string,
+  { rootId, cursor, viewerId }: { rootId?: string; cursor?: ThreadComment; viewerId?: string } = {},
+): Promise<CommentPage> {
+  if (!supabase) return { items: [], hasMore: false };
+  const limit = rootId ? 10 : 20;
+  const direction = rootId ? "gt" : "lt";
+  const columns = COMMENT_SELECT + ",likes:comment_reactions(count)" + (rootId ? "" : ",children:movie_comments!parent_id(count)");
+  let query = supabase.from("movie_comments").select(columns).eq("movie_slug", movieSlug)
+    .is("deleted_at", null).eq("likes.reaction", 1)
+    .order("created_at", { ascending: !!rootId }).order("id", { ascending: !!rootId })
+    .limit(limit + 1);
+  query = rootId ? query.eq("parent_id", rootId) : query.is("parent_id", null).is("children.deleted_at", null);
+  if (cursor) {
+    query = query.or(`created_at.${direction}.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.${direction}.${cursor.id})`);
   }
-  return ((data ?? []) as unknown as RawCommentRow[]).map(toComment);
+  const { data, error } = await query;
+  if (error) throw new Error("Không tải được bình luận.");
+  const rows = ((data ?? []) as unknown as RawCommentRow[]);
+  const items = rows.slice(0, limit).map(toComment);
+  if (viewerId && items.length) {
+    const mine = await supabase.from("comment_reactions").select("comment_id")
+      .eq("user_id", viewerId).eq("reaction", 1).in("comment_id", items.map(({ id }) => id)).limit(items.length);
+    if (!mine.error) {
+      const liked = new Set((mine.data ?? []).map(({ comment_id }) => comment_id));
+      for (const item of items) item.viewerLiked = liked.has(item.id);
+    }
+  }
+  return { items, hasMore: rows.length > limit, cursor: items.at(-1) };
 }
 
 export async function postComment(
@@ -562,7 +561,7 @@ export async function deleteComment(commentId: string): Promise<boolean> {
 export async function toggleCommentReaction(
   commentId: string,
   userId: string,
-  reaction = "like",
+  reaction = 1,
 ): Promise<boolean> {
   if (!supabase) return false;
   const { data: existing, error: selectError } = await supabase
@@ -573,8 +572,7 @@ export async function toggleCommentReaction(
     .eq("reaction", reaction)
     .maybeSingle();
   if (selectError) {
-    console.warn("[supabase] toggleCommentReaction select failed:", selectError.message);
-    return false;
+    throw new Error("Không đọc được lượt thích.");
   }
   if (existing) {
     const { error } = await supabase
@@ -583,14 +581,16 @@ export async function toggleCommentReaction(
       .eq("comment_id", commentId)
       .eq("user_id", userId)
       .eq("reaction", reaction);
-    return !error && false;
+    if (error) throw new Error("Không bỏ thích được bình luận.");
+    return false;
   }
   const { error } = await supabase.from("comment_reactions").insert({
     comment_id: commentId,
     user_id: userId,
     reaction,
   });
-  return !error;
+  if (error) throw new Error("Không thích được bình luận.");
+  return true;
 }
 
 export async function reportComment(
@@ -691,7 +691,7 @@ let realtimeChannelSeq = 0;
 
 export function subscribeMovieComments(
   movieSlug: string,
-  onChange: (payload: { eventType: string; parentId: string | null }) => void,
+  onChange: (payload: { eventType: string; parentId: string | null; id?: string; deleted: boolean }) => void,
 ): () => void {
   if (!supabase) return () => undefined;
   const client = supabase;
@@ -709,10 +709,13 @@ export function subscribeMovieComments(
         filter: `movie_slug=eq.${movieSlug}`,
       },
       (payload) => {
-        const rec = (payload.new || payload.old) as { parent_id?: string | null } | undefined;
+        const rec = (payload.eventType === "DELETE" ? payload.old : payload.new) as
+          { id?: string; parent_id?: string | null; deleted_at?: string | null } | undefined;
         onChange({
           eventType: payload.eventType,
           parentId: rec?.parent_id ?? null,
+          id: rec?.id,
+          deleted: payload.eventType === "DELETE" || Boolean(rec?.deleted_at),
         });
       },
     )

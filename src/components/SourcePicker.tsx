@@ -80,7 +80,7 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
               <span className="watch-source-copy">
                 <span className="watch-source-format"><Icon size={15} aria-hidden /><span>{label}</span></span>
                 <strong className="watch-source-title">{movieTitle}</strong>
-                {selected && <span className="watch-source-status"><CheckIcon className="watch-source-check" size={12} weight="bold" aria-hidden />{single ? "Nguồn duy nhất" : "Đang chọn"}</span>}
+                {selected && !single && <span className="watch-source-status"><CheckIcon className="watch-source-check" size={12} weight="bold" aria-hidden />Đang chọn</span>}
               </span>
             </Button>
           );

@@ -11,6 +11,7 @@ import {
   SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
 } from "@phosphor-icons/react";
 import { Button } from "./reui/watch-primitives";
+import CrabLoading from "./CrabLoading";
 import { PLAYBACK_SEEK_STEPS } from "../utils/playbackSeek";
 import { initialHlsLevel } from "../utils/playbackQuality";
 import { EpisodePicker } from "./EpisodePicker";
@@ -762,6 +763,12 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           onTouchCancel={clearTouch}
         />
 
+        {!fatalError && (loading || buffering) && (
+          <div className="pointer-events-none absolute inset-0 z-[5] grid place-items-center">
+            <CrabLoading compact label={loading ? "Đang tải video…" : "Đang tải dữ liệu phát…"} />
+          </div>
+        )}
+
         {/* Fatal stream error: dark in-player recovery state. */}
         {fatalError && (
           <div data-ctrl className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#07080b]/95 px-6 text-center">
@@ -884,9 +891,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               </div>
 
               <div className="absolute inset-0 grid place-items-center">
-                {loading || buffering ? (
-                  <div aria-label="Đang tải video" className="h-8 w-8 animate-spin rounded-full border-2 border-white/70 border-t-transparent motion-reduce:animate-none" />
-                ) : (
+                {!loading && !buffering && !fatalError && (
                   <div role="group" aria-label="Phát và điều hướng phim" className="grid grid-cols-[44px_52px_44px] items-center justify-items-center gap-3 sm:gap-5">
                     <div className="grid w-full place-items-center">{previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}</div>
                     <Button data-ctrl size="transport" onClick={togglePlay}

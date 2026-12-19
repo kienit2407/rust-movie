@@ -6,6 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, Heart, Info } from 'lucide-react';
 import '../styles/hero-spotlight.css';
+import CrabLoading from './CrabLoading';
 
 interface HeroSpotlightProps {
   movies: MovieSummary[];
@@ -32,12 +33,12 @@ const contentItem = {
   },
 };
 
-function HeroSkeleton() {
+function HeroSkeleton({ loading }: { loading: boolean }) {
   return (
-    <div
-      className={`${HERO_HEIGHT} skeleton-shimmer w-full`}
-      aria-hidden
-    />
+    <div className={`${HERO_HEIGHT} relative grid w-full place-items-center`}>
+      <div className="skeleton-shimmer absolute inset-0" aria-hidden="true" />
+      {loading && <CrabLoading className="relative" label="Đang tải danh mục phim…" />}
+    </div>
   );
 }
 
@@ -129,7 +130,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   }, []);
 
   if (loading || !movie) {
-    return <HeroSkeleton />;
+    return <HeroSkeleton loading={Boolean(loading)} />;
   }
 
   const favorited = isFavorite(movie.slug);

@@ -1,582 +1,317 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  ChatCircleIcon as MessageCircle,
-  PaperPlaneTiltIcon as Send,
-  TrashIcon as Trash2,
-  FlagIcon as Flag,
-  ThumbsUpIcon as ThumbsUp,
-  ChatTeardropTextIcon as MessageSquare,
-  CaretDownIcon as ChevronDown,
-  CaretUpIcon as ChevronUp,
+  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, ThumbsUpIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import {
-  fetchMovieComments,
-  fetchCommentReplies,
-  postComment,
-  deleteComment,
-  toggleCommentReaction,
-  reportComment,
-  subscribeMovieComments,
-  isSupabaseConfigured,
+  deleteComment, fetchCommentPage, isSupabaseConfigured, postComment, reportComment,
+  subscribeMovieComments, toggleCommentReaction, type CommentPage, type ThreadComment,
 } from "../services/supabaseService";
-import type { MovieComment } from "../types/movie";
+import { flattenCommentThread } from "../utils/commentThreads";
 import { EmptyState, ErrorState } from "./StateViews";
+import "../styles/comment-threads.css";
 
-interface CommentsSectionProps {
-  movieSlug: string;
+const blank: CommentPage = { items: [], hasMore: false };
+const ROOT = "";
+type Target = { userId: string; commentId: string; name: string };
+type ThreadState = { opened: boolean; page?: CommentPage; target?: Target };
+
+const authorName = (comment: ThreadComment) => comment.author?.displayName?.trim() || comment.author?.username?.trim() || "Khách";
+const asTarget = (comment: ThreadComment) => ({ userId: comment.userId, commentId: comment.id, name: authorName(comment) });
+
+function mergeComments(before: ThreadComment[], incoming: ThreadComment[], ascending: boolean) {
+  const byId = new Map(before.map((comment) => [comment.id, comment]));
+  for (const comment of incoming) byId.set(comment.id, comment);
+  return [...byId.values()].sort((a, b) => (
+    (Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id)) * (ascending ? 1 : -1)
+  ));
 }
 
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+function CommentAvatar({ name, src }: { name: string; src?: string | null }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const words = name.trim().split(/\s+/u).filter(Boolean);
+  const initials = words.length > 1 ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("") : Array.from(name).slice(0, 2).join("");
+  return <span aria-hidden className="film-discussion-avatar">
+    {src && src !== failedSrc ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedSrc(src)} />
+      : initials.toLocaleUpperCase("vi")}
+  </span>;
 }
 
-function authorNameOf(c: MovieComment): string {
-  return c.author?.displayName ?? c.author?.username ?? "Khách";
+function CommentBody({ comment, missing }: { comment: ThreadComment; missing: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const textId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [truncated, setTruncated] = useState(false);
+  useEffect(() => {
+    const text = ref.current;
+    if (!text || expanded) return;
+    const measure = () => setTruncated(text.scrollHeight > text.clientHeight + 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [comment.content, expanded]);
+  return <>
+    {missing && <span className="film-discussion-target-note">Phản hồi cho bình luận không hiển thị trong phần đã tải</span>}
+    <p id={textId} ref={ref} className="film-discussion-body" data-folded={!expanded} data-selectable="true">
+      {comment.replyToAuthor?.displayName && <strong>@{comment.replyToAuthor.displayName} </strong>}
+      {comment.content}
+    </p>
+    {(truncated || expanded) && <button type="button" className="film-discussion-action" aria-expanded={expanded} aria-controls={textId}
+      onClick={() => setExpanded(!expanded)}>{expanded ? "Thu gọn nội dung" : "Đọc thêm"}</button>}
+  </>;
 }
 
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
-
-function ThreadSkeleton({ count = 3, compact = false }: { count?: number; compact?: boolean }) {
-  return (
-    <div className="space-y-4" aria-busy="true">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex gap-3">
-          <div className="flex flex-col items-center">
-            <div
-              className={`${compact ? "h-7 w-7" : "h-9 w-9"} skeleton-shimmer shrink-0 rounded-full`}
-            />
-            {i < count - 1 && (
-              <div className="mt-2 w-[2px] flex-1 rounded-full bg-white/[0.08]" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-2 pb-2 pt-0.5">
-            <div className="flex items-center gap-2">
-              <div className="skeleton-shimmer h-3 w-28 rounded-full" />
-              <div className="skeleton-shimmer h-2.5 w-16 rounded-full opacity-60" />
-            </div>
-            <div className="skeleton-shimmer h-3 w-[85%] rounded-full" />
-            <div className="skeleton-shimmer h-3 w-[55%] rounded-full opacity-75" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export default function CommentsSection({ movieSlug }: CommentsSectionProps) {
-  const { user, profile, setAuthModalOpen, showToast } = useApp();
-  const { t } = useI18n();
-  const tr = (key: string, fallback: string) => {
-    const val = t(key);
-    return val === key ? fallback : val;
-  };
-
-  const [comments, setComments] = useState<MovieComment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
+  name: string; avatar?: string | null; target?: Target; onCancel?: () => void;
+  onSubmit: (text: string) => Promise<boolean>; label: string;
+}) {
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [repliesMap, setRepliesMap] = useState<Record<string, MovieComment[]>>({});
-  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
-  const [loadingReplies, setLoadingReplies] = useState<Record<string, boolean>>({});
-  const [replyTarget, setReplyTarget] = useState<
-    Record<string, { userId: string; commentId: string; name: string } | null>
-  >({});
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (target) input.current?.focus(); }, [target]);
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (posting || !draft.trim()) return;
+    setPosting(true);
+    try { if (await onSubmit(draft.trim())) setDraft(""); }
+    finally { setPosting(false); }
+  }
+  return <form className="film-discussion-composer" onSubmit={(event) => void send(event)}>
+    <CommentAvatar name={name} src={avatar} />
+    <div>
+      {target && <label className="film-discussion-reply-to">Đang trả lời <strong>@{target.name}</strong></label>}
+      <textarea ref={input} name={target ? "movie-reply" : "movie-comment"} rows={2} aria-label={label} placeholder={label}
+        value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <div className="film-discussion-composer-actions">
+        {target && <button type="button" className="film-discussion-action" onClick={onCancel}>Hủy</button>}
+        <button type="submit" className="film-discussion-action film-discussion-submit" disabled={posting || !draft.trim()}>
+          <PaperPlaneTiltIcon size={15} aria-hidden />{posting ? "Đang gửi…" : target ? "Trả lời" : "Bình luận"}
+        </button>
+      </div>
+    </div>
+  </form>;
+}
 
-  const loadComments = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+function CommentEntry({ comment, missing = false, own, react, reply, remove, report }: {
+  comment: ThreadComment; missing?: boolean; own: boolean; react: () => void; reply: () => void;
+  remove: () => void; report: () => void;
+}) {
+  const name = authorName(comment);
+  const stamp = new Date(comment.createdAt);
+  return <article className="film-discussion-entry" data-comment-id={comment.id}>
+    <CommentAvatar name={name} src={comment.author?.avatarUrl} />
+    <div className="film-discussion-copy">
+      <header><strong>{name}</strong>
+        {!Number.isNaN(stamp.getTime()) && <time dateTime={comment.createdAt}>{stamp.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</time>}
+      </header>
+      <CommentBody comment={comment} missing={missing} />
+      <div className="film-discussion-actions">
+        <button type="button" className="film-discussion-action" aria-label={comment.viewerLiked ? "Bỏ thích bình luận" : "Thích bình luận"}
+          aria-pressed={!!comment.viewerLiked} onClick={react}>
+          <ThumbsUpIcon size={17} weight={comment.viewerLiked ? "fill" : "regular"} aria-hidden />
+          {comment.likeCount > 0 && <span>{comment.likeCount}</span>}
+        </button>
+        <button type="button" className="film-discussion-action" onClick={reply}>Trả lời</button>
+        <button type="button" className="film-discussion-action" aria-label={own ? "Xóa bình luận" : "Báo cáo bình luận"} onClick={own ? remove : report}>
+          {own ? <TrashIcon size={16} aria-hidden /> : <FlagIcon size={16} aria-hidden />}
+        </button>
+      </div>
+    </div>
+  </article>;
+}
+
+function MovieThreads({ movieSlug }: { movieSlug: string }) {
+  const { user, profile, setAuthModalOpen, showToast } = useApp();
+  const { t } = useI18n();
+  const [roots, setRoots] = useState<CommentPage>();
+  const [threads, setThreads] = useState<Record<string, ThreadState>>({});
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const inFlight = useRef(new Set<string>());
+  const reactions = useRef(new Set<string>());
+  const rootId = useId();
+  const name = profile?.displayName || user?.displayName || "Bạn";
+  const avatar = profile?.avatarUrl || user?.avatarUrl;
+
+  const load = useCallback(async (id: string, cursor?: ThreadComment, background = false) => {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    if (!background) { setPending((prev) => ({ ...prev, [id]: true })); setErrors((prev) => ({ ...prev, [id]: false })); }
     try {
-      const data = await fetchMovieComments(movieSlug);
-      setComments(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi tải bình luận");
-    } finally {
-      setLoading(false);
-    }
-  }, [movieSlug]);
-
-  useEffect(() => {
-    void loadComments();
-  }, [loadComments]);
-
-  // Realtime WebSocket: refresh comments / open reply thread immediately on DB change
-  useEffect(() => {
-    if (!isSupabaseConfigured || !movieSlug) return;
-    return subscribeMovieComments(movieSlug, ({ parentId }) => {
-      if (!parentId) {
-        void loadComments();
+      const next = await fetchCommentPage(movieSlug, { rootId: id || undefined, cursor, viewerId: user?.id });
+      if (!id) {
+        setRoots((prev) => prev && (cursor || background)
+          ? { items: mergeComments(prev.items, next.items, false), hasMore: background ? prev.hasMore : next.hasMore, cursor: background ? prev.cursor : next.cursor }
+          : next);
       } else {
-        void fetchCommentReplies(parentId).then((replies) => {
-          setRepliesMap((prev) => ({ ...prev, [parentId]: replies }));
+        setThreads((prev) => {
+          const state = prev[id] ?? { opened: false };
+          return { ...prev, [id]: { ...state, page: state.page && (cursor || background)
+            ? { items: mergeComments(state.page.items, next.items, true), hasMore: background && !cursor ? state.page.hasMore : next.hasMore, cursor: background && !cursor ? state.page.cursor : next.cursor ?? state.page.cursor }
+            : next } };
         });
       }
+    } catch { if (!background) setErrors((prev) => ({ ...prev, [id]: true })); }
+    finally { inFlight.current.delete(id); if (!background) setPending((prev) => ({ ...prev, [id]: false })); }
+  }, [movieSlug, user?.id]);
+
+  useEffect(() => { if (isSupabaseConfigured) void load(ROOT); }, [load]);
+
+  const threadRef = useRef(threads);
+  threadRef.current = threads;
+  const updateRows = useCallback((update: (items: ThreadComment[]) => ThreadComment[]) => {
+    setRoots((value) => value && { ...value, items: update(value.items) });
+    setThreads((value) => Object.fromEntries(Object.entries(value).map(([id, thread]) => [id, { ...thread,
+      page: thread.page && { ...thread.page, items: update(thread.page.items) },
+    }])));
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const refreshing = new Set<string>();
+    let timer: ReturnType<typeof setTimeout>;
+    const unsubscribe = subscribeMovieComments(movieSlug, ({ parentId, id, deleted, eventType }) => {
+      if (deleted && id) updateRows((rows) => rows.filter((row) => row.id !== id));
+      if (parentId && threadRef.current[parentId]?.opened) refreshing.add(parentId);
+      refreshing.add(ROOT);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        for (const id of refreshing) {
+          if (!id) { void load(id, undefined, true); continue; }
+          const page = threadRef.current[id]?.page;
+          void load(id, eventType === "INSERT" && page && !page.hasMore ? page.cursor : undefined, true);
+        }
+        refreshing.clear();
+      }, 180);
     });
-  }, [movieSlug, loadComments]);
+    return () => { clearTimeout(timer); unsubscribe(); };
+  }, [movieSlug, load, updateRows]);
 
-  if (!isSupabaseConfigured) {
-    return (
-      <section data-motion-item className="mt-10 rounded-2xl border border-white/5 bg-[#12141b]/70 px-6 py-8 text-center">
-        <MessageCircle className="mx-auto mb-3 h-6 w-6 text-zinc-500" aria-hidden="true" />
-        <p className="text-sm text-zinc-400">
-          {tr("comments.disabledNotice", "Phần bình luận sẽ kích hoạt khi Supabase được cấu hình.")}
-        </p>
-      </section>
-    );
-  }
-
-  const handleSubmit = async () => {
-    const body = draft.trim();
-    if (!body || posting || !user) return;
-    setPosting(true);
-    try {
-      await postComment(movieSlug, user.id, body);
-      setDraft("");
-      await loadComments();
-      showToast(tr("comments.posted", "Đã gửi bình luận"));
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Không gửi được bình luận");
-    } finally {
-      setPosting(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteComment(id);
-      setComments((prev) => prev.filter((c) => c.id !== id));
-      showToast(tr("comments.deleted", "Đã xoá bình luận"));
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Không xoá được bình luận");
-    }
-  };
-
-  const handleReaction = async (id: string) => {
-    if (!user) return;
-    try {
-      const added = await toggleCommentReaction(id, user.id);
-      setComments((prev) =>
-        prev.map((c) =>
-          c.id === id ? { ...c, likeCount: Math.max(0, c.likeCount + (added ? 1 : -1)) } : c,
-        ),
-      );
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Lỗi phản ứng");
-    }
-  };
-
-  const handleReport = async (id: string) => {
-    if (!user) return;
-    try {
-      await reportComment(id, user.id, "report");
-      showToast(tr("comments.reported", "Đã báo cáo bình luận"));
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Lỗi báo cáo");
-    }
-  };
-
-  const handleToggleReplies = async (id: string) => {
-    const next = !expandedReplies[id];
-    setExpandedReplies((prev) => ({ ...prev, [id]: next }));
-    if (next && !repliesMap[id]) {
-      setLoadingReplies((prev) => ({ ...prev, [id]: true }));
-      try {
-        const replies = await fetchCommentReplies(id);
-        setRepliesMap((prev) => ({ ...prev, [id]: replies }));
-      } catch {
-        setRepliesMap((prev) => ({ ...prev, [id]: [] }));
-      } finally {
-        setLoadingReplies((prev) => ({ ...prev, [id]: false }));
-      }
-    }
-  };
-
-  const handleReply = async (parentId: string, fallbackUserId: string) => {
-    const body = (replyDrafts[parentId] ?? "").trim();
-    if (!body || !user) return;
-    const target = replyTarget[parentId];
-    try {
-      await postComment(
-        movieSlug,
-        user.id,
-        body,
-        parentId,
-        target
-          ? { userId: target.userId, commentId: target.commentId }
-          : { userId: fallbackUserId, commentId: parentId },
-      );
-      setReplyDrafts((prev) => ({ ...prev, [parentId]: "" }));
-      setReplyTarget((prev) => ({ ...prev, [parentId]: null }));
-      const replies = await fetchCommentReplies(parentId);
-      setRepliesMap((prev) => ({ ...prev, [parentId]: replies }));
-      showToast(tr("comments.posted", "Đã gửi trả lời"));
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Không gửi được trả lời");
-    }
-  };
-
-  return (
-    <section data-motion-item className="mt-10 space-y-6">
-      <header className="flex items-center gap-3">
-        <MessageCircle className="h-5 w-5 text-[#c97b4a]" aria-hidden="true" />
-        <h2 className="text-lg font-semibold text-zinc-100">
-          {tr("comments.title", "Bình luận")}
-        </h2>
-        <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-xs tabular-nums text-zinc-400">
-          {comments.length}
-        </span>
-      </header>
-
-      {user ? (
-        <div className="rounded-2xl border border-white/5 bg-[#12141b]/70 p-4">
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={3}
-            name="movie-comment"
-            aria-label={tr("comments.placeholder", "Viết bình luận...")}
-            placeholder={tr("comments.placeholder", "Viết bình luận...")}
-            className="w-full resize-none rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-zinc-200 placeholder:text-zinc-500 outline-none transition focus:border-[var(--accent)]/60"
-          />
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={() => void handleSubmit()}
-              disabled={posting || !draft.trim()}
-              className="cta-copper inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition hover:brightness-110 disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              {posting ? "..." : tr("comments.send", "Gửi")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-white/5 bg-[#12141b]/70 p-6 text-center">
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#c97b4a] to-[#a05a32] px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          >
-            Đăng nhập Google để bình luận
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="liquid-glass-card rounded-2xl p-5">
-          <ThreadSkeleton count={3} />
-        </div>
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void loadComments()} />
-      ) : comments.length === 0 ? (
-        <EmptyState
-          icon={<MessageCircle className="h-6 w-6" aria-hidden="true" />}
-          title={tr("comments.empty", "Chưa có bình luận")}
-          description="Hãy là người đầu tiên bình luận cho bộ phim này."
-        />
-      ) : (
-        <ul data-motion-group className="divide-y divide-white/[0.07] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-5">
-          {comments.map((c) => {
-            const replies = repliesMap[c.id] ?? [];
-            const isExpanded = Boolean(expandedReplies[c.id]);
-            const isLoadingReplies = Boolean(loadingReplies[c.id]);
-            const showSpine = isExpanded && (isLoadingReplies || replies.length > 0 || Boolean(user));
-            const myAvatar = profile?.avatarUrl ?? user?.avatarUrl ?? null;
-            const myName = profile?.displayName ?? user?.displayName ?? "Bạn";
-
-            return (
-              <li key={c.id} className="py-5 first:pt-4 last:pb-4">
-                {/* Root comment row */}
-                <div className="flex gap-3">
-                  {/* Avatar + continuous Threads vertical spine */}
-                  <div className="flex flex-col items-center">
-                    {c.author?.avatarUrl ? (
-                      <img
-                        src={c.author.avatarUrl}
-                        alt={authorNameOf(c)}
-                        referrerPolicy="no-referrer"
-                        className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15"
-                      />
-                    ) : (
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c97b4a] to-[#6b3a1f] text-xs font-bold text-white">
-                        {initialsOf(authorNameOf(c))}
-                      </div>
-                    )}
-                    {showSpine && (
-                      <div
-                        className="mt-2 w-[2px] flex-1 rounded-full bg-gradient-to-b from-white/20 via-white/12 to-white/10"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 pb-2">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-sm font-semibold text-white">
-                        {authorNameOf(c)}
-                      </span>
-                      <time className="text-xs text-white/40" dateTime={c.createdAt}>
-                        {formatDate(c.createdAt)}
-                      </time>
-                    </div>
-                    <p
-                      data-selectable="true"
-                      className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-white/88"
-                    >
-                      {c.content}
-                    </p>
-
-                    <div className="mt-2.5 flex items-center gap-4 text-xs text-white/45">
-                      <button
-                        type="button"
-                        onClick={() => void handleReaction(c.id)}
-                        className="inline-flex items-center gap-1 transition-colors hover:text-[var(--accent-bright)]"
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="tabular-nums">{c.likeCount}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleReplies(c.id)}
-                        className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {isExpanded && replies.length > 0
-                            ? `${replies.length} phản hồi`
-                            : tr("comments.reply", "Trả lời")}
-                        </span>
-                        {isExpanded ? (
-                          <ChevronUp className="h-3 w-3" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                        )}
-                      </button>
-                      {user?.id === c.userId && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(c.id)}
-                          className="inline-flex items-center gap-1 transition-colors hover:text-red-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {tr("comments.delete", "Xoá")}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void handleReport(c.id)}
-                        className="inline-flex items-center gap-1 transition-colors hover:text-amber-400"
-                      >
-                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                        {tr("comments.report", "Báo cáo")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Meta Threads-style connected replies */}
-                {isExpanded && (
-                  <div className="mt-1">
-                    {isLoadingReplies ? (
-                      <div className="pl-1 pt-2">
-                        <ThreadSkeleton count={2} compact />
-                      </div>
-                    ) : (
-                      replies.map((r, idx) => {
-                        const isLastItem = idx === replies.length - 1 && !user;
-                        return (
-                          <div key={r.id} className="relative flex gap-3">
-                            {/* Curved branch connector + vertical continuation spine */}
-                            <div className="relative flex w-9 shrink-0 flex-col items-center">
-                              {/* Top line continuing from parent / previous reply */}
-                              <div
-                                className="h-3.5 w-[2px] bg-white/12"
-                                aria-hidden="true"
-                              />
-                              {r.author?.avatarUrl ? (
-                                <img
-                                  src={r.author.avatarUrl}
-                                  alt={authorNameOf(r)}
-                                  referrerPolicy="no-referrer"
-                                  className="relative z-10 h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/15"
-                                />
-                              ) : (
-                                <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/12 text-[10px] font-bold text-white/85">
-                                  {initialsOf(authorNameOf(r))}
-                                </div>
-                              )}
-                              {!isLastItem && (
-                                <div
-                                  className="mt-1.5 w-[2px] flex-1 rounded-full bg-white/12"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </div>
-
-                            <div className="min-w-0 flex-1 pb-4 pt-2.5">
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-[13px] font-semibold text-white">
-                                  {authorNameOf(r)}
-                                </span>
-                                <span className="text-[11px] text-white/40">
-                                  {formatDate(r.createdAt)}
-                                </span>
-                              </div>
-                              <p
-                                data-selectable="true"
-                                className="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-white/85"
-                              >
-                                {r.replyToAuthor?.displayName && (
-                                  <span className="mr-1.5 font-medium text-[var(--accent-bright)]">
-                                    @{r.replyToAuthor.displayName}
-                                  </span>
-                                )}
-                                {r.content}
-                              </p>
-                              <div className="mt-1.5 flex items-center gap-3.5 text-[11px] text-white/45">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleReaction(r.id)}
-                                  className="inline-flex items-center gap-1 transition-colors hover:text-[var(--accent-bright)]"
-                                >
-                                  <ThumbsUp className="h-3 w-3" aria-hidden="true" />
-                                  <span>Thích</span>
-                                </button>
-                                {user && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setReplyTarget((prev) => ({
-                                        ...prev,
-                                        [c.id]: {
-                                          userId: r.userId,
-                                          commentId: r.id,
-                                          name: authorNameOf(r),
-                                        },
-                                      }))
-                                    }
-                                    className="transition-colors hover:text-white"
-                                  >
-                                    Trả lời
-                                  </button>
-                                )}
-                                {user?.id === r.userId && (
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      await deleteComment(r.id);
-                                      setRepliesMap((prev) => ({
-                                        ...prev,
-                                        [c.id]: (prev[c.id] ?? []).filter((x) => x.id !== r.id),
-                                      }));
-                                      showToast(tr("comments.deleted", "Đã xoá bình luận"));
-                                    }}
-                                    className="transition-colors hover:text-red-400"
-                                  >
-                                    Xoá
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-
-                    {/* Reply composer connected at the foot of the thread spine */}
-                    {user && (
-                      <div className="flex gap-3">
-                        <div className="flex w-9 shrink-0 flex-col items-center">
-                          <div className="h-3 w-[2px] bg-white/12" aria-hidden="true" />
-                          {myAvatar ? (
-                            <img
-                              src={myAvatar}
-                              alt={myName}
-                              referrerPolicy="no-referrer"
-                              className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/15"
-                            />
-                          ) : (
-                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/80 text-[10px] font-bold text-white">
-                              {initialsOf(myName)}
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1 pt-2">
-                          {replyTarget[c.id] && (
-                            <div className="mb-1.5 flex items-center gap-2 text-xs text-white/55">
-                              <span>
-                                Đang trả lời{" "}
-                                <strong className="text-[var(--accent-bright)]">
-                                  @{replyTarget[c.id]?.name}
-                                </strong>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setReplyTarget((prev) => ({ ...prev, [c.id]: null }))
-                                }
-                                className="text-white/45 hover:text-white"
-                              >
-                                Hủy
-                              </button>
-                            </div>
-                          )}
-                          <div className="flex items-center gap-2">
-                            <input
-                              value={replyDrafts[c.id] ?? ""}
-                              onChange={(e) =>
-                                setReplyDrafts((prev) => ({
-                                  ...prev,
-                                  [c.id]: e.target.value,
-                                }))
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  void handleReply(c.id, c.userId);
-                                }
-                              }}
-                              placeholder={
-                                replyTarget[c.id]
-                                  ? `Trả lời @${replyTarget[c.id]?.name}...`
-                                  : `Trả lời ${authorNameOf(c)}...`
-                              }
-                              className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-white placeholder:text-white/40 outline-none transition focus:border-[var(--accent)]/60"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void handleReply(c.id, c.userId)}
-                              disabled={!(replyDrafts[c.id] ?? "").trim()}
-                              className="cta-copper flex h-8 w-8 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-                            >
-                              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+  if (!isSupabaseConfigured) return (
+    <section className="film-discussion film-discussion-offline">
+      <ChatCircleIcon size={24} aria-hidden />
+      <p>{t("comments.disabledNotice")}</p>
     </section>
   );
+
+  const open = (comment: ThreadComment, target?: Target) => {
+    const id = comment.id;
+    const state = threads[id];
+    const opened = target ? true : !state?.opened;
+    setThreads((prev) => ({ ...prev, [id]: { ...prev[id], opened, target: opened ? (target ?? state?.target) : undefined } }));
+    if (opened && !state?.page) void load(id);
+  };
+  const reply = (root: ThreadComment, target: ThreadComment) => {
+    if (!user) { setAuthModalOpen(true); return; }
+    open(root, asTarget(target));
+  };
+  const act = async (kind: "like" | "delete" | "report", comment: ThreadComment) => {
+    if (!user) { setAuthModalOpen(true); return; }
+    if (kind === "like" && reactions.current.has(comment.id)) return;
+    try {
+      if (kind === "like") {
+        reactions.current.add(comment.id);
+        const liked = await toggleCommentReaction(comment.id, user.id);
+        updateRows((rows) => rows.map((row) => row.id === comment.id ? {
+          ...row, viewerLiked: liked, likeCount: Math.max(0, row.likeCount + (liked === row.viewerLiked ? 0 : liked ? 1 : -1)),
+        } : row));
+      } else if (kind === "delete") {
+        if (!await deleteComment(comment.id)) throw new Error("Không xoá được bình luận.");
+        updateRows((rows) => rows.filter((row) => row.id !== comment.id));
+        if (!comment.parentCommentId) setThreads((prev) => { const next = { ...prev }; delete next[comment.id]; return next; });
+        else setRoots((prev) => prev && { ...prev, items: prev.items.map((row) => row.id === comment.parentCommentId
+          ? { ...row, replyCount: Math.max(0, row.replyCount - 1) } : row) });
+        showToast("Đã xoá bình luận.");
+      } else {
+        if (!await reportComment(comment.id, user.id, "report")) throw new Error("Không gửi được báo cáo.");
+        showToast("Đã báo cáo bình luận.");
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không thể thực hiện thao tác.");
+    } finally { if (kind === "like") reactions.current.delete(comment.id); }
+  };
+  const publish = async (text: string, id?: string, target?: Target) => {
+    if (!user) return false;
+    try {
+      const added = await postComment(movieSlug, user.id, text, id ?? null, target);
+      if (!added) return false;
+      const row = { ...added, author: added.author ?? { id: user.id, displayName: name, username: null, avatarUrl: avatar ?? null } };
+      if (id) {
+        setThreads((prev) => {
+          const state = prev[id] ?? { opened: true };
+          const current = state.page ?? blank;
+          return { ...prev, [id]: { ...state, target: undefined, page: { ...current, items: mergeComments(current.items, [row], true) } } };
+        });
+        setRoots((prev) => prev && { ...prev, items: prev.items.map((item) => item.id === id ? { ...item, replyCount: item.replyCount + 1 } : item) });
+      } else {
+        setRoots((prev) => ({ ...(prev ?? blank), items: mergeComments(prev?.items ?? [], [row], false) }));
+      }
+      showToast(id ? "Đã gửi trả lời." : "Đã gửi bình luận.");
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không gửi được bình luận.");
+      return false;
+    }
+  };
+
+  const entry = (comment: ThreadComment, root: ThreadComment, missing = false) => <CommentEntry
+    comment={comment} missing={missing} own={user?.id === comment.userId}
+    react={() => void act("like", comment)} reply={() => reply(root, comment)}
+    remove={() => void act("delete", comment)} report={() => void act("report", comment)} />;
+
+  return <section className="film-discussion" aria-labelledby={rootId} data-motion-item>
+    <h2 id={rootId}><ChatCircleIcon size={21} aria-hidden /> Bình luận</h2>
+    {user ? <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text) => publish(text)} />
+      : <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
+    {(!roots && !errors[ROOT]) ? <p className="film-discussion-status" role="status">Đang tải bình luận…</p> :
+     (!roots && errors[ROOT]) ? <ErrorState message="Không tải được bình luận." onRetry={() => void load(ROOT)} /> :
+     (!roots?.items.length) ? <EmptyState icon={<ChatCircleIcon size={23} aria-hidden />} title="Chưa có bình luận"
+      description="Hãy là người đầu tiên bình luận cho bộ phim này." /> :
+      <ul className="film-discussion-roots" data-motion-group>
+        {roots.items.map((root) => {
+          const thread = threads[root.id];
+          const rows = thread?.page?.items ?? [];
+          const count = Math.max(rows.length, root.replyCount);
+          const id = `${rootId}-${root.id}`;
+          const expanded = !!thread?.opened;
+          return <li key={root.id} className="film-discussion-root">
+            {entry(root, root)}
+            <div className="film-discussion-thread">
+              <button type="button" className="film-discussion-action film-discussion-toggle" aria-expanded={expanded}
+                aria-controls={expanded ? id : undefined} onClick={() => open(root)}>
+                {expanded ? <CaretUpIcon size={15} aria-hidden /> : <CaretDownIcon size={15} aria-hidden />}
+                {count > 0 ? `${expanded ? "Ẩn" : "Xem"} ${count} phản hồi` : expanded ? "Ẩn phản hồi" : "Xem phản hồi"}
+              </button>
+              {expanded && <div id={id} className="film-discussion-open">
+                {rows.length > 0 && <ol className="film-discussion-replies" data-motion-group>
+                  {flattenCommentThread(root.id, rows).map(({ comment, depth, missingTarget }) => <li key={comment.id} data-depth={depth}>
+                    {entry(comment, root, missingTarget)}
+                  </li>)}
+                </ol>}
+                {pending[root.id] && <p className="film-discussion-status" role="status">Đang tải phản hồi…</p>}
+                {errors[root.id] && <button type="button" className="film-discussion-action film-discussion-toggle"
+                  onClick={() => void load(root.id, thread?.page?.cursor)}>Lỗi tải phản hồi · Thử lại</button>}
+                {!errors[root.id] && !pending[root.id] && thread?.page && !rows.length && <p className="film-discussion-status">Chưa có phản hồi.</p>}
+                {!errors[root.id] && thread?.page?.hasMore && <button type="button" disabled={pending[root.id]} className="film-discussion-action film-discussion-toggle"
+                  onClick={() => void load(root.id, thread?.page?.cursor)}>Xem thêm phản hồi</button>}
+                {user && thread?.target && <Composer name={name} avatar={avatar} target={thread.target} label={`Trả lời @${thread.target.name}…`}
+                  onSubmit={(text) => publish(text, root.id, thread.target)} onCancel={() => setThreads((prev) => ({
+                    ...prev, [root.id]: { ...prev[root.id], target: undefined },
+                  }))} />}
+              </div>}
+            </div>
+          </li>;
+        })}
+      </ul>}
+    {roots?.hasMore && <button type="button" className="film-discussion-action film-discussion-toggle" disabled={pending[ROOT]}
+      onClick={() => void load(ROOT, roots.cursor)}>
+      {pending[ROOT] ? "Đang tải…" : errors[ROOT] ? "Lỗi tải · Thử lại" : "Xem thêm bình luận"}
+    </button>}
+  </section>;
+}
+
+export default function CommentsSection({ movieSlug }: { movieSlug: string }) {
+  return <MovieThreads key={movieSlug} movieSlug={movieSlug} />;
 }

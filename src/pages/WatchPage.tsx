@@ -5,6 +5,7 @@ import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
+import CrabLoading from "../components/CrabLoading";
 import VideoPlayer from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
 import { ErrorState } from "../components/StateViews";
@@ -360,10 +361,9 @@ export default function WatchPage() {
           </div>
         </div>
         </div> : (
-          <div className="watch-film-loading grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]" aria-busy="true">
-            <div role="status" className="watch-film-placeholder aspect-video lg:rounded-lg">
-              <span className="watch-film-spinner" aria-hidden="true" />
-              <span>Đang tải phim…</span>
+          <div className="watch-film-loading grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="watch-film-placeholder aspect-video lg:rounded-lg">
+              <CrabLoading label="Đang tải phim…" />
             </div>
             <div className="watch-film-placeholder hidden h-48 rounded-xl lg:block" aria-hidden="true" />
           </div>
