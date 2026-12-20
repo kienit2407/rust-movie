@@ -1,0 +1,114 @@
+name: macOS header patch v1.0.8
+
+on:
+  push:
+    branches: [release/macos-header-v1.0.8]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-header-108
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS (aarch64 + x86_64)
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Confirm release configuration
+        shell: bash
+        run: |
+          git merge-base --is-ancestor 592045efa103433f9509820162f0343c2f2bc7dd HEAD
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_ANON_KEY"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: macos-universal
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend checks
+        run: npm run lint && npm test
+
+      - name: Run Rust tests (Apple Silicon)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      # Build only the .app bundle so Tauri never invokes Finder/AppleScript on headless runners.
+      - name: Build Tauri .app (aarch64 & x86_64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx tauri build --target aarch64-apple-darwin --bundles app --config macos/tauri.macos.conf.json
+          npx tauri build --target x86_64-apple-darwin --bundles app --config macos/tauri.macos.conf.json
+
+      # Package DMG via hdiutil (with retry for runner "Resource busy") + portable zip via ditto,
+      # matching the proven ytm-rs macOS release pipeline.
+      - name: Package DMG and portable zip
+        shell: bash
+        env:
+          VERSION: "1.0.8"
+        run: |
+          set -euo pipefail
+          for ARCH in aarch64 x86_64; do
+            APP_SRC="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos/Rust Movie.app"
+            [ -d "$APP_SRC" ] || { echo "Missing .app bundle at $APP_SRC"; exit 1; }
+            # Like ytm-rs, seal the whole bundle, not just the Mach-O executable.
+            codesign --force --sign - --entitlements macos/entitlements.plist "$APP_SRC"
+
+            STAGE="out/dmg-${ARCH}"
+            DMG="out/rust-movie-${VERSION}-macos-${ARCH}.dmg"
+            mkdir -p "$STAGE"
+            ditto "$APP_SRC" "$STAGE/Rust Movie.app"
+            codesign --verify --deep --strict --verbose=2 "$STAGE/Rust Movie.app"
+            ln -s /Applications "$STAGE/Applications"
+
+            for try in 1 2 3; do
+              hdiutil create -volname "Rust Movie" -srcfolder "$STAGE" -ov -format UDZO "$DMG" && break
+              sleep 10
+            done
+            [ -f "$DMG" ]
+
+            PORTABLE_DIR="out/rust-movie-portable-${VERSION}-macos-${ARCH}"
+            mkdir -p "$PORTABLE_DIR"
+            ditto "$APP_SRC" "$PORTABLE_DIR/Rust Movie.app"
+            codesign --verify --deep --strict --verbose=2 "$PORTABLE_DIR/Rust Movie.app"
+            cp README.md LICENSE "$PORTABLE_DIR/"
+            ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-v1.0.8-header
+          path: |
+            out/rust-movie-*-macos-*.dmg
+            out/rust-movie-portable-*-macos-*.zip
+          if-no-files-found: error
+
+      - name: Publish verified Mac installers to the existing v1.0.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish-mac-header-108.py

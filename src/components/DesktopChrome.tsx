@@ -74,7 +74,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const genresBtnRef = useRef<HTMLButtonElement | null>(null);
   const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
-  const isMacDesktop = isTauriRuntime() && platform.os === "macos";
+  const dragRegion = isTauriRuntime() ? "" : undefined;
   const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
 
   useEffect(() => {
@@ -145,10 +145,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
 
   return (
     <header
-      data-tauri-drag-region
-      onDoubleClick={() => {
-        if (isTauriRuntime()) void windowToggleMaximize();
-      }}
+      data-tauri-drag-region={dragRegion}
       className="fixed inset-x-0 top-0 z-40 h-16 select-none"
     >
       {/* Backdrop layer: transparent gradient at top of page, solid blurred
@@ -162,13 +159,11 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         }`}
       />
       <div
-        data-tauri-drag-region
-        className={`relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-4 px-5 lg:px-8 ${
-          isMacDesktop ? "pl-[88px] lg:pl-[92px]" : ""
-        }`}
+        data-tauri-drag-region={dragRegion}
+        className="relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-4 px-5 lg:px-8"
       >
         {/* Left: Brand + primary navigation */}
-        <div data-tauri-drag-region className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
+        <div data-tauri-drag-region={dragRegion} className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90"
@@ -372,7 +367,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         </div>
 
         {/* Search uses the original shared popup; it never widens the header. */}
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <div data-tauri-drag-region={dragRegion} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => {

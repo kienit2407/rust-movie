@@ -21,9 +21,8 @@
         "center": true,
         "resizable": true,
         "backgroundColor": "#0b0c10",
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": { "x": 18, "y": 24 }
+        "titleBarStyle": "Transparent",
+        "hiddenTitle": true
       }
     ],
     "security": {
