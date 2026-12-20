@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChatCircleIcon, PlayIcon } from "@phosphor-icons/react";
+import { ChatCircleIcon, PlayIcon } from "./Icon";
 import { Link } from "react-router-dom";
 import { CommunityAvatar } from "./CommunityAvatar";
 import {

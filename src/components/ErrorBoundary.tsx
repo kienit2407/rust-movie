@@ -2,7 +2,7 @@
 // shows a dark recovery screen instead of a white page.
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { RotateCw, Home } from 'lucide-react';
+import { RotateCw, Home } from './Icon';
 
 interface Props {
   children: ReactNode;

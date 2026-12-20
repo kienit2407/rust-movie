@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import {
   CheckIcon, ClosedCaptioningIcon, HardDrivesIcon, MicrophoneStageIcon, SpeakerHighIcon,
-} from "@phosphor-icons/react";
+} from "./Icon";
 import { Button } from "./reui/watch-primitives";
 import { parseSourceLabels } from "../utils/sourceLabels";
 import "../styles/watch-source-picker.css";

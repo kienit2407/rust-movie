@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, SmileyStickerIcon, ThumbsUpIcon, TrashIcon,
-} from "@phosphor-icons/react";
+} from "./Icon";
 import { useReducedMotion } from "motion/react";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";

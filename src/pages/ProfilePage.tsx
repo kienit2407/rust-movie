@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Heart, History, LogIn, LogOut, Settings, UserRound } from 'lucide-react';
+import { Camera, Heart, History, LogIn, LogOut, Settings, UserRound } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { isSupabaseConfigured, updateProfile, uploadProfileImage } from '../services/supabaseService';
 import { EmptyState } from '../components/StateViews';

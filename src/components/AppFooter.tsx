@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Mail } from 'lucide-react';
+import { Mail } from './Icon';
 import { useApp } from '../context/AppContext';
 import { GlassSelect } from './GlassSelect';
 import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';

@@ -94,6 +94,12 @@ html[data-christmas-theme] [data-christmas-card="community"]::after {
   inset-inline-start: 14%;
   inline-size: 68%;
 }
+html[data-christmas-theme] [data-christmas-card="resume"]::after {
+  inset-block-start: -9px;
+  inset-inline-start: 8%;
+  inline-size: 84%;
+  block-size: 18px;
+}
 html[data-christmas-theme] [data-christmas-card="thumbnail"]::after {
   inset-block-start: -3px;
   block-size: 11px;

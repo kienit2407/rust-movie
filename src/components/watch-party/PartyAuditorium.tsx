@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon, PauseIcon, PlayIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon, PauseIcon, PlayIcon, SlidersHorizontalIcon, XIcon } from "../Icon";
 import { Button } from "../reui/watch-primitives";
 import { CinemaStage } from "./CinemaStage";
 import { PartyChat } from "./PartyChat";

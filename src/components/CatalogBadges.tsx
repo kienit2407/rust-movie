@@ -1,4 +1,4 @@
-import { FilmStripIcon } from "@phosphor-icons/react";
+import { FilmStripIcon } from "./Icon";
 import { Badge } from "./reui/watch-primitives";
 import { catalogAudio, catalogEpisode } from "../utils/catalogBadges";
 import "../styles/catalog-badges.css";

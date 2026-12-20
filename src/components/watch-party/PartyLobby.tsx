@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightIcon, ArmchairIcon, ClockIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArmchairIcon, ClockIcon, FilmSlateIcon, MagnifyingGlassIcon, TicketIcon, SlidersHorizontalIcon, XIcon } from "../Icon";
 import { useApp } from "../../context/AppContext";
 import { getMovieDetail } from "../../services/tauriApi";
 import { cancelParty, createParty, isPartyCode, joinParty, parsePartyInvite, PartyError, readOwnedParty, type OwnedParty, type PartyCapacity } from "../../services/watchParty";

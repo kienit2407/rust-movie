@@ -5,8 +5,8 @@ import {
   Heart,
   Play,
   Share2,
-} from "lucide-react";
-import { ArrowLeftIcon, HouseIcon } from "@phosphor-icons/react";
+} from "../components/Icon";
+import { ArrowLeftIcon, HouseIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
 import {
   getMovieDetail,

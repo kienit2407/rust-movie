@@ -1,6 +1,6 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { CaretDownIcon } from "./Icon";
 import { Button } from "./reui/watch-primitives";
 
 interface Props {

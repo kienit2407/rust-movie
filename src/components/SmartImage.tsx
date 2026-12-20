@@ -3,7 +3,7 @@
 // the browser's broken-image icon never shows.
 
 import { useState, type JSX } from 'react';
-import { Film } from 'lucide-react';
+import { Film } from './Icon';
 
 interface SmartImageProps {
   src: string;

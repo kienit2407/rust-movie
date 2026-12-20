@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
-import { CloudOff, Loader2, X } from 'lucide-react';
+import { CloudOff, Loader2, X } from './Icon';
 import { useApp } from '../context/AppContext';
 import { isSupabaseConfigured } from '../services/supabaseService';
 import '../styles/shared-overlay-motion.css';

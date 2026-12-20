@@ -2,7 +2,7 @@ import { Button } from "../components/reui/watch-primitives";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeftIcon, ArmchairIcon, ClockIcon, FilmStripIcon, LinkIcon, MagnifyingGlassIcon, SignOutIcon, SlidersHorizontalIcon, TicketIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArmchairIcon, ClockIcon, FilmStripIcon, LinkIcon, MagnifyingGlassIcon, SignOutIcon, SlidersHorizontalIcon, TicketIcon, UsersThreeIcon, XIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, isTauriRuntime } from "../services/tauriApi";
 import { cancelParty, changePartyEpisode, changePartyMedia, choosePartySeat, isPartyCode, joinParty, departParty, partyShareUrl, playbackPosition, sendPartyChat, setPartyPlayback, startParty } from "../services/watchParty";

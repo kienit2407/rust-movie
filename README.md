@@ -44,13 +44,7 @@ Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/r
 1. Download the `.dmg` for your architecture.
 2. Open it and drag **Rust Movie** to Applications.
 
-> **Gatekeeper note:** open-source builds are not notarized. On first launch, right-click → **Open**, or run:
->
-> ```sh
-> xattr -cr "/Applications/Rust Movie.app"
-> ```
->
-> Alternatively: System Settings → Privacy & Security → **Open Anyway**.
+> **Gatekeeper note:** New macOS bundles are signed ad hoc, not notarized. Verify the installer against `SHA256SUMS.txt` on its release page. If macOS blocks the first launch, check System Settings → Privacy & Security → **Open Anyway**. If the app still reports damage, report the release and architecture rather than disabling Gatekeeper.
 
 **Windows (x64)**
 

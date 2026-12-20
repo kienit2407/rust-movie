@@ -86,11 +86,14 @@ jobs:
           for ARCH in aarch64 x86_64; do
             APP_SRC="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos/Rust Movie.app"
             [ -d "$APP_SRC" ] || { echo "Missing .app bundle at $APP_SRC"; exit 1; }
+            # Like ytm-rs, seal the whole bundle, not just the Mach-O executable.
+            codesign --force --sign - --entitlements macos/entitlements.plist "$APP_SRC"
 
             STAGE="out/dmg-${ARCH}"
             DMG="out/rust-movie-${VERSION}-macos-${ARCH}.dmg"
             mkdir -p "$STAGE"
-            cp -R "$APP_SRC" "$STAGE/"
+            ditto "$APP_SRC" "$STAGE/Rust Movie.app"
+            codesign --verify --deep --strict --verbose=2 "$STAGE/Rust Movie.app"
             ln -s /Applications "$STAGE/Applications"
 
             for try in 1 2 3; do
@@ -101,7 +104,8 @@ jobs:
 
             PORTABLE_DIR="out/rust-movie-portable-${VERSION}-macos-${ARCH}"
             mkdir -p "$PORTABLE_DIR"
-            cp -R "$APP_SRC" "$PORTABLE_DIR/"
+            ditto "$APP_SRC" "$PORTABLE_DIR/Rust Movie.app"
+            codesign --verify --deep --strict --verbose=2 "$PORTABLE_DIR/Rust Movie.app"
             cp README.md LICENSE "$PORTABLE_DIR/"
             ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
           done
@@ -207,8 +211,8 @@ jobs:
           - **macOS (Intel)**: \`.dmg\` or portable \`.zip\` (\`x86_64\`)
           - **Windows (x64)**: \`.exe\` (NSIS installer) or \`.msi\`
 
-          ### Opening unsigned open-source builds
-          - **macOS**: Drag **Rust Movie** to Applications, then run \`xattr -cr "/Applications/Rust Movie.app"\` or open **System Settings → Privacy & Security → Open Anyway**.
+          ### Opening builds that have not been notarized
+          - **macOS**: These builds are signed ad hoc, not notarized. Verify the download checksum, then drag **Rust Movie** to Applications. If macOS blocks the first launch, check **System Settings → Privacy & Security → Open Anyway**. If the app still reports damage, do not disable Gatekeeper; report it as a packaging issue.
           - **Windows**: Click **More info → Run anyway** in Windows SmartScreen.
 
           SHA256 checksums for every installer are attached in \`SHA256SUMS.txt\`.

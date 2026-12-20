@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, Info, RotateCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, RotateCw, X } from './Icon';
 import { useApp } from '../context/AppContext';
 import { detectAudioBadge, detectAudioBadges } from '../utils/format';
 

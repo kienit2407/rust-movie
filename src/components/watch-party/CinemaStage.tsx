@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArmchairIcon, XIcon } from "@phosphor-icons/react";
+import { ArmchairIcon, XIcon } from "../Icon";
 import { Button } from "../reui/watch-primitives";
 import "../../styles/watch-party-stage.css";
 

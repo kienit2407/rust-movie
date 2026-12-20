@@ -2,7 +2,7 @@ import { Button } from "../reui/watch-primitives";
 import CrabLoading from "../CrabLoading";
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
-import { PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon } from "../Icon";
 import { formatPartyCountdown, playbackPosition, type PartyReading } from "../../services/watchParty";
 
 export function validPartyMedia(source: unknown): source is string {

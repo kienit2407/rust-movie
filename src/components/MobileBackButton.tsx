@@ -1,4 +1,4 @@
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from './Icon';
 import { useNavigate } from 'react-router-dom';
 
 /**

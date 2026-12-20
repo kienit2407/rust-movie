@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Cloud, Heart, HardDrive, History, Trash2, X } from 'lucide-react';
+import { Cloud, Heart, HardDrive, History, Trash2, X } from '../components/Icon';
 import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';

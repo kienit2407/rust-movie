@@ -37,9 +37,7 @@
 }
 .watch-source-chip.watch-button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .watch-source-chip.watch-button:disabled { opacity: 1; }
-.watch-source-picker[data-single-source] .watch-source-chip { flex-basis: 100%; max-width: 240px; }
 .watch-source-picker[data-source-picker="drawer"] .watch-source-chip { max-width: 175px; min-height: 76px; }
-.watch-source-picker[data-source-picker="drawer"][data-single-source] .watch-source-chip { max-width: 180px; }
 .watch-source-art {
   position: absolute;
   z-index: -2;
@@ -72,5 +70,10 @@
 }
 @container (min-width: 28rem) {
   .watch-source-picker .watch-source-chip.watch-button { flex-basis: 202px; padding: 10px; }
-  .watch-source-picker[data-single-source] .watch-source-chip.watch-button { flex-basis: 240px; }
+}
+
+.watch-source-picker[data-single-source] .watch-source-chip.watch-button {
+  flex-basis: 100%;
+  max-width: none;
+  height: clamp(96px, 42cqi, 135px);
 }

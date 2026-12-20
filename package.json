@@ -1,7 +1,7 @@
 {
   "name": "rust-movie-desktop",
   "private": true,
-  "version": "1.0.8",
+  "version": "1.0.9",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {
@@ -15,7 +15,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@phosphor-icons/react": "2.1.10",
     "@radix-ui/react-dialog": "1.3.1",
     "@supabase/supabase-js": "^2.49.4",
     "@tauri-apps/api": "^2.5.0",
@@ -23,7 +22,6 @@
     "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "0.7.1",
     "hls.js": "^1.6.1",
-    "lucide-react": "^0.487.0",
     "motion": "^12.6.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

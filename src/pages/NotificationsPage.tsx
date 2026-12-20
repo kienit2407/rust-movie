@@ -1,7 +1,7 @@
 import { CatalogPosterThumbnail } from "../components/CatalogBadges";
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCheck, Film, MessageSquare, Sparkles } from 'lucide-react';
+import { Bell, CheckCheck, Film, MessageSquare, Sparkles } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import {
   fetchNotifications,

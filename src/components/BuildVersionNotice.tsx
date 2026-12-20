@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { ArrowUpRightIcon, CaretDownIcon, GitCommitIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, CaretDownIcon, GitCommitIcon, XIcon } from "./Icon";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useI18n } from "../i18n";
 import { isTauriRuntime, openExternalUrl } from "../services/tauriApi";

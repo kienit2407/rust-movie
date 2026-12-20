@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Film, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Film, RotateCcw } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { getMoviesByFilter } from '../services/tauriApi';
 import type { MovieSummary, TaxonomyItem } from '../types/movie';

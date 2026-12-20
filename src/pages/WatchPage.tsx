@@ -1,6 +1,7 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
@@ -9,7 +10,7 @@ import CrabLoading from "../components/CrabLoading";
 import VideoPlayer from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
 import { ErrorState } from "../components/StateViews";
-import { normalizeEpisodeLabel } from "../utils/format";
+import { formatDurationMs, normalizeEpisodeLabel } from "../utils/format";
 import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
 import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
@@ -23,6 +24,7 @@ import { getPlayableSourceIndexes, isPlayableEpisode } from "../utils/playableSo
 import { episodeNumber } from "../utils/episodeGroups";
 
 const SAVE_THROTTLE_MS = 5000;
+const RESUME_PROMPT_MIN_MS = 10_000;
 const NO_SERVERS: MovieDetail["episodes"] = [];
 const NO_EPISODES: MovieDetail["episodes"][number]["serverData"] = [];
 
@@ -53,7 +55,10 @@ export default function WatchPage() {
   const [epIdx, setEpIdx] = useState(0);
   const [resumeMs, setResumeMs] = useState(0);
 
-  const lastSaveRef = useRef(0);
+  const [resumePrompt, setResumePrompt] = useState<{ slug: string; position: number } | null>(null);
+  const prompt = resumePrompt?.slug === slug && targetId == null ? resumePrompt : null;
+
+  const lastSaveRef = useRef<{ key: string; time: number; position: number } | null>(null);
   const recordedRef = useRef(false);
   const resumedRef = useRef(false);
 
@@ -61,10 +66,11 @@ export default function WatchPage() {
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
+    setResumePrompt(null);
     setRecommendations([]);
     recordedRef.current = false;
     resumedRef.current = false;
-    lastSaveRef.current = 0;
+    lastSaveRef.current = null;
     getMovieDetail(slug)
       .then(async (d) => {
         if (cancelled) return;
@@ -75,12 +81,28 @@ export default function WatchPage() {
         const qServer = queryIndex(searchParams.get("server"));
         const qEp = queryIndex(searchParams.get("ep"));
         const stop = watchTrail.find(d.slug, targetId);
-        const history = !stop && qEp == null
-          ? getProgressForMovie(d.slug) ?? (await listWatchHistory(null).catch(() => [])).find((x) => x.slug === d.slug)
-          : undefined;
+        const cachedHistory = !stop ? getProgressForMovie(d.slug) : undefined;
+        const localHistory = !stop ? (await listWatchHistory(null).catch(() => [])).find((x) => x.slug === d.slug) : undefined;
+        const history = localHistory && (!cachedHistory || localHistory.watchedAt >= cachedHistory.watchedAt)
+          ? localHistory : cachedHistory;
         if (cancelled) return;
         const selection = resolveWatchSelection(d.episodes, stop?.server ?? qServer, stop?.episode ?? qEp, history);
-        if (stop && selection.server === stop.server && selection.episode === stop.episode) selection.position = stop.position;
+        const canSeek = Boolean(d.episodes[selection.server]?.serverData[selection.episode]?.linkM3u8.trim());
+        if (canSeek && stop && selection.server === stop.server && selection.episode === stop.episode) {
+          selection.position = stop.position;
+        } else if (canSeek && !stop && history?.lastServerIndex === selection.server && history.lastEpisodeIndex === selection.episode) {
+          const { positionMs, durationMs } = history;
+          selection.position = Number.isFinite(positionMs) && positionMs > 0 && !(durationMs > 0 && durationMs - positionMs < 1000) ? positionMs : 0;
+        } else if (!canSeek) {
+          selection.position = 0;
+        }
+        if (!stop && searchParams.get("resume") !== "1") {
+          if (selection.position > RESUME_PROMPT_MIN_MS) {
+            setResumePrompt({ slug: d.slug, position: selection.position });
+          } else {
+            selection.position = 0;
+          }
+        }
         const entered = watchTrail.enter({ ...selection, title: d.name, slug: d.slug }, stop?.id);
         setTrailId(entered.id);
         setServerIdx(selection.server);
@@ -113,6 +135,9 @@ export default function WatchPage() {
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
   const episodeNames = useMemo(() => episodes.map((episode) => episode.name), [episodes]);
+  const previousEpisodeIndex = episodes.reduce((previous, episode, index) =>
+    index < epIdx && isPlayableEpisode(episode) ? index : previous, -1);
+  const nextEpisodeIndex = episodes.findIndex((episode, index) => index > epIdx && isPlayableEpisode(episode));
   const currentEp = episodes[epIdx] ?? null;
   const standAlone = episodes.length === 1 && (movie?.movieType === "single" || /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(currentEp?.name.trim() ?? ""));
   const currentNumber = currentEp ? episodeNumber(currentEp.name) : null;
@@ -147,9 +172,9 @@ export default function WatchPage() {
 
   const selectEpisode = useCallback(
     (e: number) => {
-      if (e === epIdx || !episodes[e]) return;
+      if (e === epIdx || !isPlayableEpisode(episodes[e])) return;
       resumedRef.current = false;
-      lastSaveRef.current = 0;
+      lastSaveRef.current = null;
       watchTrail.update(trailId, { episode: e, position: 0 });
       setEpIdx(e);
       setResumeMs(0);
@@ -168,7 +193,7 @@ export default function WatchPage() {
       const match = exact >= 0 || number == null ? exact : nextEpisodes.findIndex((ep) => isPlayableEpisode(ep) && episodeNumber(ep.name) === number);
       const nextEp = match >= 0 ? match : Math.max(0, nextEpisodes.findIndex(isPlayableEpisode));
       resumedRef.current = false;
-      lastSaveRef.current = 0;
+      lastSaveRef.current = null;
       watchTrail.update(trailId, { server: s, episode: nextEp, position: 0 });
       setServerIdx(s);
       setEpIdx(nextEp);
@@ -198,13 +223,16 @@ export default function WatchPage() {
   }, [serverIdx]);
 
   const handleProgress = useCallback(
-    (positionMs: number, durationMs: number) => {
-      // Don't overwrite a saved position with 0 before the resume seek has happened.
+    (positionMs: number, durationMs: number, force = false) => {
+      if (!Number.isFinite(positionMs) || positionMs < 0 || !Number.isFinite(durationMs) || durationMs <= 0) return;
+      // Metadata and pause can be emitted at 0 before the resume seek is applied.
       if (positionMs > 0) resumedRef.current = true;
-      else if (!resumedRef.current && resumeMs > 0) return;
+      else if (!resumedRef.current) return;
       const now = Date.now();
-      if (now - lastSaveRef.current < SAVE_THROTTLE_MS) return;
-      lastSaveRef.current = now;
+      const key = `${slug}:${serverIdx}:${epIdx}`;
+      const last = lastSaveRef.current;
+      if (last?.key === key && (last.position === positionMs || (!force && now - last.time < SAVE_THROTTLE_MS))) return;
+      lastSaveRef.current = { key, time: now, position: positionMs };
       void saveWatchProgress({
         slug,
         name: movie?.name ?? "",
@@ -226,15 +254,23 @@ export default function WatchPage() {
         watchedAt: now,
       });
     },
-    [slug, serverIdx, epIdx, movie, currentEp, activeServer, resumeMs, saveWatchProgress],
+    [slug, serverIdx, epIdx, movie, currentEp, activeServer, saveWatchProgress],
   );
 
   const handleEnded = useCallback(() => {
-    if (epIdx + 1 < episodes.length) {
-      selectEpisode(epIdx + 1);
-      showToast(`Đang phát ${normalizeEpisodeLabel(episodes[epIdx + 1].name)}.`);
+    if (nextEpisodeIndex < 0) return;
+    selectEpisode(nextEpisodeIndex);
+    showToast(`Đang phát ${normalizeEpisodeLabel(episodes[nextEpisodeIndex].name)}.`);
+  }, [episodes, nextEpisodeIndex, selectEpisode, showToast]);
+
+  const answerResume = (continueFromSaved: boolean) => {
+    if (!prompt) return;
+    if (!continueFromSaved) {
+      setResumeMs(0);
+      watchTrail.update(trailId, { position: 0 });
     }
-  }, [epIdx, episodes, selectEpisode, showToast]);
+    setResumePrompt(null);
+  };
 
   const favorite = movie ? isFavorite(movie.slug) : false;
   const showEpisodeControls = episodes.length > 0 && !standAlone;
@@ -246,6 +282,30 @@ export default function WatchPage() {
 
   return (
     <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" ref={watchPageRef}>
+      {prompt && <Dialog.Root open onOpenChange={(open) => {
+        if (!open) navigate(`/phim/${encodeURIComponent(slug)}`, { replace: true });
+      }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm" />
+          <Dialog.Content data-christmas-card="resume"
+            className="fixed left-1/2 top-1/2 z-[71] grid w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-3 rounded-2xl border border-white/15 bg-[#19171b] p-5 text-white shadow-2xl sm:p-6"
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => {
+              const action = (event.target as HTMLElement | null)?.querySelector<HTMLElement>("[data-resume-continue]");
+              if (action) { event.preventDefault(); action.focus(); }
+            }}>
+            <Dialog.Title className="text-base font-bold sm:text-lg">Bạn muốn xem tiếp không?</Dialog.Title>
+            <Dialog.Description className="text-sm text-white/75">
+              {currentEpLabel && <span>{currentEpLabel} · </span>}
+              Đã xem đến <strong className="font-semibold tabular-nums text-white">{formatDurationMs(prompt.position)}</strong>.
+            </Dialog.Description>
+            <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
+              <Button className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/15" onClick={() => answerResume(false)}>Xem từ đầu</Button>
+              <Button data-resume-continue className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-white/85" onClick={() => answerResume(true)}>Xem tiếp</Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>}
       <FilmAmbient artwork={loaded?.movie.thumbUrl || loaded?.movie.posterUrl || ""} fallbackArtwork={loaded?.movie.posterUrl || ""} />
       <div className="watch-film-content mx-auto max-w-[1568px] lg:px-8">
         {error ? (
@@ -268,7 +328,7 @@ export default function WatchPage() {
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
             <div className="watch-film-video overflow-hidden bg-black lg:rounded-lg">
-              {currentEp ? (
+              {prompt ? <div aria-hidden className="aspect-video bg-black" /> : currentEp ? (
                 <VideoPlayer
                   key={`${slug}-${serverIdx}-${epIdx}`}
                   m3u8Url={currentEp.linkM3u8}
@@ -277,7 +337,7 @@ export default function WatchPage() {
                   title={movie.name}
                   episodeLabel={currentEpLabel}
                   initialPositionMs={resumeMs}
-                  hasNextEpisode={epIdx + 1 < episodes.length}
+                  hasNextEpisode={nextEpisodeIndex >= 0}
                   onNextEpisode={handleEnded}
                   previousMovie={prevStop ? { title: prevStop.title, onNavigate: () => moveBetweenMovies(-1) } : undefined}
                   nextMovie={nextStop ? { title: nextStop.title, onNavigate: () => moveBetweenMovies(1) } : undefined}
@@ -330,10 +390,10 @@ export default function WatchPage() {
                 summary={currentEpLabel} total={episodes.length}>
                 {episodes.length > 1 && (
                   <div className="mb-3 grid grid-cols-2 gap-2" aria-label="Đổi tập trong phim">
-                    <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx === 0} onClick={() => selectEpisode(epIdx - 1)}>
+                    <Button variant="secondary" className="gap-1.5 px-2" disabled={previousEpisodeIndex < 0} onClick={() => selectEpisode(previousEpisodeIndex)}>
                       <CaretLeftIcon size={14} weight="bold" aria-hidden /> Tập trước
                     </Button>
-                    <Button variant="secondary" className="gap-1.5 px-2" disabled={epIdx + 1 === episodes.length} onClick={() => selectEpisode(epIdx + 1)}>
+                    <Button variant="secondary" className="gap-1.5 px-2" disabled={nextEpisodeIndex < 0} onClick={handleEnded}>
                       Tập tiếp theo <CaretRightIcon size={14} weight="bold" aria-hidden />
                     </Button>
                   </div>

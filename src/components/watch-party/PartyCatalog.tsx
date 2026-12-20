@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import CrabLoading from "../CrabLoading";
 import { GlassSelect } from "../GlassSelect";
 import { Button, Input } from "../reui/watch-primitives";
-import { ArrowLeftIcon, FilmSlateIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, FilmSlateIcon, MagnifyingGlassIcon, XIcon } from "../Icon";
 import { getMovieDetail, searchMovies } from "../../services/tauriApi";
 import type { MovieDetail, MovieSummary } from "../../types/movie";
 import { validPartyMedia } from "./PartyScreen";

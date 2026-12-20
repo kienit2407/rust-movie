@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { CatalogBadges } from './CatalogBadges';
 import { computeProgressPercent, formatDurationMs } from '../utils/format';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, X, Plus, Check, Info, Film } from 'lucide-react';
+import { Play, X, Plus, Check, Info, Film } from './Icon';
 import { top10Layout } from './top10Layout';
 
 /* ------------------------------------------------------------------ */
@@ -62,7 +62,7 @@ export function HorizontalRail({
         <div
           ref={scrollerRef}
           data-motion-group="rail"
-          className="rail-scroll hide-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-6 pt-3 sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10"
+          className="rail-scroll hide-scrollbar flex gap-3 overflow-x-auto pb-6 pt-3 sm:gap-4"
         >
           {children}
         </div>
@@ -291,7 +291,7 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
 
   return (
     <div className="group/card relative w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[186px]">
-      <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+      <Link to={`/xem-phim/${encodeURIComponent(item.slug)}?resume=1`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
         <div data-christmas-card="poster" className="relative aspect-[2/3] overflow-hidden">
           <img
             src={item.posterUrl || item.thumbUrl}
@@ -343,7 +343,7 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
 
   return (
     <div className="group/card relative w-[215px] shrink-0 sm:w-[280px]">
-      <Link to={`/xem-phim/${item.slug}`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
+      <Link to={`/xem-phim/${encodeURIComponent(item.slug)}?resume=1`} className="hover-card block overflow-hidden rounded-lg bg-[var(--bg-elevated)]">
         <div data-christmas-card="poster" className="relative aspect-video overflow-hidden">
           <img
             src={item.thumbUrl || item.posterUrl}

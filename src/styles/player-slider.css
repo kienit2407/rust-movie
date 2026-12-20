@@ -14,7 +14,6 @@
   transform: translateY(-50%);
   border-radius: 999px;
   background: rgb(255 255 255 / .23);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / .38);
   pointer-events: none;
 }
 .player-slider[data-timeline] .player-slider__rail { height: 4px; transition: height .16s ease-out; }
@@ -29,8 +28,6 @@
   width: 12px;
   height: 12px;
   transform: translate(-50%, -50%);
-  border: 1px solid rgb(255 255 255 / .78);
-  box-shadow: 0 1px 4px rgb(0 0 0 / .8);
   transition: width .16s ease-out, height .16s ease-out;
 }
 .player-slider:is(:hover, :focus-within, [data-dragging]) .player-slider__thumb { width: 16px; height: 16px; }
@@ -57,7 +54,6 @@
   transform: translateX(-50%);
   white-space: nowrap;
   padding: 4px 7px;
-  border: 1px solid rgb(255 255 255 / .25);
   border-radius: 6px;
   color: #fff;
   background: #161316;

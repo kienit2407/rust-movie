@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, Heart, Info } from 'lucide-react';
+import { Play, Heart, Info } from './Icon';
 import '../styles/hero-spotlight.css';
 import CrabLoading from './CrabLoading';
 

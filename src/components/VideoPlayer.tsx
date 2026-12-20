@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import "../styles/player-mobile.css";
 import Hls, { type Level } from "hls.js";
 import { motion, AnimatePresence } from "motion/react";
 import {
   SkipBackIcon, SkipForwardIcon, ClosedCaptioningIcon as Captions, ListBulletsIcon as ListVideo,
-  LockSimpleIcon as Lock, LockSimpleOpenIcon as LockOpen, MoonIcon as MoonStar,
+  MoonIcon as MoonStar,
   SlidersHorizontalIcon as Settings2, TimerIcon as Timer, XIcon as X,
   ArrowCounterClockwiseIcon as RotateCcw, SunIcon as Sun, ListChecksIcon as ListEnd,
   ArrowsOutIcon as Maximize, ArrowsInIcon as Minimize, PauseIcon as Pause,
   PictureInPictureIcon as PictureInPicture2, PlayIcon as Play,
   SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
-} from "@phosphor-icons/react";
+} from "./Icon";
 import { Button } from "./reui/watch-primitives";
 import CrabLoading from "./CrabLoading";
 import { PLAYBACK_SEEK_STEPS } from "../utils/playbackSeek";
@@ -35,7 +37,7 @@ export interface VideoPlayerProps {
   previousMovie?: MovieDestination;
   nextMovie?: MovieDestination;
   onPlaybackPosition?: (positionMs: number) => void;
-  onProgress?: (positionMs: number, durationMs: number) => void;
+  onProgress?: (positionMs: number, durationMs: number, force?: boolean) => void;
   /** In-player episode switcher. */
   episodeNames?: string[];
   currentEpisodeIdx?: number;
@@ -56,6 +58,7 @@ const DOUBLE_TAP_MS = 280;
 const UI_HIDE_MS = 3000;
 const NEXT_UP_WINDOW_MS = 20_000; // next-episode card in last 20s
 const HOLD_2X_MS = 300;
+const COMPACT_HUD_QUERY = "(max-width: 639px), (pointer: coarse)";
 const SLEEP_OPTIONS = [
   { value: 0, label: "Tắt" },
   { value: 15, label: "15 phút" },
@@ -138,15 +141,19 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const [retryKey, setRetryKey] = useState(0);
   const [osd, setOsd] = useState<Osd | null>(null);
 
-  const [countdown, setCountdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [buffering, setBuffering] = useState(false);
 
   // --- New Netflix-grade feature state -------------------------------------
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [compactHud, setCompactHud] = useState(() => window.matchMedia(COMPACT_HUD_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(COMPACT_HUD_QUERY);
+    const sync = () => setCompactHud(query.matches);
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   const [epDrawerOpen, setEpDrawerOpen] = useState(false);
-  const [screenLock, setScreenLock] = useState(false);
-  const [unlockPeek, setUnlockPeek] = useState(false);
   const [lightsOff, setLightsOff] = useState(false);
   const [aspect, setAspect] = useState<"contain" | "cover">("contain");
   const [timeMode, setTimeMode] = useState<"total" | "remaining">("total");
@@ -219,7 +226,18 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || useEmbed) return;
-    const report = () => onProgress?.(video.currentTime * 1000, video.duration * 1000);
+    let latest = { position: 0, duration: 0 };
+    const samplePlayhead = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        latest = { position: video.currentTime * 1000, duration: video.duration * 1000 };
+      }
+      return latest;
+    };
+    const report = (force = false) => {
+      const { position, duration } = samplePlayhead();
+      if (duration > 0) onProgress?.(position, duration, force);
+    };
+    const reportNow = () => report(true);
     const onMeta = () => {
       setDurationMs(video.duration * 1000);
       setLoading(false);
@@ -251,6 +269,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         && current.every(([start, end], i) => start === next[i][0] && end === next[i][1]) ? current : next);
     };
     const onTime = () => {
+      samplePlayhead();
       setPositionMs(video.currentTime * 1000);
       onPlaybackPosition?.(video.currentTime * 1000);
       onBuffer();
@@ -258,33 +277,35 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const onWaiting = () => setBuffering(true);
     const onPlaying = () => setBuffering(false);
     const onCanPlay = () => setBuffering(false);
-    const onVis = () => { if (document.visibilityState === "hidden") report(); };
+    const onVis = () => { if (document.visibilityState === "hidden") reportNow(); };
     video.addEventListener("loadedmetadata", onMeta);
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("progress", onBuffer);
     video.addEventListener("durationchange", onBuffer);
     video.addEventListener("emptied", onBuffer);
-    video.addEventListener("pause", report);
+    video.addEventListener("pause", reportNow);
+    video.addEventListener("seeked", reportNow);
     video.addEventListener("waiting", onWaiting);
     video.addEventListener("playing", onPlaying);
     video.addEventListener("canplay", onCanPlay);
     document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("pagehide", report);
-    progressTimer.current = window.setInterval(report, 5_000);
+    window.addEventListener("pagehide", reportNow);
+    progressTimer.current = window.setInterval(() => report(), 5_000);
     return () => {
       video.removeEventListener("loadedmetadata", onMeta);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("progress", onBuffer);
       video.removeEventListener("durationchange", onBuffer);
       video.removeEventListener("emptied", onBuffer);
-      video.removeEventListener("pause", report);
+      video.removeEventListener("pause", reportNow);
+      video.removeEventListener("seeked", reportNow);
       video.removeEventListener("waiting", onWaiting);
       video.removeEventListener("playing", onPlaying);
       video.removeEventListener("canplay", onCanPlay);
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("pagehide", report);
+      window.removeEventListener("pagehide", reportNow);
       if (progressTimer.current) window.clearInterval(progressTimer.current);
-      if (video.currentTime > 0 && Number.isFinite(video.duration) && video.duration > 0) report();
+      if (samplePlayhead().position > 0) reportNow();
     };
   }, [useEmbed, m3u8Url, initialPositionMs, onProgress, onPlaybackPosition]);
 
@@ -295,11 +316,10 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     hideTimer.current = window.setTimeout(() => {
       const v = videoRef.current;
       if (!v || wrapRef.current?.querySelector(":focus-visible, .player-slider[data-dragging]")) return;
-      if (screenLock) return;
       if (settingsOpen || epDrawerOpen || showKeys) return;
       if (!v.paused) setUiVisible(false);
     }, UI_HIDE_MS);
-  }, [screenLock, settingsOpen, epDrawerOpen, showKeys]);
+  }, [settingsOpen, epDrawerOpen, showKeys]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -532,14 +552,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     };
   }, [togglePlay, seekBy, seekSeconds, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
 
-  // Auto-next countdown (ended) + next-up pre-roll card.
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown <= 0) { setCountdown(null); onNextEpisode(); return; }
-    const id = window.setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
-    return () => window.clearTimeout(id);
-  }, [countdown, onNextEpisode]);
-
   const applyLevel = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
     setCurrentLevel(index);
@@ -612,13 +624,13 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const video = videoRef.current;
     swipeRef.current = { x: touch.clientX, y: touch.clientY, half, active: false, moved: false,
       startLevel: half === "left" ? brightness : video?.muted ? 0 : video?.volume ?? 1 };
-    if (!screenLock) startHold();
+    startHold();
     pokeUi();
   };
 
   const onSurfaceTouchMove = (e: React.TouchEvent) => {
     const gesture = swipeRef.current;
-    if (!gesture || screenLock || e.touches.length !== 1) return;
+    if (!gesture || e.touches.length !== 1) return;
     const touch = e.touches[0];
     const dx = touch.clientX - gesture.x;
     const dy = touch.clientY - gesture.y;
@@ -672,13 +684,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const now = Date.now();
     const x = e.changedTouches[0]?.clientX ?? 0;
 
-    // Screen lock: taps only peek the unlock button.
-    if (screenLock) {
-      setUnlockPeek(true);
-      window.setTimeout(() => setUnlockPeek(false), 1800);
-      return;
-    }
-
     if (now - lastTapRef.current < DOUBLE_TAP_MS) {
       lastTapRef.current = 0;
       if (tapTimer.current) { window.clearTimeout(tapTimer.current); tapTimer.current = null; }
@@ -718,7 +723,87 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const video = videoRef.current;
     if (video && video.readyState >= HTMLMediaElement.HAVE_METADATA) onPlaybackPosition?.(video.currentTime * 1000);
   };
-  const showNextCard = hasNextEpisode && durationMs > 0 && remainingMs <= Math.min(NEXT_UP_WINDOW_MS, durationMs * 0.12) && !nextCardDismissed && countdown === null;
+  const showNextCard = hasNextEpisode && durationMs > 0 && remainingMs <= Math.min(NEXT_UP_WINDOW_MS, durationMs * 0.12) && !nextCardDismissed && positionMs < durationMs;
+
+  const playbackSettings = settingsOpen ? (<>
+      <div className="flex min-h-11 items-center gap-3 px-2">
+        <span className="w-24 shrink-0">Độ sáng video</span>
+        <PlayerSlider label="Độ sáng video" min={0.25} max={1} step={0.05} value={brightness}
+          onChange={setBrightness} onInteraction={pokeUi}
+          format={(value) => `${Math.round(value * 100)}%`} className="flex-1" />
+      </div>
+      <div className="flex min-h-11 items-center gap-3 px-2 lg:hidden [@media(pointer:coarse)]:flex">
+        <span className="w-24 shrink-0">Âm lượng</span>
+        {volumeSlider("flex-1")}
+      </div>
+      {positionMs > 0 && <Button className="w-full justify-start gap-2 px-2" onClick={() => {
+        const video = videoRef.current;
+        if (video) { video.currentTime = 0; onPlaybackPosition?.(0); }
+        setSettingsOpen(false);
+      }}><RotateCcw size={16} aria-hidden /> Xem từ đầu</Button>}
+      <p className="px-2 pb-1 pt-1 text-xs font-medium text-white/70">Tốc độ</p>
+      <div data-motion-group="compact" className="flex flex-wrap gap-1 px-1">
+        {SPEEDS.map((s) => (
+          <Button key={s} type="button" aria-pressed={speed === s} onClick={() => applySpeed(s)}
+            className={`min-h-9 rounded-md px-2 py-1 tabular-nums ${speed === s ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{s}x</Button>
+        ))}
+      </div>
+      <div role="group" aria-label="Bước tua">
+        <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Bước tua</p>
+        <div data-motion-group="compact" className="flex gap-1 px-1">
+          {PLAYBACK_SEEK_STEPS.map((seconds) => (
+            <Button key={seconds} type="button" aria-pressed={seekSeconds === seconds}
+              onClick={() => {
+                seekCountRef.current = 0;
+                seekDirRef.current = null;
+                updateSettings({ playbackSeekSeconds: seconds });
+              }}
+              className={`flex-1 px-2 tabular-nums ${seekSeconds === seconds ? "bg-white text-black" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>
+              {seconds} giây
+            </Button>
+          ))}
+        </div>
+      </div>
+      <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Khung hình</p>
+      <div data-motion-group="compact" className="flex gap-1 px-1">
+        <Button type="button" aria-pressed={aspect === "contain"} onClick={() => setAspect("contain")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "contain" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Vừa khung</Button>
+        <Button type="button" aria-pressed={aspect === "cover"} onClick={() => setAspect("cover")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "cover" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Lấp đầy</Button>
+      </div>
+      {qualities.length > 1 && (
+        <>
+          <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Chất lượng</p>
+          <Button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Auto</Button>
+          {qualities.map((q) => (
+            <Button key={q.index} type="button" onClick={() => applyLevel(q.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{q.label}</Button>
+          ))}
+        </>
+      )}
+      {subtitles.length > 0 && (
+        <>
+          <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Captions size={11} /> Phụ đề</p>
+          <Button type="button" onClick={() => applySubtitle(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Tắt</Button>
+          {subtitles.map((s) => (
+            <Button key={s.index} type="button" onClick={() => applySubtitle(s.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === s.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{s.label}</Button>
+          ))}
+          <div className="flex gap-1 px-1 pt-1">
+            {(["sm", "md", "lg"] as const).map((c) => (
+              <Button key={c} type="button" onClick={() => setCaptionSize(c)} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${captionSize === c ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>{c === "sm" ? "Nhỏ" : c === "md" ? "Vừa" : "Lớn"}</Button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Timer size={11} /> Hẹn giờ tắt</p>
+      <div className="flex flex-wrap gap-1 px-1 pb-1">
+        {SLEEP_OPTIONS.map((o) => (
+          <Button key={o.value} type="button"
+            onClick={() => setSleep(o.value === 0 ? { kind: "off" } : { kind: "minutes", minutes: o.value, deadline: Date.now() + o.value * 60_000 })}
+            className={`rounded-md px-2 py-1 ${sleep.kind === "minutes" && sleep.minutes === o.value ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{o.label}</Button>
+        ))}
+        <Button type="button"
+          onClick={() => setSleep({ kind: "episode" })}
+          className={`rounded-md px-2 py-1 ${sleep.kind === "episode" ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>Hết tập này</Button>
+      </div>
+  </>) : null;
 
   if (useEmbed) {
     return (
@@ -736,6 +821,11 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             {previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}
             {nextMovie && <MovieHistoryButton destination={nextMovie} direction="next" onBeforeNavigate={rememberPlayhead} />}
           </div>
+        )}
+        {hasNextEpisode && (
+          <Button type="button" onClick={onNextEpisode} className="absolute bottom-2 right-2 bg-black/75 px-3 text-white">
+            Tập tiếp theo
+          </Button>
         )}
       </div>
     );
@@ -760,7 +850,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         data-theater
         data-history-gesture-ignore={fullscreen ? '' : undefined}
         onClick={onSurfaceClick}
-        onMouseMove={() => { if (Date.now() - lastTouchRef.current > 700 && !screenLock) pokeUi(); }}
+        onMouseMove={() => { if (Date.now() - lastTouchRef.current > 700) pokeUi(); }}
         onFocus={pokeUi}
         className={
           fullscreen && !document.fullscreenElement
@@ -776,7 +866,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           onVolumeChange={(e) => { setVolume(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
           onEnded={() => {
             if (sleep.kind === "episode") { showOsd("Hẹn giờ: đã tạm dừng"); return; }
-            if (settings.autoNextEpisode && hasNextEpisode) setCountdown(8);
+            if (settings.autoNextEpisode && hasNextEpisode) onNextEpisode();
             else if (!hasNextEpisode) showOsd(t("player.ended"));
           }}
           className={`h-full w-full ${aspect === "cover" ? "object-cover" : "object-contain"}`}
@@ -890,23 +980,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           )}
         </AnimatePresence>
 
-        {/* Screen-lock unlock peek */}
-        <AnimatePresence>
-          {screenLock && unlockPeek && (
-            <motion.button
-              type="button" data-ctrl
-              initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-              onClick={() => { setScreenLock(false); pokeUi(); }}
-              className={`absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold text-white ${ctrlBg}`}
-            >
-              <LockOpen size={14} /> Mở khóa
-            </motion.button>
-          )}
-        </AnimatePresence>
+        {canSeek && !fatalError && (
+          <div className="player-edge-progress" data-visible={!uiVisible ? "true" : undefined} aria-hidden="true">
+            <span data-film-progress style={{ width: `${Math.max(0, Math.min(100, positionMs / durationMs * 100))}%` }} />
+          </div>
+        )}
 
         {/* Main HUD */}
         <AnimatePresence>
-          {uiVisible && !screenLock && (
+          {uiVisible && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 flex flex-col justify-between">
               {/* Top bar */}
               <div data-ctrl className="pointer-events-none flex items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-2 sm:px-4 sm:py-3">
@@ -914,23 +996,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                   <p className="truncate text-sm font-semibold text-white">{title}</p>
                   {episodeLabel && <p className="truncate text-xs text-white/75">{episodeLabel}</p>}
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => { setScreenLock(true); setUiVisible(false); }}
-                  aria-label="Khóa màn hình"
-                  className="inline-flex h-11 w-11 shrink-0 shrink-0 items-center justify-center rounded-full text-white/80 hover:bg-white/10 sm:hidden"
-                >
-                  <Lock size={17} />
-                </Button>
               </div>
 
               <div className="absolute inset-0 grid place-items-center">
                 {!loading && !buffering && !fatalError && (
-                  <div role="group" aria-label="Phát và điều hướng phim" className="grid grid-cols-[44px_52px_44px] items-center justify-items-center gap-3 sm:gap-5">
+                  <div role="group" aria-label="Phát và điều hướng phim" className="player-hud-transport grid items-center justify-items-center">
                     <div className="grid w-full place-items-center">{previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}</div>
                     <Button data-ctrl size="transport" onClick={togglePlay}
                       aria-label={playing ? t("player.pause") : t("player.play")}
-                      className="watch-film-play pointer-events-auto !size-[52px]">
+                      className="watch-film-play pointer-events-auto">
                       {playing ? <Pause size={24} weight="fill" /> : <Play size={24} weight="fill" />}
                     </Button>
                     <div className="grid w-full place-items-center">{nextMovie && <MovieHistoryButton destination={nextMovie} direction="next" onBeforeNavigate={rememberPlayhead} />}</div>
@@ -939,8 +1013,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
               </div>
 
               {/* Bottom bar */}
-              <div data-ctrl className="pointer-events-auto bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4"
-                style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}>
+              <div data-ctrl className="player-hud-bottom pointer-events-none bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4">
                 <PlayerSlider label="Tiến độ phát" timeline buffered={buffered}
                   max={canSeek ? durationMs : 1} step={100} disabled={!canSeek}
                   value={canSeek ? Math.max(0, Math.min(durationMs, positionMs)) : 0}
@@ -962,7 +1035,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                   }}
                 />
 
-                <div className="flex items-center gap-0.5 text-white sm:gap-2">
+                <div className="player-hud-actions flex items-center gap-0.5 text-white sm:gap-2">
                   <div className="relative flex shrink-0 items-center gap-2.5" data-ctrl data-volume-control>
                     <Button size="icon" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>
                     {volumeSlider("hidden w-[4.75rem] lg:block [@media(pointer:coarse)]:hidden")}
@@ -992,103 +1065,12 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
                   {/* Settings popover */}
                   <div className="relative" data-ctrl>
-                    <Button size="icon" onClick={() => { setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen}
+                    <Button size="icon" onClick={() => { setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen} aria-haspopup={compactHud ? "dialog" : undefined}
                       className="watch-control">
                       <Settings2 />
                     </Button>
                   </div>
-                  <AnimatePresence>
-                  {settingsOpen && (
-                      <motion.div key="playback-settings" data-ctrl role="region" aria-label="Cài đặt phát"
-                        initial={{ opacity: 0, x: 44 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 32, pointerEvents: "none" }}
-                        transition={{ duration: .28, ease: [0.2, 0.8, 0.2, 1] }}
-                        className="watch-film-popover absolute inset-y-0 right-0 z-40 w-[min(100%,18rem)] overflow-y-auto overscroll-contain bg-[#171719] px-3 pb-3 text-xs shadow-xl">
-                        <div className="sticky top-0 z-10 mb-1 flex items-center justify-between border-b border-white/10 bg-[#171719]">
-                          <p className="text-sm font-semibold">Cài đặt phát</p>
-                          <Button type="button" onClick={closePlayerSettings} aria-label="Đóng cài đặt" className="watch-control"><X /></Button>
-                        </div>
-                        <div className="flex min-h-11 items-center gap-3 px-2">
-                          <span className="w-24 shrink-0">Độ sáng video</span>
-                          <PlayerSlider label="Độ sáng video" min={0.25} max={1} step={0.05} value={brightness}
-                            onChange={setBrightness} onInteraction={pokeUi}
-                            format={(value) => `${Math.round(value * 100)}%`} className="flex-1" />
-                        </div>
-                        <div className="flex min-h-11 items-center gap-3 px-2 lg:hidden [@media(pointer:coarse)]:flex">
-                          <span className="w-24 shrink-0">Âm lượng</span>
-                          {volumeSlider("flex-1")}
-                        </div>
-                        {positionMs > 0 && <Button className="w-full justify-start gap-2 px-2" onClick={() => {
-                          const video = videoRef.current;
-                          if (video) { video.currentTime = 0; onPlaybackPosition?.(0); }
-                          setSettingsOpen(false);
-                        }}><RotateCcw size={16} aria-hidden /> Xem từ đầu</Button>}
-                        <p className="px-2 pb-1 pt-1 text-xs font-medium text-white/70">Tốc độ</p>
-                        <div data-motion-group="compact" className="flex flex-wrap gap-1 px-1">
-                          {SPEEDS.map((s) => (
-                            <Button key={s} type="button" aria-pressed={speed === s} onClick={() => applySpeed(s)}
-                              className={`min-h-9 rounded-md px-2 py-1 tabular-nums ${speed === s ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{s}x</Button>
-                          ))}
-                        </div>
-                        <div role="group" aria-label="Bước tua">
-                          <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Bước tua</p>
-                          <div data-motion-group="compact" className="flex gap-1 px-1">
-                            {PLAYBACK_SEEK_STEPS.map((seconds) => (
-                              <Button key={seconds} type="button" aria-pressed={seekSeconds === seconds}
-                                onClick={() => {
-                                  seekCountRef.current = 0;
-                                  seekDirRef.current = null;
-                                  updateSettings({ playbackSeekSeconds: seconds });
-                                }}
-                                className={`flex-1 px-2 tabular-nums ${seekSeconds === seconds ? "bg-white text-black" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>
-                                {seconds} giây
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                        <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Khung hình</p>
-                        <div data-motion-group="compact" className="flex gap-1 px-1">
-                          <Button type="button" aria-pressed={aspect === "contain"} onClick={() => setAspect("contain")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "contain" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Vừa khung</Button>
-                          <Button type="button" aria-pressed={aspect === "cover"} onClick={() => setAspect("cover")} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${aspect === "cover" ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>Lấp đầy</Button>
-                        </div>
-                        {qualities.length > 1 && (
-                          <>
-                            <p className="px-2 pb-1 pt-2 text-xs font-medium text-white/70">Chất lượng</p>
-                            <Button type="button" onClick={() => applyLevel(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Auto</Button>
-                            {qualities.map((q) => (
-                              <Button key={q.index} type="button" onClick={() => applyLevel(q.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${currentLevel === q.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{q.label}</Button>
-                            ))}
-                          </>
-                        )}
-                        {subtitles.length > 0 && (
-                          <>
-                            <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Captions size={11} /> Phụ đề</p>
-                            <Button type="button" onClick={() => applySubtitle(-1)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === -1 ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>Tắt</Button>
-                            {subtitles.map((s) => (
-                              <Button key={s.index} type="button" onClick={() => applySubtitle(s.index)} className={`block w-full rounded-md px-2 py-1.5 text-left ${activeSubtitle === s.index ? "text-[#e85d3a]" : "text-white/80 hover:bg-white/[0.08]"}`}>{s.label}</Button>
-                            ))}
-                            <div className="flex gap-1 px-1 pt-1">
-                              {(["sm", "md", "lg"] as const).map((c) => (
-                                <Button key={c} type="button" onClick={() => setCaptionSize(c)} className={`min-h-9 flex-1 rounded-md px-2 py-1 ${captionSize === c ? "bg-white text-black" : "bg-white/[0.07] text-white/75"}`}>{c === "sm" ? "Nhỏ" : c === "md" ? "Vừa" : "Lớn"}</Button>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                        <p className="flex items-center gap-1 px-2 pb-1 pt-2 text-xs font-medium text-white/70"><Timer size={11} /> Hẹn giờ tắt</p>
-                        <div className="flex flex-wrap gap-1 px-1 pb-1">
-                          {SLEEP_OPTIONS.map((o) => (
-                            <Button key={o.value} type="button"
-                              onClick={() => setSleep(o.value === 0 ? { kind: "off" } : { kind: "minutes", minutes: o.value, deadline: Date.now() + o.value * 60_000 })}
-                              className={`rounded-md px-2 py-1 ${sleep.kind === "minutes" && sleep.minutes === o.value ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>{o.label}</Button>
-                          ))}
-                          <Button type="button"
-                            onClick={() => setSleep({ kind: "episode" })}
-                            className={`rounded-md px-2 py-1 ${sleep.kind === "episode" ? "bg-[#e85d3a] text-white" : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14]"}`}>Hết tập này</Button>
-                        </div>
-                      </motion.div>
-                  )}
-                  </AnimatePresence>
+
 
                   <Button type="button" data-ctrl onClick={() => setLightsOff((v) => !v)} aria-label={lightsOff ? "Bật đèn" : "Tắt đèn"} aria-pressed={lightsOff}
                     className={`watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden ${lightsOff ? "text-[#e85d3a]" : ""}`}>
@@ -1101,6 +1083,40 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {compactHud ? (
+          <Dialog.Root open={settingsOpen} onOpenChange={(open) => { if (!open) closePlayerSettings(); }}>
+            <Dialog.Portal container={document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : undefined}>
+              <Dialog.Overlay data-ctrl className="player-settings-shade" />
+              <Dialog.Content data-ctrl data-player-settings className="player-settings-sheet text-xs"
+                aria-describedby={undefined}
+                onOpenAutoFocus={(event) => { event.preventDefault(); (event.target as HTMLElement | null)?.querySelector<HTMLButtonElement>('[aria-label="Đóng cài đặt"]')?.focus({ preventScroll: true }); }}
+                onCloseAutoFocus={(event) => { event.preventDefault(); closePlayerSettings(); }}>
+                <header className="player-settings-heading">
+                  <Dialog.Title className="text-sm font-semibold">Cài đặt phát</Dialog.Title>
+                  <Dialog.Close asChild><Button aria-label="Đóng cài đặt" className="watch-control"><X /></Button></Dialog.Close>
+                </header>
+                <div className="player-settings-options">{playbackSettings}</div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ) : (
+          <AnimatePresence>
+            {settingsOpen && (
+              <motion.div key="playback-settings" data-ctrl data-player-settings role="region" aria-label="Cài đặt phát"
+                initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 24, pointerEvents: "none" }}
+                transition={{ duration: .2 }}
+                className="watch-film-popover absolute inset-y-0 right-0 z-40 w-[min(100%,18rem)] overflow-y-auto overscroll-contain bg-[#171719] px-3 pb-3 text-xs shadow-xl">
+                <div className="sticky top-0 z-10 mb-1 flex items-center justify-between border-b border-white/10 bg-[#171719]">
+                  <p className="text-sm font-semibold">Cài đặt phát</p>
+                  <Button type="button" onClick={closePlayerSettings} aria-label="Đóng cài đặt" className="watch-control"><X /></Button>
+                </div>
+                {playbackSettings}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
 
         {/* In-player episode drawer (works inside fullscreen too) */}
         <AnimatePresence>
@@ -1147,18 +1163,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           )}
         </AnimatePresence>
 
-        {/* Ended countdown (auto-next) */}
-        <AnimatePresence>
-          {countdown !== null && (
-            <motion.div data-ctrl initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-              className={`absolute right-2 top-2 z-30 flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-white sm:right-4 sm:top-4 ${ctrlBg}`}>
-              <ListEnd size={18} />
-              <span>{t("player.upNext")} <b className="tabular-nums text-[#e85d3a]">{countdown}s</b></span>
-              <Button onClick={() => { setCountdown(null); onNextEpisode(); }} className="rounded-lg bg-[#e85d3a] px-2 font-semibold text-white">{t("player.watchNow")}</Button>
-              <Button onClick={() => setCountdown(null)} aria-label={t("player.cancel")} className="text-white/60 hover:text-white"><X size={16} /></Button>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </>
   );

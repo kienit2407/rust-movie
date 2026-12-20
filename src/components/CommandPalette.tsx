@@ -10,7 +10,7 @@ import {
   Sparkles,
   Tv,
   X,
-} from "lucide-react";
+} from "./Icon";
 
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";

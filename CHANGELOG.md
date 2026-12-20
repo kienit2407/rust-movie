@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [1.0.9]
+
+- Bộ icon riêng RustMovie: 25 hình tạo mới và các nút nhỏ dùng SVG tự vẽ, không dùng thư viện icon.
+- Căn lề các hàng phim trang chủ; thẻ nguồn phát duy nhất dùng trọn hàng.
+- Hết tập tự qua tập kế có nguồn, khi bật Tự phát tập sau.
+- Thu gọn điều khiển mobile, bỏ nút khóa nổi và đưa Cài đặt vào bảng trượt từ dưới.
+- Thanh tua không viền, nằm thấp hơn trên hàng nút; vẫn thấy vạch tiến độ khi điều khiển ẩn.
+- Lưu vị trí khi tua hoặc rời trang. Lịch sử phát tiếp trực tiếp; popup chỉ hỏi khi đã xem hơn 10 giây và có tuyết khi bật Giáng sinh.
+- Giữ bản vá thanh tiêu đề và kéo cửa sổ trên macOS; xác minh chữ ký ứng dụng khi đóng gói DMG và ZIP.
+
 - Bật tiếng phim mặc định. Chuyển công tắc âm thanh vào cài đặt để không che màn chiếu.
 
 ## [1.0.8]

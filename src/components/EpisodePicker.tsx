@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon } from "./Icon";
 import { normalizeEpisodeLabel } from "../utils/format";
 import { episodeGroups, episodeNumber, findEpisodeByNumber } from "../utils/episodeGroups";
 import { Button } from "./reui/watch-primitives";

@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon, PlayIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleIcon, ChatCircleTextIcon, FlameIcon, HeartStraightIcon, PlayIcon } from "./Icon";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {

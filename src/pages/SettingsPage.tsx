@@ -14,7 +14,7 @@ import {
   MonitorPlay,
   Search,
   Trash2,
-} from 'lucide-react';
+} from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { normalizePlaybackSeekSeconds, PLAYBACK_SEEK_STEPS } from '../utils/playbackSeek';
 import { MobileBackButton } from '../components/MobileBackButton';

@@ -1,6 +1,6 @@
 import { Button } from "../reui/watch-primitives";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ChatCircleTextIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
+import { ChatCircleTextIcon, PaperPlaneTiltIcon } from "../Icon";
 import "../../styles/watch-party-chat.css";
 
 type PartyChatMessage = {

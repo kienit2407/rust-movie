@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search, SearchX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, SearchX, X } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
