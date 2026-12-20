@@ -56,6 +56,7 @@ pub struct MovieSummary {
     pub time: String,
     pub movie_type: String,
     pub tmdb_rating: Option<f64>,
+    pub imdb_rating: Option<f64>,
     pub category: Vec<TaxonomyItem>,
     pub country: Vec<TaxonomyItem>,
 }
@@ -119,6 +120,7 @@ pub struct MovieDetail {
     pub category: Vec<TaxonomyItem>,
     pub country: Vec<TaxonomyItem>,
     pub tmdb_rating: Option<f64>,
+    pub imdb_rating: Option<f64>,
     pub imdb_id: Option<String>,
     pub episodes: Vec<EpisodeServer>,
 }

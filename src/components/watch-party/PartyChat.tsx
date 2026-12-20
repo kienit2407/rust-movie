@@ -1,6 +1,6 @@
 import { Button } from "../reui/watch-primitives";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ChatCircleTextIcon, PaperPlaneTiltIcon } from "../Icon";
+import { ArrowDownIcon, ChatCircleTextIcon, PaperPlaneTiltIcon } from "../Icon";
 import "../../styles/watch-party-chat.css";
 
 type PartyChatMessage = {
@@ -140,8 +140,8 @@ export function PartyChat({ messages, viewerId, onSend, showMessages = true, syn
           onClick={composerVisible ? close : () => { setOpen(true); onComposerChange?.(true); }}
         ><ChatCircleTextIcon size={21} weight="duotone" aria-hidden /></Button>}
         {logVisible && pausedAt !== undefined && pausedAt !== latestId && <Button
-          type="button" className="party-chat__resume" aria-controls={logId} onClick={resume}
-        >Tin mới ↓</Button>}
+          type="button" className="party-chat__resume gap-1" aria-controls={logId} onClick={resume}
+        >Tin mới <ArrowDownIcon size={12} aria-hidden /></Button>}
       </div>
       {composerVisible && <form
         id={formId}

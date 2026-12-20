@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- App desktop báo bản có thể cập nhật, tải gói có chữ ký và giữ nút khởi động lại trên header nếu chọn Để sau.
+- Giao diện Xem chung chuyển lên header thu gọn; bỏ thẻ lặp ở Trang chủ.
+- Web tự tải lại khi có bản mới và Trang chủ đang rảnh; không ngắt phim hay phòng đang xem. Popup ghi chú hiện một lần sau tải lại.
+- Dọn các icon còn sót trên trang giới thiệu và giao diện phim; dùng icon RustMovie tự tạo.
+- Bộ lọc tìm kiếm mở từ icon; xem được phiên bản hiện tại ở cuối trang.
+- Chip thông tin phim không viền, mốc xem dễ đọc hơn và mô tả dài mở trong popup.
+
 ## [1.0.9]
 
 - Bộ icon riêng RustMovie: 25 hình tạo mới và các nút nhỏ dùng SVG tự vẽ, không dùng thư viện icon.

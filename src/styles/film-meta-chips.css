@@ -1,0 +1,81 @@
+.film-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  margin: .7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.film-meta-chip {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--chip-bg, #17141be8);
+  color: var(--chip-ink, #fff);
+  font-size: 11px;
+  font-weight: 660;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.film-meta-chip svg { flex: none; }
+.film-meta-chip b { font-weight: 850; }
+.film-meta-chip--score {
+  text-shadow: 0 1px 0 #fff5;
+  background: linear-gradient(120deg, #eab963, #fff8e6 63%, #f9d48d);
+  color: #322108;
+  box-shadow: 0 0 10px #ffcc6440;
+  overflow: hidden;
+}
+.film-meta-chip--score::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 25%, #fff9 45%, transparent 66%);
+  transform: translateX(-110%);
+  animation: film-score-glint 700ms ease-out .45s 1;
+}
+.film-meta-chip--star { --chip-bg: #32233dea; --chip-ink: #f4ccff; }
+.film-meta-chip--year { --chip-bg: #f7f5f2; --chip-ink: #221f22; }
+.film-meta-chip--quality { --chip-bg: #512614ed; --chip-ink: #ffc398; }
+.film-meta-chip--episode { --chip-bg: #18343ded; --chip-ink: #c7f0f6; }
+.film-meta-chip--neutral { --chip-ink: #f3eee7; }
+@keyframes film-score-glint { to { transform: translateX(110%); } }
+
+.watch-time-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.watch-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 19px;
+  padding: 2px 5px;
+  border: 1px solid #ffffff32;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.watch-time-chip--meter { background: #212027; color: #eee7e0; }
+.watch-time-chip--meter b { font-weight: 850; color: #fff; }
+.watch-time-chip--meter span { white-space: pre; }
+.watch-time-chip--left { background: #3a2318; border-color: #9a5838; color: #ffd0a9; }
+.watch-time-chip--done { background: #193629; border-color: #467855; color: #d7f2d9; }
+
+@media (min-width: 640px) {
+  .film-meta-chips { gap: 7px; }
+  .film-meta-chip { min-height: 27px; padding-inline: 9px; font-size: 12px; }
+  .watch-time-chip { min-height: 21px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-meta-chip--score::after { animation: none; }
+}

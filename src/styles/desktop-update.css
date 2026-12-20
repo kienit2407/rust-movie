@@ -1,0 +1,78 @@
+.desktop-update-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  flex: none;
+  min-height: 38px;
+  padding: 3px 9px 3px 5px;
+  border: 1px solid #fff5db;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 85% 24%, #8faf9b 0 2px, transparent 3px),
+    radial-gradient(circle at 33% 20%, #d9a259 0 1.5px, transparent 2px),
+    linear-gradient(115deg, #fae7ba 0%, #fdf3dc 54%, #dce9dc);
+  color: #282620;
+  box-shadow: 0 3px 10px #0c080751, inset 0 1px 0 #fffc;
+  text-align: start;
+  transition: filter 160ms ease, transform 160ms ease;
+}
+.desktop-update-chip:not(:disabled):hover { filter: brightness(1.08); transform: translateY(-1px); }
+.desktop-update-chip:focus-visible { outline: 2px solid #fce9ba; outline-offset: 3px; }
+.desktop-update-chip:disabled { cursor: default; }
+.desktop-update-chip-art { display: grid; place-items: center; color: #8a5024; width: 28px; height: 28px; }
+.desktop-update-chip-label { font-size: 11px; line-height: 1.1; font-weight: 800; white-space: nowrap; }
+.desktop-update-chip-label small { display: block; margin-top: 3px; color: #605648; font-size: 9px; letter-spacing: .03em; }
+.desktop-update-chip-arrow { color: #476453; }
+
+.desktop-update-backdrop { position: fixed; z-index: 100; inset: 0; background: #09080ac9; backdrop-filter: blur(7px); }
+.desktop-update-dialog {
+  position: fixed;
+  z-index: 101;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100vw - 28px), 30rem);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid #856651;
+  border-radius: 22px;
+  background: #201b20;
+  color: #fff7ea;
+  padding: 18px;
+  box-shadow: 0 24px 90px #000b;
+  animation: desktop-update-in 180ms ease-out both;
+}
+.desktop-update-dialog-banner {
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #a05d30;
+  background:
+    radial-gradient(circle at 25% 28%, #a88351 0 1.5px, transparent 3px),
+    radial-gradient(circle at 70% 38%, #688a78 0 2px, transparent 3.5px),
+    radial-gradient(circle at 75% 76%, #d1a35b 0 1px, transparent 3px),
+    linear-gradient(115deg, #efd59c, #fff3d7 57%, #bfd6c6);
+}
+.desktop-update-dialog h2 { margin-top: 14px; font-size: 1.38rem; font-weight: 800; }
+.desktop-update-dialog h2 + p { margin-top: 5px; font-size: 13px; color: #e1d4c7; }
+.desktop-update-notes { margin-top: 15px; background: #fff6e70b; border-radius: 12px; padding: 12px 14px; max-height: 34vh; overflow-y: auto; }
+.desktop-update-notes p { color: #f4d99f; font-size: 12px; font-weight: 700; }
+.desktop-update-notes ul { list-style: disc; padding-inline-start: 1.15rem; margin-top: 7px; font-size: 13px; line-height: 1.5; }
+.desktop-update-notes li + li { margin-top: 4px; }
+.desktop-update-progress { display: grid; gap: 6px; margin-top: 10px; color: #ead9be; font-size: 12px; }
+.desktop-update-progress progress { width: 100%; height: 6px; accent-color: #eecb88; }
+.desktop-update-error { color: #ffc0aa; font-size: 12px; margin-top: 10px; }
+.desktop-update-dialog footer { display: flex; align-items: center; justify-content: end; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
+.desktop-update-dialog footer button { padding-inline: 12px; }
+.desktop-update-dialog footer [data-variant="default"] { background: #f4d89e; color: #211810; }
+@keyframes desktop-update-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 7px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@media (max-width: 1150px) {
+  .desktop-update-chip { width: 38px; padding: 0; }
+  .desktop-update-chip-label, .desktop-update-chip-arrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-update-dialog, .desktop-update-chip { animation: none; transition: none; }
+}

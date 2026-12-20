@@ -17,21 +17,35 @@ const filmArtwork: Plugin = {
 };
 
 // Tauri expects a fixed dev server port.
-export default defineConfig(({ command }) => ({
-  define: { __RUST_MOVIE_BUILD__: JSON.stringify(command === "build" ? getBuildVersion() : null) },
-  plugins: [react(), tailwindcss(), filmArtwork],
-  clearScreen: false,
-  server: {
-    port: 1420,
-    strictPort: true,
-    watch: {
-      // Tell Tauri not to reload when Rust files change.
-      ignored: ["**/src-tauri/**"],
+export default defineConfig(({ command }) => {
+  const build = command === "build" ? getBuildVersion() : null;
+  const versionManifest: Plugin = {
+    name: "rustmovie-version-manifest",
+    apply: "build",
+    generateBundle() {
+      if (build) this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: JSON.stringify({ id: build.id, label: build.label }),
+      });
     },
-  },
-  build: {
-    target: "es2022",
-    minify: "esbuild",
-    sourcemap: false,
-  },
-}));
+  };
+  return {
+    define: { __RUST_MOVIE_BUILD__: JSON.stringify(build) },
+    plugins: [react(), tailwindcss(), filmArtwork, versionManifest],
+    clearScreen: false,
+    server: {
+      port: 1420,
+      strictPort: true,
+      watch: {
+        // Tell Tauri not to reload when Rust files change.
+        ignored: ["**/src-tauri/**"],
+      },
+    },
+    build: {
+      target: "es2022",
+      minify: "esbuild",
+      sourcemap: false,
+    },
+  };
+});

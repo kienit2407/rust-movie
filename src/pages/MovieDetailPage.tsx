@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   Flag,
   Heart,
-  Play,
+  HeroWatchIcon,
+  TrailerIcon,
   Share2,
 } from "../components/Icon";
 import { ArrowLeftIcon, HouseIcon } from "../components/Icon";
@@ -18,6 +19,8 @@ import type { MovieDetail, MovieSummary } from "../types/movie";
 import { MobileEpisodeDisclosure } from "../components/MobileEpisodeDisclosure";
 import CommentsSection from "../components/CommentsSection";
 import { CatalogBadges } from "../components/CatalogBadges";
+import { FilmMetaChips } from "../components/FilmMetaChips";
+import { MovieSynopsis } from "../components/MovieSynopsis";
 import { Button } from "../components/reui/watch-primitives";
 import { MovieCardPortrait } from "../components/MovieCards";
 import { DetailPageSkeleton } from "../components/Skeletons";
@@ -30,35 +33,6 @@ const DETAIL_TABS = ["episodes", "comments", "cast", "recommendations", "trailer
 type DetailTab = typeof DETAIL_TABS[number];
 
 const fullLabel = (label: string | undefined) => /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(label?.trim() ?? "");
-
-/** Dot-separated metadata line: "★ 8.1 • 2026 • FHD • 48 tập • 1 giờ/tập". */
-function DetailMetaLine({ movie, standalone }: { movie: MovieDetail; standalone: boolean }) {
-  const parts: string[] = [];
-  if (typeof movie.tmdbRating === "number" && movie.tmdbRating > 0) {
-    parts.push(`★ ${movie.tmdbRating.toFixed(1)}`);
-  }
-  if (movie.year != null) parts.push(String(movie.year));
-  if (movie.quality) parts.push(movie.quality.toUpperCase());
-  if (!standalone && movie.episodeCurrent) {
-    parts.push(
-      movie.episodeTotal
-        ? `${movie.episodeCurrent}/${movie.episodeTotal} tập`
-        : `${movie.episodeCurrent}`,
-    );
-  }
-  if (movie.time) parts.push(movie.time);
-  if (parts.length === 0) return null;
-  return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-medium text-white/75 sm:text-sm">
-      {parts.map((p, i) => (
-        <span key={p} className="flex items-center gap-x-2.5">
-          {i > 0 && <span aria-hidden className="text-white/35">•</span>}
-          <span className="tabular-nums">{p}</span>
-        </span>
-      ))}
-    </p>
-  );
-}
 
 export default function MovieDetailPage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -251,7 +225,7 @@ export default function MovieDetailPage() {
                 <p className="mt-1.5 text-sm font-medium text-white/55">{movie.originName}</p>
               )}
 
-              <DetailMetaLine movie={movie} standalone={standalone} />
+              <FilmMetaChips movie={movie} standalone={standalone} />
 
               {/* Primary action row */}
               <div data-detail-actions className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
@@ -260,7 +234,7 @@ export default function MovieDetailPage() {
                   onClick={() => navigate(watchTarget, { state: watchOrigin })}
                   className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-4 sm:h-12 sm:px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
-                  <Play className="h-[18px] w-[18px] fill-black" />
+                  <HeroWatchIcon className="h-[18px] w-[18px]" fill="currentColor" />
                   {standalone
                     ? (canResumeStandalone ? "Tiếp tục xem" : "Xem Ngay")
                     : (resume && resume.lastEpisodeIndex >= 0 ? `Tiếp tục · Tập ${resume.lastEpisodeIndex + 1}` : "Xem Ngay")}
@@ -292,7 +266,7 @@ export default function MovieDetailPage() {
                     onClick={() => setTab("trailer")}
                     className="inline-flex h-11 items-center gap-2 rounded-md bg-white/[0.12] px-3.5 sm:h-12 sm:px-5 text-sm font-semibold text-white transition hover:bg-white/[0.2]"
                   >
-                    <Play className="h-4 w-4" /> Trailer
+                    <TrailerIcon className="h-4 w-4" /> Trailer
                   </button>
                 )}
 
@@ -321,14 +295,7 @@ export default function MovieDetailPage() {
                 </button>
               </div>
 
-              {movie.content && (
-                <p
-                  data-selectable="true"
-                  className="mt-6 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]"
-                >
-                  {movie.content}
-                </p>
-              )}
+              {movie.content && <MovieSynopsis content={movie.content} title={movie.name} />}
             </div>
           </div>
 

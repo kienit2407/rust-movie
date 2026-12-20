@@ -12,7 +12,7 @@ const rasterPreferred = new Set<IconName>([
   "armchair", "film", "slate", "ticket", "history", "practice", "review",
   "notifications", "bubble", "comment", "conversation", "flame", "bars",
   "monitor", "television", "microphone", "sticker", "captions", "bookmark",
-  "home", "search", "user", "users", "mail", "database", "layers", "heart", "like",
+  "home", "search", "user", "users", "mail", "database", "layers", "like",
 ]);
 
 // These silhouettes hold at 16px; dense sticker details stay 18px and up.
@@ -25,7 +25,7 @@ const rasterCompact = new Set<IconName>([
 const rasterTiny = new Set<IconName>(["layers", "comment"]);
 
 function rasterFor(name: IconName, size: number | string, className: string, selected: boolean) {
-  if (!rasterPreferred.has(name) || ((name === "heart" || name === "like") && !selected)) return undefined;
+  if (!rasterPreferred.has(name) || (name === "like" && !selected)) return undefined;
   const px = typeof size === "number" ? size : /^\d+(?:\.\d+)?(?:px)?$/.test(size) ? parseFloat(size) : 0;
   const classSizes = [...className.matchAll(/(?:^|\s)(?:size|h|w)-(\d+(?:\.\d+)?)(?=\s|$)/g)];
   const safe = Math.min(px, ...classSizes.map((match) => Number(match[1]) * 4));
@@ -114,12 +114,17 @@ export const Compass = makeIcon("practice");
 export const Copy = makeIcon("copy");
 export const Database = makeIcon("database");
 export const ExternalLink = makeIcon("external");
+export const FilterIcon = makeIcon("filter");
 export const Film = makeIcon("film");
 export const Flag = makeIcon("flag");
 export const Github = makeIcon("github");
 export const Globe = makeIcon("globe");
 export const HardDrive = makeIcon("hardDrive");
 export const Heart = makeIcon("heart");
+export const HeroWatchIcon = makeIcon("heroWatch");
+export const HeroInfoIcon = makeIcon("heroInfo");
+export const HeroFavoriteIcon = makeIcon("heart");
+export const TrailerIcon = makeIcon("trailer");
 export const History = makeIcon("history");
 export const Home = makeIcon("home");
 export const Info = makeIcon("info");
@@ -150,6 +155,7 @@ export const UserRound = makeIcon("user");
 export const X = makeIcon("close");
 export const ArmchairIcon = makeIcon("armchair");
 export const ArrowCounterClockwiseIcon = makeIcon("replay");
+export const ArrowDownIcon = makeIcon("down");
 export const ArrowLeftIcon = makeIcon("left");
 export const ArrowRightIcon = makeIcon("right");
 export const ArrowUpRightIcon = makeIcon("upRight");
@@ -195,6 +201,7 @@ export const SlidersHorizontalIcon = makeIcon("sliders");
 export const SmileyStickerIcon = makeIcon("sticker");
 export const SpeakerHighIcon = makeIcon("volume");
 export const SpeakerSlashIcon = makeIcon("mute");
+export const StarIcon = makeIcon("star");
 export const SunIcon = makeIcon("sun");
 export const ThumbsUpIcon = makeIcon("like");
 export const TicketIcon = makeIcon("ticket");

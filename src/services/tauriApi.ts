@@ -125,6 +125,9 @@ interface RawMovie {
   tmdb_rating?: number | string | null;
   tmdbRating?: number | string | null;
   imdb_id?: string | null;
+  imdb?: { rating?: number | string | null; vote_average?: number | string | null };
+  imdb_rating?: number | string | null;
+  imdbRating?: number | string | null;
   type?: string;
   episodes?: RawEpisodeServer[];
 }
@@ -212,6 +215,7 @@ function toSummary(raw: RawMovie, domain?: string): MovieSummary {
     time: raw.time ?? "",
     movieType: raw.movie_type ?? raw.movieType ?? raw.type ?? "",
     tmdbRating: asNumber(raw.tmdb?.vote_average ?? raw.tmdb_rating ?? raw.tmdbRating),
+    imdbRating: asNumber(raw.imdb?.rating ?? raw.imdb?.vote_average ?? raw.imdb_rating ?? raw.imdbRating),
     category: toTaxonomyItems(raw.category),
     country: toTaxonomyItems(raw.country),
   };

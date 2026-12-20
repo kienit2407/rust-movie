@@ -1,3 +1,4 @@
+mod desktop_update;
 mod error;
 mod kkphim;
 mod models;
@@ -215,6 +216,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(desktop_update::DesktopUpdateState::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -272,6 +275,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            desktop_update::desktop_update_check,
+            desktop_update::desktop_update_download,
+            desktop_update::desktop_update_install,
             get_latest_movies,
             get_movie_detail,
             get_genres,

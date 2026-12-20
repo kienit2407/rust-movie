@@ -27,6 +27,7 @@ export interface MovieSummary {
   time: string;
   movieType: string;
   tmdbRating: number | null;
+  imdbRating?: number | null;
   category: TaxonomyItem[];
   country: TaxonomyItem[];
   /** Optional short synopsis when the feed provides one (hero banner). */
@@ -82,6 +83,7 @@ export interface MovieDetail {
   category: TaxonomyItem[];
   country: TaxonomyItem[];
   tmdbRating: number | null;
+  imdbRating?: number | null;
   imdbId: string | null;
   episodes: EpisodeServer[];
 }

@@ -3,9 +3,10 @@ import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { CatalogBadges } from './CatalogBadges';
-import { computeProgressPercent, formatDurationMs } from '../utils/format';
+import { computeProgressPercent } from '../utils/format';
+import { WatchTimeChips } from './FilmMetaChips';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, X, Plus, Check, Info, Film } from './Icon';
+import { Play, X, Plus, Check, Info, Film, CaretRightIcon } from './Icon';
 import { top10Layout } from './top10Layout';
 
 /* ------------------------------------------------------------------ */
@@ -49,9 +50,9 @@ export function HorizontalRail({
           {viewAllTo && (
             <Link
               to={viewAllTo}
-              className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-white sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-white sm:text-sm"
             >
-              Xem tất cả ›
+              Xem tất cả <CaretRightIcon size={12} aria-hidden />
             </Link>
           )}
         </div>
@@ -287,7 +288,6 @@ interface ContinueWatchingCardProps {
 /** Portrait (poster) variant of ContinueWatchingCard for the library grid. */
 export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchingCardProps) {
   const percent = computeProgressPercent(item.positionMs, item.durationMs);
-  const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
 
   return (
     <div className="group/card relative w-[124px] shrink-0 pt-1 sm:w-[164px] lg:w-[186px]">
@@ -328,10 +328,7 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
         <p className="truncate text-sm font-medium text-[var(--text-primary)]" title={item.name}>
           {item.name}
         </p>
-        <p className="text-xs tabular-nums text-[var(--text-muted)]">
-          {formatDurationMs(item.positionMs)} / {formatDurationMs(item.durationMs)} · còn{' '}
-          {formatDurationMs(remainingMs)}
-        </p>
+        <WatchTimeChips positionMs={item.positionMs} durationMs={item.durationMs} />
       </div>
     </div>
   );
@@ -339,7 +336,6 @@ export function ContinueWatchingCardPortrait({ item, onRemove }: ContinueWatchin
 
 export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardProps) {
   const percent = computeProgressPercent(item.positionMs, item.durationMs);
-  const remainingMs = Math.max(item.durationMs - item.positionMs, 0);
 
   return (
     <div className="group/card relative w-[215px] shrink-0 sm:w-[280px]">
@@ -380,10 +376,7 @@ export function ContinueWatchingCard({ item, onRemove }: ContinueWatchingCardPro
         <p className="truncate text-sm font-medium text-[var(--text-primary)]" title={item.name}>
           {item.name}
         </p>
-        <p className="text-xs tabular-nums text-[var(--text-muted)]">
-          {formatDurationMs(item.positionMs)} / {formatDurationMs(item.durationMs)} · còn{' '}
-          {formatDurationMs(remainingMs)}
-        </p>
+        <WatchTimeChips positionMs={item.positionMs} durationMs={item.durationMs} />
       </div>
     </div>
   );

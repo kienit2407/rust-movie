@@ -4,9 +4,10 @@ import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, Heart, Info } from './Icon';
+import { HeroWatchIcon, HeroFavoriteIcon, HeroInfoIcon } from './Icon';
 import '../styles/hero-spotlight.css';
 import CrabLoading from './CrabLoading';
+import { FilmMetaChips } from './FilmMetaChips';
 
 interface HeroSpotlightProps {
   movies: MovieSummary[];
@@ -39,32 +40,6 @@ function HeroSkeleton({ loading }: { loading: boolean }) {
       <div className="skeleton-shimmer" aria-hidden="true" />
       {loading && <CrabLoading className="relative" label="Đang tải danh mục phim…" />}
     </div>
-  );
-}
-
-/** Dot-separated metadata line: "IMDb 8.1 • 2026 • FHD • 1 giờ/tập". */
-function HeroMeta({ movie }: { movie: MovieSummary }) {
-  const parts: string[] = [];
-  if (typeof movie.tmdbRating === 'number' && movie.tmdbRating > 0) {
-    parts.push(`IMDb ${movie.tmdbRating.toFixed(1)}`);
-  }
-  if (movie.year != null) parts.push(String(movie.year));
-  if (movie.quality) parts.push(movie.quality.toUpperCase());
-  if (movie.time) parts.push(movie.time);
-  if (movie.category?.[0]?.name) parts.push(movie.category[0].name);
-  if (parts.length === 0) return null;
-  return (
-    <motion.p
-      variants={contentItem}
-      className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-medium text-white/75 sm:text-sm"
-    >
-      {parts.map((p, i) => (
-        <span key={p} className="flex items-center gap-x-2.5">
-          {i > 0 && <span aria-hidden className="text-white/35">•</span>}
-          <span className={/^\d/.test(p) ? 'tabular-nums' : undefined}>{p}</span>
-        </span>
-      ))}
-    </motion.p>
   );
 }
 
@@ -128,6 +103,8 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
     dragRef.current = null;
     setDragging(false);
   }, []);
+
+  const reduceHeroMotion = useReducedMotion();
 
   if (loading || !movie) {
     return <HeroSkeleton loading={Boolean(loading)} />;
@@ -199,7 +176,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
             {movie.name}
           </motion.h1>
 
-          <HeroMeta movie={movie} />
+          <motion.div variants={contentItem}><FilmMetaChips movie={movie} showGenre /></motion.div>
 
           {/* Short synopsis (2 lines) when the feed provides one */}
           {movie.content && (
@@ -224,7 +201,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
               onClick={() => navigate(`/xem-phim/${movie.slug}`)}
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white px-4 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97] sm:h-12 sm:px-7 sm:text-[15px]"
             >
-              <Play className="h-[18px] w-[18px] shrink-0 fill-black" aria-hidden />
+              <HeroWatchIcon size={20} className="shrink-0 fill-black" aria-hidden />
               {t('desktopWatchNow')}
             </button>
 
@@ -234,7 +211,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
               aria-label="Thông tin chi tiết"
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white/[0.16] px-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.26] sm:h-12 sm:px-6 sm:text-[15px]"
             >
-              <Info className="h-[18px] w-[18px] shrink-0" aria-hidden />
+              <HeroInfoIcon size={20} className="shrink-0" aria-hidden />
               <span className="sm:hidden">Chi tiết</span>
               <span className="hidden sm:inline">Thông tin chi tiết</span>
             </button>
@@ -243,22 +220,18 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
               type="button"
               aria-label={favorited ? "Bỏ yêu thích" : "Yêu thích"}
               aria-pressed={favorited}
-              whileTap={{ scale: 0.88 }}
+              whileTap={reduceHeroMotion ? undefined : { scale: 0.88 }}
               onClick={() => toggleFavorite(movie)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/40 text-white/85 transition-colors duration-200 hover:border-white hover:text-white sm:h-12 sm:w-12"
             >
               <motion.span
                 key={favorited ? 'on' : 'off'}
-                initial={{ scale: 0.5 }}
+                initial={reduceHeroMotion ? false : { scale: 0.5 }}
                 animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 14 }}
+                transition={reduceHeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 14 }}
                 className="flex items-center justify-center"
               >
-                <Heart
-                  className="h-5 w-5"
-                  fill={favorited ? 'currentColor' : 'none'}
-                  aria-hidden
-                />
+                <HeroFavoriteIcon size={20} weight={favorited ? 'fill' : 'regular'} aria-hidden />
               </motion.span>
             </motion.button>
           </motion.div>

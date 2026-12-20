@@ -1,21 +1,33 @@
-import type { JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
+import { version as packageVersion } from '../../package.json';
 import { Mail } from './Icon';
 import { useApp } from '../context/AppContext';
 import { GlassSelect } from './GlassSelect';
 import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';
-import { FEEDBACK_EMAIL, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
+import { FEEDBACK_EMAIL, isTauriRuntime, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
 
 import { ChristmasLights } from './ChristmasAtmosphere';
 
 const GITHUB_URL = 'https://github.com/kienit2407/rust-movie';
+declare const __RUST_MOVIE_BUILD__: { label: string } | null;
 
 /**
  * Static cinematic footer at the end of the scroll content — no fixed bar,
- * no version/license chrome eating the viewing area.
+ * no fixed overlays eating the viewing area.
  */
 export default function AppFooter({ christmas = false }: { christmas?: boolean }): JSX.Element {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const { showToast } = useApp();
+  const [version, setVersion] = useState(packageVersion);
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let current = true;
+    void getVersion().then((installed) => {
+      if (current && installed) setVersion(installed);
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, []);
 
   return (
     <footer className="relative isolate mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]" data-christmas-footer={christmas || undefined}>
@@ -74,9 +86,13 @@ export default function AppFooter({ christmas = false }: { christmas?: boolean }
           </div>
         </div>
 
-        <p className="text-[11px] text-[var(--text-muted)]">
-          © {new Date().getFullYear()} Rust Movie · GPL-3.0 · Dữ liệu phim thuộc bản quyền các nhà phân phối.
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
+          <p>© {new Date().getFullYear()} Rust Movie · GPL-3.0 · Dữ liệu phim thuộc bản quyền các nhà phân phối.</p>
+          <p data-current-version className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 text-[var(--text-primary)]"
+            title={isTauriRuntime() ? undefined : __RUST_MOVIE_BUILD__?.label}>
+            <span>{t("footerCurrentVersion")}</span><strong className="font-semibold tabular-nums" translate="no">v{version}</strong>
+          </p>
+        </div>
       </div>
     </footer>
   );

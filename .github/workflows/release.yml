@@ -12,7 +12,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +22,8 @@ jobs:
   macos:
     name: macOS (aarch64 + x86_64)
     runs-on: macos-latest
+    outputs:
+      updater: ${{ steps.signing.outputs.enabled }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
@@ -31,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag || github.ref }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Resolve version
@@ -63,6 +66,27 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Configure optional updater signing
+        id: signing
+        shell: bash
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+          UPDATER_PUBLIC_KEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$UPDATER_PUBLIC_KEY" ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            TAG="${TAG#refs/tags/}"
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [ "${TAG#v}" = "$(node -p 'require("./src-tauri/tauri.conf.json").version')" ]
+            [[ "$UPDATER_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]+={0,2}$ ]]
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "RUSTMOVIE_UPDATER_PUBKEY=$UPDATER_PUBLIC_KEY" >> "$GITHUB_ENV"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Updater signing not configured; producing normal installers only."
+          fi
 
       - name: Run Rust tests (Apple Silicon)
         run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -110,17 +134,41 @@ jobs:
             ditto -c -k --norsrc --keepParent "$PORTABLE_DIR" "out/rust-movie-portable-${VERSION}-macos-${ARCH}.zip"
           done
 
+      - name: Package signed macOS updater archives
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for ARCH in aarch64 x86_64; do
+            DIR="src-tauri/target/${ARCH}-apple-darwin/release/bundle/macos"
+            ARCHIVE="out/rust-movie-${VERSION}-macos-${ARCH}.app.tar.gz"
+            COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C "$DIR" "Rust Movie.app"
+            STAGING="$(mktemp -d)"
+            tar -xzf "$ARCHIVE" -C "$STAGING"
+            codesign --verify --deep --strict "$STAGING/Rust Movie.app"
+            rm -rf "$STAGING"
+            npx --no-install tauri signer sign --app-version "$VERSION" "$ARCHIVE"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: macos-all
           path: |
             out/rust-movie-*-macos-*.dmg
             out/rust-movie-portable-*-macos-*.zip
+            out/rust-movie-*-macos-*.app.tar.gz
+            out/rust-movie-*-macos-*.app.tar.gz.sig
           if-no-files-found: error
 
   windows:
     name: Windows (x64)
     runs-on: windows-latest
+    outputs:
+      updater: ${{ steps.signing.outputs.enabled }}
     env:
       VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -129,6 +177,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag || github.ref }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install Rust toolchain
@@ -150,6 +199,27 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Configure optional updater signing
+        id: signing
+        shell: bash
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+          UPDATER_PUBLIC_KEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$UPDATER_PUBLIC_KEY" ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            TAG="${TAG#refs/tags/}"
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [ "${TAG#v}" = "$(node -p 'require("./src-tauri/tauri.conf.json").version')" ]
+            [[ "$UPDATER_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]+={0,2}$ ]]
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "RUSTMOVIE_UPDATER_PUBKEY=$UPDATER_PUBLIC_KEY" >> "$GITHUB_ENV"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Updater signing not configured; producing normal installers only."
+          fi
+
       - name: Build Windows installers
         run: npx tauri build --target x86_64-pc-windows-msvc --config windows/tauri.windows.conf.json
 
@@ -160,27 +230,76 @@ jobs:
           Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" out/
           Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" out/
 
+      - name: Sign final Windows installers for the updater
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          TAG="${TAG#refs/tags/}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          shopt -s nullglob
+          EXE=(out/*-setup.exe)
+          MSI=(out/*.msi)
+          [ "${#EXE[@]}" -eq 1 ] && [ "${#MSI[@]}" -eq 1 ]
+          for FILE in "${EXE[0]}" "${MSI[0]}"; do
+            npx --no-install tauri signer sign --app-version "${TAG#v}" "$FILE"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
           path: |
             out/*.exe
             out/*.msi
+            out/*.exe.sig
+            out/*.msi.sig
           if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
+    permissions:
+      contents: write
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag || github.ref }}
+          persist-credentials: false
 
       - uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
+
+      - name: Check that both runners used the same signing mode
+        shell: bash
+        env:
+          MAC_UPDATER: ${{ needs.macos.outputs.updater }}
+          WIN_UPDATER: ${{ needs.windows.outputs.updater }}
+        run: |
+          set -euo pipefail
+          [[ "$MAC_UPDATER" =~ ^(true|false)$ ]]
+          [ "$MAC_UPDATER" = "$WIN_UPDATER" ]
+          if [ "$MAC_UPDATER" = "false" ]; then
+            ! find release-files -type f \( -name '*.sig' -o -name '*.app.tar.gz' -o -name 'latest.json' \) -print | grep .
+          fi
+
+      - name: Verify all four signed packages and generate updater manifest
+        if: needs.macos.outputs.updater == 'true' && needs.windows.outputs.updater == 'true'
+        shell: bash
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+          RUSTMOVIE_UPDATER_PUBKEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends minisign
+          node scripts/write-updater-manifest.mjs release-files "${TAG#refs/tags/}" "$GITHUB_REPOSITORY"
 
       - name: Generate SHA256SUMS and attach to release
         shell: bash
@@ -225,4 +344,6 @@ jobs:
             BODY="$BODY$(cat "$NOTES_FILE.body")"
           fi
           # Never overwrite a release; a tag uniquely names one public build.
-          gh release create "$TAG" * --verify-tag --title "Rust Movie ${TAG}" --notes "$BODY"
+          gh release create "$TAG" * --draft --verify-tag --title "Rust Movie ${TAG}" --notes "$BODY"
+          # The updater cannot see the release until every verified asset is attached.
+          gh release edit "$TAG" --draft=false

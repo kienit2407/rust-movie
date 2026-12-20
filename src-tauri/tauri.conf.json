@@ -29,6 +29,9 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": { "pubkey": "", "requireSignedVersion": true, "allowDowngrades": false }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

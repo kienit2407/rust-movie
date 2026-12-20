@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import Icon, { Film, Heart, Play, ThumbsUpIcon, TicketIcon } from "./Icon";
+import Icon, { Film, Flag, Heart, HeroWatchIcon, Menu, Play, Share2, ThumbsUpIcon, TicketIcon, TrailerIcon } from "./Icon";
 import { rustMovieArt } from "./rust-movie-icon-art";
 
 describe("RustMovie icon artwork", () => {
@@ -9,6 +9,16 @@ describe("RustMovie icon artwork", () => {
     for (const name of Object.keys(rustMovieArt) as Array<keyof typeof rustMovieArt>) {
       expect(renderToStaticMarkup(createElement(Icon, { name }))).toMatch(/<path d="?M|<path d="?m/u);
     }
+  });
+
+  it("ships distinct multilayer story shapes for the main cinematic actions", () => {
+    const shapes = [Menu, HeroWatchIcon, Heart, TrailerIcon, Share2, Flag].map((IconComponent) =>
+      renderToStaticMarkup(createElement(IconComponent, { size: 18 })),
+    );
+    const paths = shapes.map((shape) => shape.match(/<path d="[^"]+"/gu) ?? []);
+    expect(paths.every((own) => own.length >= 2)).toBe(true);
+    expect(new Set(paths.map((own) => own.join())).size).toBe(shapes.length);
+    expect(shapes.every((shape) => shape.includes('aria-hidden="true"'))).toBe(true);
   });
 
   it("keeps decorative icons out of the accessible name, unless explicitly labeled", () => {

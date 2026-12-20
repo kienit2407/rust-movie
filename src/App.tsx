@@ -30,6 +30,9 @@ import { ToastContainer } from "./components/StateViews";
 import { BuildVersionNotice } from "./components/BuildVersionNotice";
 import { ChristmasAtmosphere, ChristmasLights } from "./components/ChristmasAtmosphere";
 import { useChristmasTheme } from "./hooks/useChristmasTheme";
+import { useWebAutoUpdate } from "./hooks/useWebAutoUpdate";
+import { useDesktopUpdate } from "./hooks/useDesktopUpdate";
+import { DesktopUpdateHeaderAction, DesktopUpdateNotice } from "./components/DesktopUpdateNotice";
 
 import HomePage from "./pages/HomePage";
 import ExplorePage from "./pages/ExplorePage";
@@ -47,12 +50,13 @@ const WatchPartyPage = lazy(() => import("./pages/WatchPartyPage"));
 function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { platform, authModalOpen, commandPaletteOpen, user } = useApp();
+  const { platform, authLoading, authModalOpen, commandPaletteOpen, user } = useApp();
   const isMacWebView = platform.os === "macos" && isTauriRuntime();
   const scrollRef = useRef<HTMLElement | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const christmas = useChristmasTheme();
+  const desktopUpdate = useDesktopUpdate();
   useEffect(() => {
     const page = document.documentElement;
     page.toggleAttribute("data-christmas-theme", christmas);
@@ -78,6 +82,8 @@ function AppShell() {
       if (path === "/xem-chung" || path.startsWith("/xem-chung?") || isPartyCode(code)) navigate(path, { replace: true });
     } catch { /* Session storage can be blocked by the browser. */ }
   }, [user, location.pathname, navigate]);
+
+  useWebAutoUpdate(location.pathname === "/" && !authLoading && !authModalOpen && !commandPaletteOpen);
 
   // Scroll the content pane to top on every route change.
   useEffect(() => {
@@ -155,7 +161,7 @@ function AppShell() {
     <div data-page-mesh={theater ? undefined : ""}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
-      {!theater && <AppHeader scrolled={scrolled} />}
+      {!theater && <AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} />}
 
       <main
         id="app-scroll-container"
@@ -204,7 +210,8 @@ function AppShell() {
       <CommandPalette />
       <AuthModal />
       <ToastContainer />
-      <BuildVersionNotice canShow={!theater && !authModalOpen && !commandPaletteOpen} mobileNav={!theater} />
+      <DesktopUpdateNotice controller={desktopUpdate} canShow={!theater && !authLoading && !authModalOpen && !commandPaletteOpen} />
+      <BuildVersionNotice canShow={!theater && !authModalOpen && !commandPaletteOpen && desktopUpdate.checked && !desktopUpdate.update} mobileNav={!theater} />
     </div>
   );
 }

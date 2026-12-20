@@ -326,6 +326,14 @@ fn parse_pagination(p: &Value) -> Pagination {
     }
 }
 
+fn parse_imdb_rating(movie: &Value) -> Option<f64> {
+    ["/imdb/rating", "/imdb/vote_average", "/imdb_rating", "/imdbRating"]
+        .iter()
+        .filter_map(|path| movie.pointer(path))
+        .find_map(|value| value.as_f64().or_else(|| value.as_str()?.parse().ok()))
+        .filter(|&rating| rating.is_finite() && rating > 0.0 && rating <= 10.0)
+}
+
 fn parse_summary(it: &Value, domain: Option<&str>) -> Option<MovieSummary> {
     let rating = it.pointer("/tmdb/vote_average").and_then(Value::as_f64);
     Some(MovieSummary {
@@ -342,6 +350,7 @@ fn parse_summary(it: &Value, domain: Option<&str>) -> Option<MovieSummary> {
         time: it.get("time").and_then(Value::as_str).unwrap_or("").to_string(),
         movie_type: it.get("type").and_then(Value::as_str).unwrap_or("").to_string(),
         tmdb_rating: rating,
+        imdb_rating: parse_imdb_rating(it),
         category: taxonomy(it.get("category"), domain),
         country: taxonomy(it.get("country"), domain),
     })
@@ -442,6 +451,7 @@ pub fn parse_movie_detail_value(val: &Value) -> Result<MovieDetail, AppError> {
         category: taxonomy(m.get("category"), domain),
         country: taxonomy(m.get("country"), domain),
         tmdb_rating: m.pointer("/tmdb/vote_average").and_then(Value::as_f64),
+        imdb_rating: parse_imdb_rating(m),
         imdb_id: m.get("imdb_id").and_then(Value::as_str).map(str::to_string),
         episodes,
     })
@@ -449,6 +459,14 @@ pub fn parse_movie_detail_value(val: &Value) -> Result<MovieDetail, AppError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn imdb_rating_is_not_inferred_from_other_ratings_or_ids() {
+        assert_eq!(super::parse_imdb_rating(&serde_json::json!({"imdb": {"rating": "5.7"}})), Some(5.7));
+        assert_eq!(super::parse_imdb_rating(&serde_json::json!({"imdb_rating": 8.0})), Some(8.0));
+        assert_eq!(super::parse_imdb_rating(&serde_json::json!({"imdb_id": "tt0123456", "tmdb": {"vote_average": 6.5}})), None);
+        assert_eq!(super::parse_imdb_rating(&serde_json::json!({"imdb": {"rating": 22}})), None);
+    }
+
     use super::*;
 
     #[test]

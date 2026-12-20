@@ -1,7 +1,7 @@
 // Native desktop Top Header: Apple Liquid Glass floating bar over full-bleed
 // hero banners, with taxonomy popovers, quick search, account & window controls.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion, type HTMLMotionProps } from "motion/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -20,6 +20,7 @@ import {
   Minus,
   Search,
   Settings,
+  TicketIcon,
   UserRound,
   X,
 } from "./Icon";
@@ -44,9 +45,10 @@ type DropdownKey = "genres" | "countries" | null;
 
 export interface AppHeaderProps {
   scrolled: boolean;
+  desktopUpdateAction?: ReactNode;
 }
 
-export function AppHeader({ scrolled }: AppHeaderProps) {
+export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
   const reducedMotion = useReducedMotion();
   const menuTransition = { duration: reducedMotion ? 0 : 0.28, ease: [0.17, 0.8, 0.17, 1] as [number, number, number, number] };
   const taxonomyInitial = reducedMotion ? false : { opacity: 0, y: -17, scale: 0.965 };
@@ -160,22 +162,22 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
       />
       <div
         data-tauri-drag-region={dragRegion}
-        className="relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-4 px-5 lg:px-8"
+        className="relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-8"
       >
         {/* Left: Brand + primary navigation */}
         <div data-tauri-drag-region={dragRegion} className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
           <Link
             to="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90"
+            className="flex min-w-0 items-center gap-2 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90 sm:shrink-0 sm:gap-2.5"
             aria-label="Rust Movie"
           >
             <img
               src="/app-icon.png"
               alt=""
               aria-hidden="true"
-              className="h-8 w-8 rounded-lg shadow-md"
+              className="h-8 w-8 shrink-0 rounded-lg shadow-md"
             />
-            <span className="max-[359px]:hidden font-display text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+            <span className="truncate font-display text-[15px] font-bold tracking-tight text-[var(--text-primary)] max-[359px]:hidden">
               Rust Movie
             </span>
           </Link>
@@ -212,6 +214,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
                 <Link
                   key={item.to}
                   to={item.to}
+                  aria-current={active ? "page" : undefined}
                   className={`group relative whitespace-nowrap px-2.5 py-1.5 text-[13px] transition-colors duration-200 2xl:px-3 ${
                     active
                       ? "font-semibold text-white"
@@ -367,7 +370,8 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
         </div>
 
         {/* Search uses the original shared popup; it never widens the header. */}
-        <div data-tauri-drag-region={dragRegion} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <div data-tauri-drag-region={dragRegion} className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1">
+          {desktopUpdateAction}
           <button
             type="button"
             onClick={() => {
@@ -383,6 +387,17 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
           >
             <Search size={18} aria-hidden />
           </button>
+
+          <Link
+            to="/xem-chung"
+            data-compact-party
+            title="Xem chung"
+            aria-label="Xem chung"
+            aria-current={isNavActive("/xem-chung") ? "page" : undefined}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-[#ffca88] outline-offset-[-4px] motion-safe:transition-colors hover:bg-[#ffb774]/15 focus-visible:outline-2 focus-visible:outline-[#ffca88] aria-[current=page]:bg-[#ffb774]/15 xl:hidden"
+          >
+            <TicketIcon size={22} weight="duotone" aria-hidden />
+          </Link>
 
           <Link
             to="/thu-vien"
@@ -511,7 +526,7 @@ export function AppHeader({ scrolled }: AppHeaderProps) {
             className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 xl:hidden"
           >
             <nav className="space-y-1">
-              {navItems.map((item) => (
+              {navItems.filter((item) => item.to !== "/xem-chung").map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
