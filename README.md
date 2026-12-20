@@ -30,28 +30,41 @@ Cinematic interface introduced in v1.0.7, captured in Chrome. The watch screen u
 
 - **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; frameless custom window chrome on Windows; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
-- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, auto-next countdown, PiP, fullscreen, lights-off mode, double-tap seek & screen lock on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and automatic resume playback.
+- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, PiP, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
 - **Mobile web experience** — Floating bottom navigation, 3-column grid, hamburger menu, and a touch-optimized player on iOS Safari and Android Chrome.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
 ## Download & Installation
 
-Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/rust-movie/releases).
+Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/rust-movie/releases/latest) and check the size beside the exact file for your platform. Rust Movie uses the operating system's WebView (WKWebView on macOS, WebView2 on Windows); it does not ship a separate Chromium runtime.
 
-**macOS (Apple Silicon `aarch64` & Intel `x86_64`)**
+| Measured Apple Silicon download | Size |
+| --- | ---: |
+| [Public v1.0.9 DMG](https://github.com/kienit2407/rust-movie/releases/tag/v1.0.9), before the in-app updater | 7.84 MB (7.47 MiB) |
+| v1.0.9 local test DMG with the updater, not a GitHub release asset | 8.43 MB (8.04 MiB) |
+
+These are download sizes (decimal MB and binary MiB), not the app's installed size. Builds and platforms can differ.
+
+**macOS 11+ (Apple Silicon `aarch64` & Intel `x86_64`)**
 
 1. Download the `.dmg` for your architecture.
 2. Open it and drag **Rust Movie** to Applications.
 
 > **Gatekeeper note:** New macOS bundles are signed ad hoc, not notarized. Verify the installer against `SHA256SUMS.txt` on its release page. If macOS blocks the first launch, check System Settings → Privacy & Security → **Open Anyway**. If the app still reports damage, report the release and architecture rather than disabling Gatekeeper.
 
-**Windows (x64)**
+**Windows 10/11 (x64, WebView2)**
 
 1. Download the `.exe` (NSIS) or `.msi` installer.
 2. Run the installer.
 
 > **SmartScreen note:** Windows may warn about an unrecognized app. Click **More info → Run anyway**.
+
+## Updating
+
+- **Desktop:** Install an updater-enabled build manually once. On a later signed release, the app shows what is new, downloads and verifies the package, and installs only when you choose **Restart to update**. Choose **Later** to keep the update action in the header. The public GitHub **v1.0.9** installer predates this feature; a local test installer with the same version is a separate build.
+- **Web:** Open [rustmovie.cv](https://rustmovie.cv/). An eligible open tab reloads when the Home page is idle after a new deployment, not during playback or a watch party. The change notice is shown once for that build. A tab open from before this feature shipped needs one manual reload.
+- **Current version:** See the footer in the app or on the web. [Desktop release signing setup](docs/desktop-updater-release.md) is for maintainers.
 
 ## Keyboard Shortcuts
 
@@ -61,8 +74,7 @@ Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/r
 | `⌘[` / `⌘]` or `Alt+←` / `Alt+→` | Back / Forward navigation |
 | `⌘,` / `Ctrl+,` | Open Settings |
 | `Space` / `K` | Play / Pause (hold Space to fast-forward) |
-| `←` / `→` | Seek ±5 s |
-| `J` / `L` | Seek ±15 s |
+| `←` / `→` or `J` / `L` | Seek by the selected step (5, 10, or 15 seconds) |
 | `↑` / `↓` | Volume up / down |
 | `M` | Mute |
 | `F` | Fullscreen |
@@ -72,7 +84,7 @@ Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/r
 | `0`–`9` | Jump to 0–90 % of duration |
 | `?` | Toggle shortcuts panel |
 
-On touch devices: single tap shows the player HUD only, double-tap left/right seeks ±15 s, and a lock button prevents accidental taps.
+On touch devices, a single tap toggles the player controls and a double tap on the left or right seeks by the step selected in Settings.
 
 ## Build from Source
 

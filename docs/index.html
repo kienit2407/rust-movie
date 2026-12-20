@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rust Movie, trình xem phim gọn nhẹ bằng Rust và Tauri v2</title>
-  <meta name="description" content="Ứng dụng xem phim mã nguồn mở viết bằng Rust và Tauri v2 (7.3 MB), hỗ trợ macOS, Windows và trình duyệt web tại trungkinwork.cv." />
+  <meta name="description" content="Ứng dụng xem phim mã nguồn mở viết bằng Rust và Tauri v2, hỗ trợ macOS và Windows với dung lượng theo từng gói, hoặc xem trực tiếp tại rustmovie.cv." />
   <meta property="og:title" content="Rust Movie" />
-  <meta property="og:description" content="Trình xem phim mã nguồn mở 7.3 MB viết bằng Rust cho macOS, Windows và Web." />
+  <meta property="og:description" content="Trình xem phim mã nguồn mở bằng Rust và Tauri v2 cho macOS, Windows và web." />
   <meta property="og:image" content="https://kienit2407.github.io/rust-movie/screenshots/home.webp" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
@@ -1110,7 +1110,7 @@
     <section class="hero">
       <div class="container">
         <a class="release-chip" href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">
-          <strong id="heroVersion">v1.0.6</strong>
+          <strong id="heroVersion">v1.0.9</strong>
           <span class="sep">|</span>
           <span>macOS, Windows và Web</span>
           <span class="sep">|</span>
@@ -1165,8 +1165,8 @@
         <!-- Stats Strip -->
         <div class="stats rise">
           <div class="stat">
-            <div class="stat-num">7.3 MB</div>
-            <div class="stat-label">Bộ cài macOS DMG bằng Tauri v2</div>
+            <div class="stat-num" id="macArmDownloadSize">7,84 MB</div>
+            <div class="stat-label" id="macArmDownloadLabel">Dung lượng tải DMG Apple Silicon · v1.0.9</div>
           </div>
           <div class="stat">
             <div class="stat-num">12</div>
@@ -1178,7 +1178,7 @@
           </div>
           <div class="stat">
             <div class="stat-num">0</div>
-            <div class="stat-label">Quảng cáo, theo dõi hay đóng gói Electron</div>
+            <div class="stat-label">Runtime Electron hoặc Chromium đóng gói thêm</div>
           </div>
         </div>
       </div>
@@ -1300,7 +1300,7 @@
             <div class="eyebrow">// TẢI XUỐNG MIỄN PHÍ</div>
             <h2 class="section-title">Chọn bản cài cho thiết bị của bạn.</h2>
             <p class="section-desc">
-              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.6</strong>, lấy trực tiếp từ GitHub Releases.
+              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.9</strong>, lấy trực tiếp từ GitHub Releases.
             </p>
           </div>
 
@@ -1311,7 +1311,7 @@
                   <span class="dl-title">macOS Apple Silicon</span>
                   <span class="dl-badge">Phù hợp máy này</span>
                 </div>
-                <div class="dl-sub">Chip M1, M2, M3, M4 (aarch64, macOS 11+)</div>
+                <div class="dl-sub">Mac dùng chip Apple Silicon (aarch64, macOS 11+)</div>
               </div>
               <div class="dl-btns">
                 <a id="dl-mac-arm-dmg" class="dl-btn primary" href="https://github.com/kienit2407/rust-movie/releases/latest">Tải .dmg</a>
@@ -1361,13 +1361,17 @@
             </div>
           </div>
 
-          <div class="terminal-box">
-            <code class="mono" id="xattrCmd">xattr -cr "/Applications/Rust Movie.app"</code>
-            <button type="button" class="copy-btn" id="copyCmdBtn">Sao chép</button>
-          </div>
-
+          <p class="dl-footnote" id="desktopUpdateSupport">
+            Bản GitHub v1.0.9 chưa tự cập nhật. Khi có bản hỗ trợ updater, bạn cần cài tay bản đó một lần.
+          </p>
           <p class="dl-footnote">
-            Trên macOS 15+, kéo vào Applications rồi chạy lệnh trên (hoặc vào System Settings, Privacy and Security, Open Anyway). Xem thêm <a href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">tất cả bản phát hành và SHA256SUMS.txt</a>.
+            Bản thử nội bộ v1.0.9 có updater cho Apple Silicon đo được <strong>8,43 MB</strong>; đây không phải tệp GitHub v1.0.9.
+            Dung lượng trên là dung lượng tải, không phải dung lượng sau khi cài.
+          </p>
+          <p class="dl-footnote">
+            Trên macOS, kéo ứng dụng vào Applications. Bộ cài ký ad hoc, chưa notarize.
+            Kiểm tra tệp bằng <a href="https://github.com/kienit2407/rust-movie/releases/latest" target="_blank" rel="noopener">SHA256SUMS.txt trên GitHub Releases</a>.
+            Nếu hệ điều hành báo ứng dụng bị hỏng, đừng tắt bảo vệ; hãy báo lại phiên bản và loại chip.
           </p>
         </div>
       </div>
@@ -1384,7 +1388,11 @@
         <div class="faq-list">
           <details open>
             <summary>Tại sao macOS và Windows hiện cảnh báo khi mở lần đầu?</summary>
-            <p>Rust Movie là dự án mã nguồn mở miễn phí, chưa mua chứng chỉ ký trả phí hằng năm của Apple và Microsoft. Trên macOS bạn mở bằng lệnh xattr ở trên hoặc chọn Open Anyway trong Privacy and Security. Trên Windows SmartScreen, chọn More info rồi bấm Run anyway.</p>
+            <p>Bản Mac hiện ký ad hoc, chưa notarize; Windows có thể hiện cảnh báo SmartScreen với bộ cài chưa được nhận diện. Tải từ GitHub Releases và kiểm tra SHA256SUMS.txt trước khi cài. Nếu hệ điều hành báo tệp hỏng, hãy báo lại thay vì tắt bảo vệ.</p>
+          </details>
+          <details>
+            <summary>Lần sau tôi có phải vào GitHub để tải lại không?</summary>
+            <p>Chỉ cần cài tay một lần bản có updater. Khi bản ký hợp lệ mới hơn được phát hành, app hiện ghi chú, tải gói và chờ bạn bấm <strong>Khởi động lại để cập nhật</strong>. Bấm <strong>Để sau</strong> sẽ giữ nút ở header. Web tự nạp bản mới khi Trang chủ rảnh, không cắt ngang phim hay phòng xem chung. Số phiên bản hiện ở cuối trang.</p>
           </details>
           <details>
             <summary>Tôi có cần tạo tài khoản mới để đồng bộ lịch sử xem không?</summary>
@@ -1462,7 +1470,8 @@
       const WEB_APP_URL = 'https://rustmovie.cv';
 
       const REPO = 'kienit2407/rust-movie';
-      const FALLBACK_TAG = 'v1.0.6';
+      const FALLBACK_TAG = 'v1.0.9';
+      const FALLBACK_MAC_ARM_BYTES = 7836296;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // 1. Live WebGL Warped Cinema Mesh (inspired by ytm-rs low-res GPU bilinear blur)
@@ -1677,19 +1686,6 @@
         });
       });
 
-      // 5. Copy Terminal Command
-      const copyBtn = document.getElementById('copyCmdBtn');
-      copyBtn?.addEventListener('click', async () => {
-        const cmd = document.getElementById('xattrCmd')?.textContent || '';
-        try {
-          await navigator.clipboard.writeText(cmd);
-          copyBtn.textContent = 'Đã chép';
-          setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1800);
-        } catch {
-          copyBtn.textContent = 'Bôi đen để chép';
-        }
-      });
-
       // 6. Auto-detect OS + Sync Latest GitHub Release
       function detectPlatform() {
         const ua = navigator.userAgent || '';
@@ -1706,6 +1702,19 @@
         const ver = tag.replace(/^v/, '');
         const base = `https://github.com/${REPO}/releases/download/${tag}`;
         const pick = (re, fallback) => assets.find((a) => re.test(a.name))?.browser_download_url || fallback;
+        const armDmg = assets.find((asset) => /macos-aarch64\.dmg$/i.test(asset.name));
+        const armBytes = armDmg?.size ?? (tag === FALLBACK_TAG ? FALLBACK_MAC_ARM_BYTES : null);
+        const size = Number.isFinite(armBytes) && armBytes > 0
+          ? new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(armBytes / 1000000) + ' MB'
+          : '—';
+        document.getElementById('macArmDownloadSize').textContent = size;
+        document.getElementById('macArmDownloadLabel').textContent = `Dung lượng tải DMG Apple Silicon · ${tag}`;
+        const updater = assets.some((asset) => asset.name === 'latest.json');
+        document.getElementById('desktopUpdateSupport').textContent = updater
+          ? `Bản ${tag} trên GitHub hỗ trợ tự cập nhật cho app đã cài bản có updater. Nếu đang dùng bản cũ chưa có updater, cài tay một lần.`
+          : tag === FALLBACK_TAG
+            ? 'Bản GitHub v1.0.9 chưa tự cập nhật. Khi có bản hỗ trợ updater, bạn cần cài tay bản đó một lần.'
+            : 'Tự cập nhật chỉ hoạt động trên các bản có gói cập nhật đã ký. Xem tài sản trong trang GitHub Releases.';
 
         const urls = {
           macArmDmg: pick(/macos-aarch64\.dmg$/i, `${base}/rust-movie-${ver}-macos-aarch64.dmg`),
