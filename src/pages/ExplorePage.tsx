@@ -83,7 +83,8 @@ export default function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { genres, countries } = useApp();
 
-  const page = Math.max(1, Number(searchParams.get('page') ?? '1'));
+  const requestedPage = Number(searchParams.get('page') ?? '1');
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const country = searchParams.get('country') ?? '';
   const genre = searchParams.get('category') ?? searchParams.get('genre') ?? '';
   const year = searchParams.get('year') ?? '';
@@ -260,7 +261,7 @@ export default function ExplorePage() {
           </div>
 
           {totalPages > 1 && (
-            <nav data-motion-group="compact" className="mt-12 flex items-center justify-center gap-4">
+            <nav data-motion-group="compact" aria-label="Phân trang" className="mt-12 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
               <button
                 type="button"
                 disabled={page <= 1}
@@ -270,9 +271,25 @@ export default function ExplorePage() {
                 <ChevronLeft className="h-4 w-4" />
                 Trang trước
               </button>
-              <span className="tabular-nums text-sm text-white/65">
-                Trang {page} / {totalPages}
-              </span>
+              <form
+                className="order-last flex w-full items-center justify-center gap-2 text-sm sm:order-none sm:w-auto"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const input = event.currentTarget.elements.namedItem('jumpPage');
+                  if (!(input instanceof HTMLInputElement)) return;
+                  const target = input.valueAsNumber;
+                  if (Number.isSafeInteger(target) && target >= 1 && target <= totalPages && target !== page) goToPage(target);
+                }}
+              >
+                <label className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums text-white/75">
+                  Trang
+                  <input key={page} name="jumpPage" type="number" inputMode="numeric" min={1} max={totalPages} step={1}
+                    aria-label="Số trang muốn đến" defaultValue={page} required
+                    className="min-h-11 w-20 rounded-xl border border-white/25 bg-[var(--bg-elevated)] px-2 text-white" />
+                  / {totalPages}
+                </label>
+                <button type="submit" className="liquid-glass-pill min-h-11 rounded-full px-3 font-medium text-white hover:bg-white/15">Đi</button>
+              </form>
               <button
                 type="button"
                 disabled={page >= totalPages}

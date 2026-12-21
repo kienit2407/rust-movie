@@ -1,6 +1,5 @@
-import { useEffect, useState, type JSX } from 'react';
-import { getVersion } from '@tauri-apps/api/app';
-import { version as packageVersion } from '../../package.json';
+import type { JSX } from 'react';
+import { useAppVersion } from '../hooks/useAppVersion';
 import { Mail } from './Icon';
 import { useApp } from '../context/AppContext';
 import { GlassSelect } from './GlassSelect';
@@ -19,15 +18,7 @@ declare const __RUST_MOVIE_BUILD__: { label: string } | null;
 export default function AppFooter({ christmas = false }: { christmas?: boolean }): JSX.Element {
   const { locale, setLocale, t } = useI18n();
   const { showToast } = useApp();
-  const [version, setVersion] = useState(packageVersion);
-  useEffect(() => {
-    if (!isTauriRuntime()) return;
-    let current = true;
-    void getVersion().then((installed) => {
-      if (current && installed) setVersion(installed);
-    }).catch(() => undefined);
-    return () => { current = false; };
-  }, []);
+  const version = useAppVersion();
 
   return (
     <footer className="relative isolate mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]" data-christmas-footer={christmas || undefined}>

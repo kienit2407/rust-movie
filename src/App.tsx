@@ -59,7 +59,8 @@ function AppShell() {
   const { platform, authLoading, authModalOpen, commandPaletteOpen, user } = useApp();
   const windowsDesktop = isTauriRuntime() && (platform.os === "windows" ||
     (platform.os === "unknown" && /^Win/i.test(navigator.platform)));
-  const isMacWebView = platform.os === "macos" && isTauriRuntime();
+  const isMacWebView = isTauriRuntime() && (platform.os === "macos" ||
+    (platform.os === "unknown" && /^Mac/i.test(navigator.platform)));
   const scrollRef = useRef<HTMLElement | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -204,9 +205,10 @@ function AppShell() {
   }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
 
   return (
-    <div data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
+    <div data-mac-desktop={isMacWebView || undefined} data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
       {windowsDesktop && <WindowsTitleBar />}
+      {isMacWebView && <div className="mac-titlebar-glass" data-mac-titlebar-solo={theater || undefined} data-tauri-drag-region aria-hidden="true" />}
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
       {!theater && <div className="contents" inert={layeredWatch}><AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} /></div>}
 
@@ -215,7 +217,7 @@ function AppShell() {
         inert={layeredWatch} data-watch-covered={layeredWatch || undefined}
         ref={scrollRef}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 24)}
-        className={`min-h-0 flex-1 ${partyLobby ? "overflow-clip" : "overflow-y-auto overflow-x-hidden"}`}
+        className={`min-h-0 flex-1 ${partyLobby ? "overflow-clip max-[900px]:overflow-y-auto max-[900px]:overflow-x-hidden" : "overflow-y-auto overflow-x-hidden"}`}
       >
         <AnimatePresence mode="wait">
           <motion.div

@@ -15,6 +15,7 @@ import {
   Search,
   Trash2,
 } from '../components/Icon';
+import { useAppVersion } from '../hooks/useAppVersion';
 import { useApp } from '../context/AppContext';
 import { normalizePlaybackSeekSeconds, PLAYBACK_SEEK_STEPS } from '../utils/playbackSeek';
 import { MobileBackButton } from '../components/MobileBackButton';
@@ -95,6 +96,7 @@ function PlaybackSelect({ label, value, options, onChange }: {
 }
 
 export default function SettingsPage() {
+  const version = useAppVersion();
   const {
     user,
     signInWithGoogle,
@@ -337,7 +339,7 @@ export default function SettingsPage() {
           <img src="/app-icon.png" alt="Rust Movie" className="size-9 shrink-0 rounded-xl sm:size-12" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">Rust Movie v1.0.0</h2>
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">Rust Movie v{version}</h2>
               <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                 GNU GPL-3.0 · Open Source
               </span>

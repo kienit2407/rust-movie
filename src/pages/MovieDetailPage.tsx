@@ -1,3 +1,4 @@
+import { ReportMovieDialog } from "../components/ReportMovieDialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -12,7 +13,6 @@ import { useApp } from "../context/AppContext";
 import {
   getMovieDetail,
   getMoviesByFilter,
-  openFeedbackGmail,
 } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
@@ -279,20 +279,16 @@ export default function MovieDetailPage() {
                   <Share2 className="h-5 w-5" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openFeedbackGmail({
-                      movieName: movie.name,
-                      movieSlug: movie.slug,
-                    })
-                  }
-                  aria-label="Báo lỗi phim qua Gmail"
-                  title="Báo lỗi phim qua Gmail"
-                  className="flex size-11 items-center justify-center rounded-full border-2 sm:size-12 border-white/35 text-white/70 transition hover:border-white hover:text-white"
-                >
-                  <Flag className="h-5 w-5" />
-                </button>
+                <ReportMovieDialog movieName={movie.name} movieSlug={movie.slug}>
+                  <button
+                    type="button"
+                    aria-label="Báo lỗi phim"
+                    title="Báo lỗi phim"
+                    className="flex size-11 items-center justify-center rounded-full border-2 sm:size-12 border-white/35 text-white/70 transition hover:border-white hover:text-white"
+                  >
+                    <Flag className="h-5 w-5" />
+                  </button>
+                </ReportMovieDialog>
               </div>
 
               {movie.content && <MovieSynopsis content={movie.content} title={movie.name} />}

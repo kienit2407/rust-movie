@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
@@ -23,17 +23,18 @@ interface CategoryCard {
   label: string;
   subtitle: string;
   image: string;
+  tint: string;
 }
 
 // Quick-category cards: 3D pop-out character tiles (image + label + subtitle).
 const CATEGORY_CARDS: CategoryCard[] = [
-  { to: "/kham-pha/list/phim-le", label: "Phim Lẻ", subtitle: "Điện ảnh tuyển chọn", image: "/categories/phim_le.webp" },
-  { to: "/kham-pha/list/phim-bo", label: "Phim Bộ", subtitle: "Cập nhật từng tập", image: "/categories/phim_bo.webp" },
-  { to: "/kham-pha/list/hoat-hinh", label: "Hoạt Hình", subtitle: "Anime & 3D đặc sắc", image: "/categories/hoat_hinh.webp" },
-  { to: "/kham-pha/list/tv-shows", label: "TV Shows", subtitle: "Giải trí & thực tế", image: "/categories/tv_show.webp" },
-  { to: "/kham-pha/list/phim-bo?sort_lang=vietsub", label: "Vietsub", subtitle: "Phụ đề tiếng Việt", image: "/categories/vietsub.webp" },
-  { to: "/kham-pha/list/phim-bo?sort_lang=thuyet-minh", label: "Thuyết Minh", subtitle: "Giọng đọc truyền cảm", image: "/categories/thuyet_minh.webp" },
-  { to: "/kham-pha/list/phim-bo?sort_lang=long-tieng", label: "Lồng Tiếng", subtitle: "Âm thanh Việt hóa", image: "/categories/long_tieng.webp" },
+  { to: "/kham-pha/list/phim-le", label: "Phim Lẻ", subtitle: "Điện ảnh tuyển chọn", image: "/categories/phim_le.webp", tint: "#702d42" },
+  { to: "/kham-pha/list/phim-bo", label: "Phim Bộ", subtitle: "Cập nhật từng tập", image: "/categories/phim_bo.webp", tint: "#543775" },
+  { to: "/kham-pha/list/hoat-hinh", label: "Hoạt Hình", subtitle: "Anime & 3D đặc sắc", image: "/categories/hoat_hinh.webp", tint: "#795122" },
+  { to: "/kham-pha/list/tv-shows", label: "TV Shows", subtitle: "Giải trí & thực tế", image: "/categories/tv_show.webp", tint: "#245d68" },
+  { to: "/kham-pha/list/phim-bo?sort_lang=vietsub", label: "Vietsub", subtitle: "Phụ đề tiếng Việt", image: "/categories/vietsub.webp", tint: "#335d3a" },
+  { to: "/kham-pha/list/phim-bo?sort_lang=thuyet-minh", label: "Thuyết Minh", subtitle: "Giọng đọc truyền cảm", image: "/categories/thuyet_minh.webp", tint: "#2d4c80" },
+  { to: "/kham-pha/list/phim-bo?sort_lang=long-tieng", label: "Lồng Tiếng", subtitle: "Âm thanh Việt hóa", image: "/categories/long_tieng.webp", tint: "#82422e" },
 ];
 
 interface RailData {
@@ -146,7 +147,9 @@ export default function HomePage() {
               key={cat.to}
               to={cat.to}
               data-christmas-card="category"
-              className="liquid-glass-card group relative flex h-[92px] w-[168px] shrink-0 items-end justify-between rounded-2xl px-3.5 pb-3.5 pt-3 transition-all duration-250 hover:border-white/25 hover:bg-white/[0.09] sm:h-[112px] sm:w-[228px] sm:px-4 sm:pb-4"
+              data-home-category
+              style={{ "--category-tint": cat.tint } as CSSProperties}
+              className="liquid-glass-card group relative flex h-[92px] w-[168px] shrink-0 items-end justify-between rounded-2xl px-3.5 pb-3.5 pt-3 transition-all duration-250 hover:border-white/35 sm:h-[112px] sm:w-[228px] sm:px-4 sm:pb-4"
             >
               <img
                 src={cat.image}
@@ -156,7 +159,7 @@ export default function HomePage() {
               />
               <span className="relative z-10 max-w-[96px] sm:max-w-[114px]">
                 <span className="block text-xs font-semibold text-white sm:text-sm">{cat.label}</span>
-                <span className="mt-0.5 block truncate text-[11px] text-white/55 sm:text-xs">{cat.subtitle}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-white/75 sm:text-xs">{cat.subtitle}</span>
               </span>
             </Link>
           ))}

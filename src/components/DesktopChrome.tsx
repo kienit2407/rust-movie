@@ -131,6 +131,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
           cinema black once scrolled (300ms, opacity/backdrop only). */}
       <div
         aria-hidden="true"
+        data-app-header-backdrop={scrolled ? "scrolled" : "top"}
         className={`pointer-events-none absolute inset-0 transition-[background-color,backdrop-filter,box-shadow] duration-300 ${
           scrolled
             ? "bg-[#0a0a0c]/90 shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-md"
@@ -246,7 +247,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
                       exit={taxonomyExit}
                       transition={menuTransition}
                       data-overlay-motion="taxonomy"
-                      className="liquid-glass absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
+                      className="liquid-glass liquid-glass-menu absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
                     >
                       {genres.length === 0 ? (
                         <p className="px-2 py-4 text-center text-xs text-[var(--text-muted)]">
@@ -319,7 +320,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
                             }
                           : undefined
                       }
-                      className="liquid-glass absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
+                      className="liquid-glass liquid-glass-menu absolute left-0 top-[calc(100%+14px)] z-50 w-[440px] rounded-2xl p-3.5"
                     >
                       {countries.length === 0 ? (
                         <p className="px-2 py-4 text-center text-xs text-[var(--text-muted)]">

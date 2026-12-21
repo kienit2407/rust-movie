@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.13]
+
+- Mỗi thẻ danh mục nhanh ở Trang chủ có một màu kính mờ riêng.
+- Dải nút cửa sổ macOS hòa vào nền đen mờ của thanh điều hướng mà không che nội dung cuộn.
+- Phim lẻ và phim bộ có Xem chung và Chia sẻ dưới trình phát trên desktop; card nội dung trên nền ảnh hoặc gradient dùng kính mờ rõ hơn.
+- Form hẹn giờ Xem chung không cắt ngày giờ ở cửa sổ hẹp; danh sách Phim lẻ có ô nhảy trang.
+- Báo lỗi cho chọn Gmail, ứng dụng Mail hoặc sao chép email thay vì mở Gmail ngay; Cài đặt hiện đúng phiên bản. Menu Thể loại, Quốc gia và Chất lượng có nền đặc.
+
 ## [1.0.12]
 
 - Trên macOS và Windows, popup Google tự đóng khi Rust Movie nhận được phiên đăng nhập. Nếu đăng nhập bị hủy hoặc thất bại, app báo lỗi để thử lại.

@@ -208,7 +208,7 @@ export function GlassSelect({
                 width: pos.width,
                 maxHeight: pos.maxHeight,
               }}
-              className="liquid-glass hide-scrollbar fixed z-[70] max-h-72 overflow-y-auto rounded-2xl p-1.5"
+              className="liquid-glass liquid-glass-menu hide-scrollbar fixed z-[70] max-h-72 overflow-y-auto rounded-2xl p-1.5"
             >
               {options.map((opt) => {
                 const active = opt.value === value;

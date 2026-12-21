@@ -77,6 +77,9 @@
   .party-create-actions { grid-column:1; grid-row:2; justify-items:start; }
   .party-create-actions .party-primary { white-space:normal; line-height:1.2; }
 }
+@media(max-width:900px) {
+  .party-lobby { height:auto; min-height:100%; grid-template-rows:auto auto; }
+}
 @media(max-width:767px) {
   .party-lobby { --lobby-bottom:calc(68px + max(12px,env(safe-area-inset-bottom))); padding-top:69px; }
 }
@@ -260,6 +263,10 @@
 
 .party-showtime-grid { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) minmax(0,1fr); gap:.3rem; }
 .party-showtime-grid button { padding-inline:.48rem; gap:.18rem; }
+.party-field:has(> .party-showtime-grid) { container-type:inline-size; grid-template-columns:minmax(0,1fr) auto; }
+@container (max-width:320px) {
+  .party-showtime-grid { grid-template-columns:minmax(0,1fr); }
+}
 
 .party-catalog-results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.46rem;
   max-height:min(42vh,430px); overflow:auto; overscroll-behavior:contain; padding:.12rem; }

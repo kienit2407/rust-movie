@@ -79,9 +79,7 @@
 .watch-film-theme [data-theater] .watch-film-popover {
   border-left: 1px solid color-mix(in srgb, var(--watch-film-rim) 45%, #323238);
   background: #171719;
-  background: color-mix(in srgb, var(--watch-film-accent) 7%, rgb(15 15 18 / .96));
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
-  backdrop-filter: blur(14px) saturate(125%);
+  background: color-mix(in srgb, var(--watch-film-accent) 7%, #0f0f12);
 }
 .watch-film-theme :is(.watch-button, .watch-action, .episode-picker input):focus-visible {
   outline-color: var(--watch-film-accent);

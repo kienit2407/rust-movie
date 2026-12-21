@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
-import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
+import { getMovieDetail, getMoviesByFilter, listWatchHistory } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CrabLoading from "../components/CrabLoading";
@@ -19,6 +19,7 @@ import { MobileEpisodeDisclosure } from "../components/MobileEpisodeDisclosure";
 import { EpisodePicker } from "../components/EpisodePicker";
 import { SourcePicker } from "../components/SourcePicker";
 import { CatalogPosterThumbnail } from "../components/CatalogBadges";
+import { ReportMovieDialog } from "../components/ReportMovieDialog";
 import { FilmAmbient } from "../components/FilmAmbient";
 import "../styles/watch-film-theme.css";
 import { getPlayableSourceIndexes, isPlayableEpisode } from "../utils/playableSources";
@@ -435,9 +436,6 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
           {!layered?.touch && <span className="min-w-0 truncate text-sm font-semibold sm:text-base">
             Xem phim {movie.name.replace(/\s+full\s*$/iu, "").trim()}
           </span>}
-          {!layered && currentEp?.linkM3u8 && <Link
-            to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
-            className="watch-action ml-auto gap-2 px-3">Xem chung</Link>}
         </header>}
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
@@ -486,21 +484,21 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                 <Button variant="default" data-film-action="primary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
                   <HeartIcon size={18} weight={favorite ? "fill" : "regular"} aria-hidden /> Yêu thích
                 </Button>
-                <Button data-film-action="secondary" className="gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
-                  <FlagIcon size={18} aria-hidden /> Báo lỗi
-                </Button>
-                {layered && currentEp?.linkM3u8 && (
+                <ReportMovieDialog movieName={movie.name} movieSlug={movie.slug}>
+                  <Button data-film-action="secondary" className="gap-2 px-3">
+                    <FlagIcon size={18} aria-hidden /> Báo lỗi
+                  </Button>
+                </ReportMovieDialog>
+                {currentEp?.linkM3u8 && (
                   <Link to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
                     data-film-action="secondary"
                     className="watch-button watch-button-label inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap">
                     <TicketIcon size={18} aria-hidden /> Xem chung
                   </Link>
                 )}
-                {layered && (
-                  <Button data-film-action="secondary" className="size-11" style={{ paddingInline: 0 }} aria-label="Chia sẻ" title="Chia sẻ" onClick={() => void shareMovie()}>
-                    <ShareIcon size={18} aria-hidden />
-                  </Button>
-                )}
+                <Button data-film-action="secondary" className="size-11" style={{ paddingInline: 0 }} aria-label="Chia sẻ" title="Chia sẻ" onClick={() => void shareMovie()}>
+                  <ShareIcon size={18} aria-hidden />
+                </Button>
               </div>
             </section>
           </div>

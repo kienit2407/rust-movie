@@ -27,10 +27,9 @@ export const FEEDBACK_EMAIL = "trungkien24072005@gmail.com";
 export const FEEDBACK_MAILTO =
   "mailto:trungkien24072005@gmail.com?subject=Rust%20Movie%20-%20%C4%90%C3%B3ng%20g%C3%B3p%20%C3%BD%20ki%E1%BA%BFn";
 
-export function buildFeedbackGmailUrl(context?: {
-  movieName?: string;
-  movieSlug?: string;
-}): string {
+type FeedbackContext = { movieName?: string; movieSlug?: string };
+
+function feedbackDraft(context?: FeedbackContext) {
   const subject = context?.movieName
     ? `Rust Movie - Báo lỗi / Góp ý: ${context.movieName}`
     : "Rust Movie - Đóng góp ý kiến";
@@ -42,12 +41,22 @@ export function buildFeedbackGmailUrl(context?: {
         "",
       ].filter(Boolean)
     : ["Nội dung góp ý / báo lỗi cho Rust Movie:", ""];
+  return { subject, body: bodyLines.join("\n") };
+}
+
+export function buildFeedbackMailto(context: FeedbackContext): string {
+  const { subject, body } = feedbackDraft(context);
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export function buildFeedbackGmailUrl(context?: FeedbackContext): string {
+  const { subject, body } = feedbackDraft(context);
   const params = new URLSearchParams({
     view: "cm",
     fs: "1",
     to: FEEDBACK_EMAIL,
     su: subject,
-    body: bodyLines.join("\n"),
+    body,
   });
   return `https://mail.google.com/mail/?${params.toString()}`;
 }
