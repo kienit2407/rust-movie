@@ -1,18 +1,18 @@
-[data-windows-desktop] { --rust-window-bar: 32px; }
+[data-windows-desktop] { --desktop-titlebar-height: 32px; }
 .windows-titlebar {
   position: relative;
   z-index: 65;
   display: flex;
-  flex: 0 0 var(--rust-window-bar);
+  flex: 0 0 var(--desktop-titlebar-height);
   align-items: center;
   justify-content: space-between;
-  padding-inline-start: 12px;
   color: #adaab0;
   background: #100f13;
   font-size: 11px;
   user-select: none;
 }
-.windows-titlebar > span { pointer-events: none; }
+.windows-titlebar-drag { display: flex; flex: 1; height: 100%; align-items: center; padding-inline-start: 12px; }
+.windows-titlebar-drag > span, .windows-caption-buttons svg { pointer-events: none; }
 .windows-caption-buttons {
   align-self: start;
   display: flex;
@@ -34,6 +34,16 @@
 .windows-caption-buttons button[data-window-control="close"]:hover { background: #e81123; }
 .windows-caption-buttons button[data-window-control="close"]:active { background: #b80f1d; }
 .windows-caption-buttons button:focus-visible { outline: 2px solid #f4eff8; outline-offset: -2px; }
-[data-windows-desktop] .rust-app-header { top: var(--rust-window-bar); }
-[data-windows-desktop] .party-room { height: calc(100dvh - var(--rust-window-bar)); }
-[data-windows-desktop] [data-watch-layer="full"] { top: var(--rust-window-bar); }
+.windows-caption-buttons[data-caption-inline] {
+  flex: none;
+  align-self: center;
+  margin-inline-start: 5px;
+  padding: 0 0 0 6px;
+  border-inline-start: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0;
+  background: transparent;
+}
+.windows-caption-buttons[data-caption-inline] button { height: 32px; }
+[data-windows-desktop]:not([data-desktop-chrome-overlay]) .rust-app-header,
+[data-windows-desktop] [data-watch-layer="full"] { top: var(--desktop-titlebar-height); }
+[data-windows-desktop] .party-room { height: calc(100dvh - var(--desktop-titlebar-height)); }

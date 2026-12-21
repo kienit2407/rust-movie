@@ -107,7 +107,7 @@ export function PartyScreen({ reading, source, poster, now, sourceStatus, muted,
 
   return <div className="party-screen" aria-busy={loadingVideo || loadingSource || undefined}>
     {wantsMedia ? <>
-      <video ref={video} playsInline muted={muted} preload="auto" poster={validPartyMedia(poster) ? poster : undefined}
+      <video ref={video} playsInline disablePictureInPicture muted={muted} preload="auto" poster={validPartyMedia(poster) ? poster : undefined}
         aria-label={`Màn chiếu: ${room.movieTitle}`}
         onLoadStart={() => setReadySource(undefined)}
         onCanPlay={() => setReadySource(source)}

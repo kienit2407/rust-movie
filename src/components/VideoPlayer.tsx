@@ -10,7 +10,7 @@ import {
   SlidersHorizontalIcon as Settings2, TimerIcon as Timer, XIcon as X,
   ArrowCounterClockwiseIcon as RotateCcw, SunIcon as Sun, ListChecksIcon as ListEnd,
   ArrowsOutIcon as Maximize, ArrowsInIcon as Minimize, PauseIcon as Pause,
-  PictureInPictureIcon as PictureInPicture2, PlayIcon as Play,
+  MiniPlayerIcon, PlayIcon as Play,
   SpeakerHighIcon as Volume2, SpeakerSlashIcon as VolumeX,
 } from "./Icon";
 import { Button } from "./reui/watch-primitives";
@@ -92,7 +92,6 @@ const shortcutsFor = (seekSeconds: number): { keys: string; desc: string }[] => 
   { keys: "↑ ↓", desc: "Âm lượng" },
   { keys: "M", desc: "Tắt / Bật tiếng" },
   { keys: "F", desc: "Toàn màn hình" },
-  { keys: "P", desc: "Picture-in-Picture" },
   { keys: "T", desc: "Tắt đèn (Lights Off)" },
   { keys: "N", desc: "Tập tiếp theo" },
   { keys: "0–9", desc: "Nhảy tới 0–90%" },
@@ -622,15 +621,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     }
   };
 
-  const togglePip = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture();
-      else await video.requestPictureInPicture();
-    } catch { /* unsupported */ }
-  }, []);
-
   useEffect(() => {
     const doc = document as Document & { webkitFullscreenElement?: Element | null };
     const video = videoRef.current;
@@ -703,7 +693,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         case "arrowdown": e.preventDefault(); changeVolume(-0.05); break;
         case "m": toggleMute(); break;
         case "f": void toggleFullscreen(); break;
-        case "p": void togglePip(); break;
         case "t": setLightsOff((v) => !v); break;
         case "n": if (hasNextEpisode) onNextEpisode(); break;
         case "?": setShowKeys((v) => !v); break;
@@ -732,7 +721,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, seekSeconds, changeVolume, toggleMute, toggleFullscreen, togglePip, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
+  }, [togglePlay, seekBy, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
 
   const applyLevel = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
@@ -1064,7 +1053,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         }
       >
         <video
-          ref={videoRef} poster={posterUrl} playsInline
+          ref={videoRef} poster={posterUrl} playsInline disablePictureInPicture
           onError={() => { setFatalError(true); setLoading(false); }}
           onPlay={() => {
             if (endedRef.current) {
@@ -1324,10 +1313,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     className={`watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden ${lightsOff ? "text-[#e85d3a]" : ""}`}>
                     {lightsOff ? <Sun /> : <MoonStar />}
                   </Button>
-                  {!watchLayer && document.pictureInPictureEnabled && <Button size="icon" data-ctrl onClick={() => void togglePip()} aria-label="Hình trong hình" className="watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden"><PictureInPicture2 /></Button>}
                   {watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" className="watch-control"
                     onClick={() => { void changeMobileView("inline"); watchLayer.minimize(); }}>
-                    <PictureInPicture2 />
+                    <MiniPlayerIcon />
                   </Button>}
                   {watchLayer?.touch ? (
                     <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát màn hình ngang" : "Xoay màn hình ngang"}

@@ -524,7 +524,7 @@ export default function MovieDetailPage() {
                 <iframe
                   src={`https://www.youtube-nocookie.com/embed/${ytId}`}
                   title={`Trailer ${movie.name}`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture 'none'"
                   allowFullScreen
                   className="h-full w-full"
                 />

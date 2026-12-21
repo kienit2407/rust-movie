@@ -1,0 +1,33 @@
+.overlay-scrollbar { display: none; }
+
+@media (pointer: fine) and (forced-colors: none) {
+  [data-overlay-scroll] { scrollbar-width: none; }
+  [data-overlay-scroll]::-webkit-scrollbar { display: none; }
+  .overlay-scrollbar {
+    position: absolute;
+    display: block;
+    z-index: 50;
+    inset: var(--desktop-titlebar-height, 0px) 0 0 auto;
+    width: 10px;
+    visibility: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+  .overlay-scrollbar[data-scroll-layer] { z-index: 61; }
+  .overlay-scrollbar[data-scrollable] { visibility: visible; }
+  .overlay-scrollbar > span {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    width: 5px;
+    height: var(--thumb-height, 0px);
+    transform: translateY(var(--thumb-y, 0px));
+    border-radius: 999px;
+    background: rgb(235 235 242 / .34);
+  }
+  .overlay-scrollbar:is(:hover, :focus-visible, [data-dragging]) > span {
+    width: 7px;
+    background: rgb(235 235 242 / .62);
+  }
+  .overlay-scrollbar:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+}

@@ -75,7 +75,6 @@ The [project site](https://kienit2407.github.io/rust-movie/#download) shows the 
 | `↑` / `↓` | Volume up / down |
 | `M` | Mute |
 | `F` | Fullscreen |
-| `P` | Picture-in-Picture |
 | `T` | Lights-off (theater dim) |
 | `N` | Next episode |
 | `0`–`9` | Jump to 0–90 % of duration |

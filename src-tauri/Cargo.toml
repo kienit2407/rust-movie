@@ -1,6 +1,6 @@
 [package]
 name = "rust-movie"
-version = "1.0.13"
+version = "1.0.14"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Rust Movie — Open-source cross-platform movie streaming desktop client built with Rust & Tauri"

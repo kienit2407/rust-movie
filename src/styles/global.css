@@ -29,22 +29,29 @@ html.mac-webview-history #root {
   overscroll-behavior-x: contain;
 }
 
-/* Native macOS buttons float over glass; interactive content starts below it. */
-[data-mac-desktop] { --mac-titlebar-height: 32px; }
+/* Only the artwork extends under native macOS controls. */
+[data-mac-desktop] { --desktop-titlebar-height: 32px; }
 .mac-titlebar-glass {
   position: relative;
   z-index: 65;
-  flex: 0 0 var(--mac-titlebar-height);
+  flex: 0 0 var(--desktop-titlebar-height);
 }
-[data-mac-desktop] .rust-app-header { top: var(--mac-titlebar-height); }
-[data-mac-desktop] [data-app-header-backdrop] {
-  /* A shared surface eliminates the seam between native controls and navigation. */
-  top: calc(-1 * var(--mac-titlebar-height));
+[data-desktop-chrome-overlay] .mac-titlebar-glass {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 88px;
+  height: var(--desktop-titlebar-height);
 }
-[data-mac-desktop] [data-app-header-backdrop="top"] {
-  background: linear-gradient(to bottom, rgb(10 10 12 / .91) 0 34%, rgb(10 10 12 / .76) 70%, transparent);
+[data-mac-desktop][data-desktop-chrome-overlay] [data-header-row] {
+  padding-left: max(32px, calc(88px - max(0px, (100vw - 1680px) / 2)));
 }
-[data-mac-desktop] [data-app-header-backdrop],
+[data-mac-desktop]:not([data-desktop-chrome-overlay]) .rust-app-header { top: var(--desktop-titlebar-height); }
+[data-desktop-chrome-overlay] [data-app-header-backdrop="top"] {
+  background: linear-gradient(to bottom, rgb(10 10 12 / .65), rgb(10 10 12 / .28) 58%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-desktop-chrome-overlay] [data-app-header-backdrop="scrolled"],
 .mac-titlebar-glass[data-mac-titlebar-solo] {
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
@@ -53,9 +60,21 @@ html.mac-webview-history #root {
   /* Watch has no navigation backdrop; keep the same black tint on its drag area. */
   background: rgb(10 10 12 / .88);
 }
-[data-mac-desktop] .christmas-lights[data-christmas-lights="header"] { top: calc(var(--mac-titlebar-height) + 61px); }
-[data-mac-desktop] .party-room { height: calc(100dvh - var(--mac-titlebar-height)); }
-[data-mac-desktop] [data-watch-layer="full"] { top: var(--mac-titlebar-height); }
+/* The movie backdrop can paint behind the drag strip; its buttons and header stay separate. */
+[data-watch-chrome-overlay] :is(.windows-titlebar, .mac-titlebar-glass) {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--desktop-titlebar-height);
+  background: rgb(10 10 12 / .19);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+[data-watch-chrome-overlay][data-window-scrolled] :is(.windows-titlebar, .mac-titlebar-glass) {
+  background: rgb(10 10 12 / .68);
+}
+[data-watch-chrome-overlay] .watch-film-content { padding-top: var(--desktop-titlebar-height); }
+[data-mac-desktop] .party-room { height: calc(100dvh - var(--desktop-titlebar-height)); }
+[data-mac-desktop] [data-watch-layer="full"] { top: var(--desktop-titlebar-height); }
 
 /* Only #app-scroll-container scrolls; every other surface is chrome. */
 
@@ -523,4 +542,16 @@ button:active,
     padding-inline-start: max(1rem, env(safe-area-inset-left));
     padding-inline-end: max(1rem, env(safe-area-inset-right));
   }
+}
+
+/* Leave room for localized navigation and the update action. */
+.rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-primary] { gap: 8px; }
+.rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-nav] { gap: 0; }
+.rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-nav] > a { padding-inline: 8px; }
+
+@media (max-width: 1520px) {
+  .rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-nav] { display: none; }
+  .rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-compact-party] { display: grid; }
+  .rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-menu-toggle] { display: flex; }
+  .rust-app-header:is([data-inline-window-controls], :has(.desktop-update-chip)) [data-header-compact-panel] { display: block; }
 }

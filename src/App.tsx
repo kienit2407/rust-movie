@@ -26,6 +26,7 @@ import { createHistoryGesture, ownsWheel } from "./utils/historyGesture";
 import { AppHeader, MobileBottomNav } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
 import WindowsTitleBar from "./components/WindowsTitleBar";
+import { OverlayScrollbar } from "./components/OverlayScrollbar";
 import CommandPalette from "./components/CommandPalette";
 import AuthModal from "./components/AuthModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -62,6 +63,7 @@ function AppShell() {
   const isMacWebView = isTauriRuntime() && (platform.os === "macos" ||
     (platform.os === "unknown" && /^Mac/i.test(navigator.platform)));
   const scrollRef = useRef<HTMLElement | null>(null);
+  const watchScrollRef = useRef<HTMLElement | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const christmas = useChristmasTheme();
@@ -88,13 +90,17 @@ function AppShell() {
   useEffect(() => {
     if (isWatchPage) setMiniLocation(null);
   }, [isWatchPage, location.key]);
-  const layeredWatch = isWatchPage && (mobile || !isTauriRuntime());
+  const layeredWatch = isWatchPage && !isTauriRuntime();
   const background = layeredWatch ? lastBackground.current?.location ?? ROOT_LOCATION : location;
   const watchLocation = layeredWatch ? location : isWatchPage ? null : miniLocation;
   const mini = Boolean(watchLocation && !layeredWatch);
   const partyLobby = /^\/xem-chung\/?$/.test(background.pathname);
   const partyRoute = /^\/xem-chung(?:\/|$)/.test(background.pathname);
   const theater = (isWatchPage && !layeredWatch) || (partyRoute && !partyLobby);
+
+  // Watch keeps separate native chrome even when its player owns the body.
+  const watchChromeOverlay = isWatchPage && !layeredWatch && (isMacWebView || windowsDesktop);
+  const desktopChromeOverlay = !theater && !layeredWatch && (isMacWebView || windowsDesktop);
 
   const updateMiniSearch = useCallback((search: string) => {
     setMiniLocation((current) => current ? { ...current, search } : current);
@@ -206,14 +212,23 @@ function AppShell() {
 
   return (
     <div data-mac-desktop={isMacWebView || undefined} data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
+      data-desktop-chrome-overlay={desktopChromeOverlay || undefined}
+      data-watch-chrome-overlay={watchChromeOverlay || undefined}
+      data-window-scrolled={scrolled || undefined}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
-      {windowsDesktop && <WindowsTitleBar />}
+      {windowsDesktop && !desktopChromeOverlay && <WindowsTitleBar />}
       {isMacWebView && <div className="mac-titlebar-glass" data-mac-titlebar-solo={theater || undefined} data-tauri-drag-region aria-hidden="true" />}
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
-      {!theater && <div className="contents" inert={layeredWatch}><AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} /></div>}
+      {!theater && <div className="contents" inert={layeredWatch}>
+        <AppHeader
+          scrolled={scrolled}
+          windowControls={windowsDesktop && desktopChromeOverlay ? <WindowsTitleBar inline /> : undefined}
+          desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />}
+        />
+      </div>}
 
       <main
-        id="app-scroll-container"
+        id="app-scroll-container" data-overlay-scroll
         inert={layeredWatch} data-watch-covered={layeredWatch || undefined}
         ref={scrollRef}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 24)}
@@ -251,8 +266,9 @@ function AppShell() {
           <AppFooter christmas={christmas} />
         </div>}
       </main>
+      {!layeredWatch && <OverlayScrollbar scrollRef={scrollRef} />}
 
-      {watchLocation && <section data-watch-layer={mini ? "mini" : "full"} aria-label="Trình xem phim">
+      {watchLocation && <section ref={watchScrollRef} id="watch-scroll-container" data-overlay-scroll={!mini || undefined} data-watch-layer={mini ? "mini" : "full"} aria-label="Trình xem phim">
         <ErrorBoundary region="watch">
           <Routes location={watchLocation}>
             <Route path="/xem-phim/:slug" element={<WatchPage layered={{
@@ -266,6 +282,7 @@ function AppShell() {
           </Routes>
         </ErrorBoundary>
       </section>}
+      {layeredWatch && <OverlayScrollbar scrollRef={watchScrollRef} layer />}
 
       {christmas && <>
         <ChristmasAtmosphere theater={theater} />

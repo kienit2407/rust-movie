@@ -37,9 +37,10 @@ type DropdownKey = "genres" | "countries" | null;
 export interface AppHeaderProps {
   scrolled: boolean;
   desktopUpdateAction?: ReactNode;
+  windowControls?: ReactNode;
 }
 
-export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
+export function AppHeader({ scrolled, desktopUpdateAction, windowControls }: AppHeaderProps) {
   const reducedMotion = useReducedMotion();
   const menuTransition = { duration: reducedMotion ? 0 : 0.28, ease: [0.17, 0.8, 0.17, 1] as [number, number, number, number] };
   const taxonomyInitial = reducedMotion ? false : { opacity: 0, y: -17, scale: 0.965 };
@@ -125,6 +126,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
   return (
     <header
       data-tauri-drag-region={dragRegion}
+      data-inline-window-controls={Boolean(windowControls) || undefined}
       className="rust-app-header fixed inset-x-0 top-0 z-40 h-16 select-none"
     >
       {/* Backdrop layer: transparent gradient at top of page, solid blurred
@@ -140,10 +142,12 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
       />
       <div
         data-tauri-drag-region={dragRegion}
+        data-header-row
         className="relative z-10 mx-auto flex h-full max-w-[1680px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-8"
       >
         {/* Left: Brand + primary navigation */}
-        <div data-tauri-drag-region={dragRegion} className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
+        <div data-tauri-drag-region={dragRegion} data-header-primary
+          className="flex min-w-0 items-center gap-2 lg:gap-4 2xl:gap-5">
           <Link
             to="/"
             className="flex min-w-0 items-center gap-2 rounded-xl py-1 pr-1 transition-opacity hover:opacity-90 sm:shrink-0 sm:gap-2.5"
@@ -183,6 +187,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
           </div>
 
           <nav
+            data-header-nav
             aria-label="Điều hướng chính"
             className="hidden items-center gap-1 xl:flex"
           >
@@ -451,6 +456,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
           <button
             type="button"
             ref={mobileMenuButtonRef}
+            data-header-menu-toggle
             aria-controls="app-mobile-menu"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
@@ -459,7 +465,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
           >
             {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
-
+          {windowControls}
         </div>
       </div>
 
@@ -471,6 +477,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
             animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
             exit={{ opacity: 0, x: reducedMotion ? 0 : 16, y: reducedMotion ? 0 : -10, transition: { duration: reducedMotion ? 0 : 0.2 } }}
             transition={menuTransition}
+            data-header-compact-panel
             data-overlay-motion="navigation"
             id="app-mobile-menu"
             className="liquid-glass mx-3 mt-2 max-h-[calc(100vh-84px)] overflow-y-auto rounded-3xl p-4 xl:hidden"

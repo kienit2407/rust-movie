@@ -69,7 +69,7 @@
 .desktop-update-dialog footer button { padding-inline: 12px; }
 .desktop-update-dialog footer [data-variant="default"] { background: #f4d89e; color: #211810; }
 @keyframes desktop-update-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 7px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@media (max-width: 1150px) {
+@media (max-width: 1150px), (1520px < width < 1700px) {
   .desktop-update-chip { width: 38px; padding: 0; }
   .desktop-update-chip-label, .desktop-update-chip-arrow { display: none; }
 }

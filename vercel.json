@@ -1,6 +1,10 @@
 {
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [{ "key": "Permissions-Policy", "value": "picture-in-picture=()" }]
+    },
+    {
       "source": "/version.json",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" },
