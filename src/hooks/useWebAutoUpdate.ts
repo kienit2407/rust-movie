@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { isTauriRuntime } from "../services/tauriApi";
-import { differentWebBuild, isHomeHash, parseReloadAttempt } from "../utils/webAutoUpdate";
+import { differentWebBuild, isHomeHash, nextReloadMode, parseReloadAttempt } from "../utils/webAutoUpdate";
 
 declare const __RUST_MOVIE_BUILD__: { id: string } | null;
 const CHECK_EVERY_MS = 120_000;
 const MIN_CHECK_GAP_MS = 5_000;
 const IDLE_MS = 1_600;
 const RELOAD_KEY = "rustmovie:web-reload:v1";
+const UPDATE_QUERY = "__rm_update";
 const EDITING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
 export function useWebAutoUpdate(canReload: boolean) {
@@ -33,6 +34,18 @@ export function useWebAutoUpdate(canReload: boolean) {
       try { return sessionStorage.getItem(RELOAD_KEY); } catch { return null; }
     };
 
+    const previous = parseReloadAttempt(readAttempt());
+    try {
+      const url = new URL(window.location.href);
+      if (previous?.fresh && url.searchParams.get(UPDATE_QUERY) === previous.to) {
+        url.searchParams.delete(UPDATE_QUERY);
+        window.history.replaceState(window.history.state, "", url);
+      }
+      if (previous && previous.from !== current) sessionStorage.removeItem(RELOAD_KEY);
+    } catch {
+      // Updates still work if clearing the old attempt fails.
+    }
+
     const apply = () => {
       window.clearTimeout(idleTimer);
       if (!pending || applying || !allowed.current || !isHomeHash(window.location.hash) ||
@@ -46,14 +59,21 @@ export function useWebAutoUpdate(canReload: boolean) {
         return;
       }
 
-      const attempt = parseReloadAttempt(readAttempt());
-      // A stale document could still be returned by a proxy. Do not reload it in a loop.
-      if (attempt?.from === current && attempt.to === pending) return;
+      const mode = nextReloadMode(parseReloadAttempt(readAttempt()), current, pending);
+      if (!mode) return;
 
       applying = true;
       try {
-        sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ from: current, to: pending }));
-        window.location.reload();
+        const fresh = mode === "fresh";
+        sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ from: current, to: pending, fresh: fresh || undefined }));
+        if (fresh) {
+          // The ordinary reload still served the old page. Try a fresh URL once.
+          const url = new URL(window.location.href);
+          url.searchParams.set(UPDATE_QUERY, pending);
+          window.location.replace(url);
+        } else {
+          window.location.reload();
+        }
       } catch {
         // Without tab storage we cannot guarantee a single attempt. Leave the tab alone.
         applying = false;

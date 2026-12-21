@@ -11,13 +11,21 @@ export function differentWebBuild(current: string, manifest: unknown): string | 
   return typeof id === "string" && BUILD_ID.test(id) && id !== current ? id : null;
 }
 
-export function parseReloadAttempt(value: string | null): { from: string; to: string } | null {
+type ReloadAttempt = { from: string; to: string; fresh?: true };
+
+export function parseReloadAttempt(value: string | null): ReloadAttempt | null {
   if (value === null) return null;
   try {
     const entry = JSON.parse(value);
     return entry && typeof entry.from === "string" && typeof entry.to === "string" &&
-      BUILD_ID.test(entry.from) && BUILD_ID.test(entry.to) ? entry : null;
+      BUILD_ID.test(entry.from) && BUILD_ID.test(entry.to) &&
+      (entry.fresh === undefined || entry.fresh === true) ? entry : null;
   } catch {
     return null;
   }
+}
+
+export function nextReloadMode(attempt: ReloadAttempt | null, current: string, target: string) {
+  if (attempt?.from !== current || attempt.to !== target) return "reload";
+  return attempt.fresh ? null : "fresh";
 }

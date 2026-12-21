@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { differentWebBuild, isHomeHash, parseReloadAttempt } from "./webAutoUpdate";
+import { differentWebBuild, isHomeHash, nextReloadMode, parseReloadAttempt } from "./webAutoUpdate";
 const old = "dpl_testBuild111";
 const next = "dpl_testBuild222";
 
@@ -23,10 +23,18 @@ describe("web auto-update", () => {
     }
   });
 
-  it("validates the one-attempt guard for a stale deployment", () => {
+  it("accepts previous markers and rejects malformed attempts", () => {
     expect(parseReloadAttempt(JSON.stringify({ from: old, to: next }))).toEqual({ from: old, to: next });
-    for (const value of [null, "{", '[]', '{"from":3}', '{"from":"x","to":"y"}']) {
+    for (const value of [null, "{", '[]', '{"from":3}', '{"from":"x","to":"y"}', JSON.stringify({ from: old, to: next, fresh: false })]) {
       expect(parseReloadAttempt(value)).toBeNull();
     }
+  });
+  it("retries a stale page once with a fresh URL, then stops for that build", () => {
+    const attempt = { from: old, to: next } as const;
+    const retried = { ...attempt, fresh: true } as const;
+    expect(nextReloadMode(null, old, next)).toBe("reload");
+    expect(nextReloadMode(attempt, old, next)).toBe("fresh");
+    expect(nextReloadMode(retried, old, next)).toBeNull();
+    expect(nextReloadMode(retried, next, old)).toBe("reload");
   });
 });
