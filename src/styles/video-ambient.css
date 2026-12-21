@@ -1,0 +1,23 @@
+.video-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--bg-base, #0a0a0c);
+}
+/* Never paint the poster and the projection together during the handoff. */
+.watch-page:has(> .video-ambient[data-video-ambient-ready]) > .film-ambient { display: none; }
+.video-ambient[data-video-ambient-ready] { visibility: visible; }
+
+.video-ambient > canvas {
+  position: absolute;
+  left: calc(var(--video-frame-x) - var(--video-frame-w) * var(--video-field-x));
+  top: calc(var(--video-frame-y) - var(--video-frame-h) * var(--video-field-y));
+  width: calc(var(--video-frame-w) * (1 + 2 * var(--video-field-x)));
+  height: calc(var(--video-frame-h) * (1 + 2 * var(--video-field-y)));
+  max-width: none;
+  opacity: var(--video-light-power);
+  filter: blur(var(--video-light-blur));
+}

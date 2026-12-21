@@ -584,40 +584,17 @@ export async function deleteComment(commentId: string): Promise<boolean> {
   return !error;
 }
 
-/** Returns `true` when the reaction was added, `false` when removed. */
-export async function toggleCommentReaction(
-  commentId: string,
-  userId: string,
-  reaction = 1,
-): Promise<boolean> {
-  if (!supabase) return false;
-  const { data: existing, error: selectError } = await supabase
-    .from("comment_reactions")
-    .select("comment_id")
-    .eq("comment_id", commentId)
-    .eq("user_id", userId)
-    .eq("reaction", reaction)
-    .maybeSingle();
-  if (selectError) {
-    throw new Error("Không đọc được lượt thích.");
-  }
-  if (existing) {
-    const { error } = await supabase
-      .from("comment_reactions")
-      .delete()
-      .eq("comment_id", commentId)
-      .eq("user_id", userId)
-      .eq("reaction", reaction);
+export async function setCommentLiked(commentId: string, userId: string, liked: boolean): Promise<void> {
+  if (!supabase) throw new Error("Bình luận chưa được kết nối.");
+  if (liked) {
+    const { error } = await supabase.from("comment_reactions").insert({ comment_id: commentId, user_id: userId, reaction: 1 });
+    // Another tab may already have sent the same like.
+    if (error && error.code !== "23505") throw new Error("Không lưu được lượt thích bình luận.");
+  } else {
+    const { error } = await supabase.from("comment_reactions").delete()
+      .eq("comment_id", commentId).eq("user_id", userId).eq("reaction", 1);
     if (error) throw new Error("Không bỏ thích được bình luận.");
-    return false;
   }
-  const { error } = await supabase.from("comment_reactions").insert({
-    comment_id: commentId,
-    user_id: userId,
-    reaction,
-  });
-  if (error) throw new Error("Không thích được bình luận.");
-  return true;
 }
 
 export async function reportComment(

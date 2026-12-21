@@ -163,3 +163,6 @@ export function normalizeEpisodeLabel(name: string): string {
   if (!m) return trimmed;
   return `Tập ${m[1].padStart(2, "0")}`;
 }
+
+export const ratingLabel = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 10 ? value.toFixed(1) : null;

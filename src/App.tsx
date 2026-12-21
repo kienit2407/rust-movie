@@ -8,6 +8,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useMatch,
   useNavigate,
   type Location,
 } from "react-router-dom";
@@ -75,6 +76,7 @@ function AppShell() {
   }, [christmas]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
+  const watchSlug = useMatch("/xem-phim/:slug")?.params.slug;
   const [mobile, setMobile] = useState(() => matchMedia(MOBILE_WATCH).matches);
   const [miniLocation, setMiniLocation] = useState<Location | null>(null);
   const lastBackground = useRef<{ location: Location; index: number } | null>(null);
@@ -197,8 +199,13 @@ function AppShell() {
           ownsWheel(event.target, scrollRef.current),
       });
       if (direction === null) return;
-      // Don't go back beyond this HashRouter's history.
-      if (direction === -1 && !(window.history.state?.idx > 0)) return;
+      if (direction === -1 && !(window.history.state?.idx > 0)) {
+        // A direct Watch link has no earlier entry; use the same Detail fallback as the back button.
+        if (!watchSlug) return;
+        if (event.cancelable) event.preventDefault();
+        navigate(`/phim/${encodeURIComponent(watchSlug)}`, { replace: true });
+        return;
+      }
       if (event.cancelable) event.preventDefault();
       navigate(direction);
     }
@@ -208,7 +215,7 @@ function AppShell() {
       document.documentElement.classList.remove("mac-webview-history");
       window.removeEventListener("wheel", onWheel);
     };
-  }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
+  }, [isMacWebView, navigate, watchSlug, authModalOpen, commandPaletteOpen]);
 
   return (
     <div data-mac-desktop={isMacWebView || undefined} data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}

@@ -50,7 +50,7 @@ export function createHistoryGesture() {
   };
 }
 
-const OWN_WHEEL = "[data-history-gesture-ignore], [data-ep-strip], .rail-scroll, .hide-scrollbar, .watch-film-popover, iframe, [role=dialog], [role=listbox], [role=menu], input, textarea, select, button, [role=slider], [contenteditable]:not([contenteditable=false])";
+const OWN_WHEEL = "[data-history-gesture-ignore], [data-ep-strip], .rail-scroll, .hide-scrollbar, .watch-film-popover, [data-player-settings], iframe, [role=dialog], [role=listbox], [role=menu], input, textarea, select, button:not([data-player-transport] button), [role=slider], [contenteditable]:not([contenteditable=false])";
 
 export function ownsWheel(target: EventTarget | null, main: HTMLElement | null) {
   if (!(target instanceof Element)) return false;

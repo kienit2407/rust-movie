@@ -2999,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "rust-movie"
-version = "1.0.14"
+version = "1.0.15"
 dependencies = [
  "chrono",
  "reqwest 0.12.28",

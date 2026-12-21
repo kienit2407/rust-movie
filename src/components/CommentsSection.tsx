@@ -7,7 +7,7 @@ import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import {
   deleteComment, fetchCommentPage, isSupabaseConfigured, postComment, reportComment,
-  subscribeMovieComments, toggleCommentReaction, type CommentPage, type ThreadComment,
+  subscribeMovieComments, setCommentLiked, type CommentPage, type ThreadComment,
 } from "../services/supabaseService";
 import { flattenCommentThread, type ThreadRow } from "../utils/commentThreads";
 import { getTrustedCommentGifUrl } from "../utils/commentGif";
@@ -24,6 +24,11 @@ type ThreadState = { opened: boolean; page?: CommentPage; target?: Target };
 
 const authorName = (comment: ThreadComment) => comment.author?.displayName?.trim() || comment.author?.username?.trim() || "Khách";
 const asTarget = (comment: ThreadComment) => ({ userId: comment.userId, commentId: comment.id, name: authorName(comment) });
+
+function withCommentLike(comment: ThreadComment, liked: boolean): ThreadComment {
+  if (liked === Boolean(comment.viewerLiked)) return comment;
+  return { ...comment, viewerLiked: liked, likeCount: Math.max(0, comment.likeCount + (liked ? 1 : -1)) };
+}
 
 function mergeComments(before: ThreadComment[], incoming: ThreadComment[], ascending: boolean) {
   const byId = new Map(before.map((comment) => [comment.id, comment]));
@@ -209,8 +214,8 @@ function Composer({ name, avatar, target, onCancel, onSubmit, label }: {
   </>;
 }
 
-function CommentEntry({ comment, missing = false, own, react, reply, remove, report }: {
-  comment: ThreadComment; missing?: boolean; own: boolean; react: () => void; reply: () => void;
+function CommentEntry({ comment, missing = false, own, savingLike, react, reply, remove, report }: {
+  comment: ThreadComment; missing?: boolean; own: boolean; savingLike: boolean; react: () => void; reply: () => void;
   remove: () => void; report: () => void;
 }) {
   const name = authorName(comment);
@@ -231,7 +236,7 @@ function CommentEntry({ comment, missing = false, own, react, reply, remove, rep
       {gifUrl && <CommentGif key={gifUrl} url={gifUrl} />}
       <div className="film-discussion-actions">
         <button type="button" className="film-discussion-action" aria-label={comment.viewerLiked ? "Bỏ thích bình luận" : "Thích bình luận"}
-          aria-pressed={!!comment.viewerLiked} onClick={react}>
+          aria-pressed={!!comment.viewerLiked} aria-busy={savingLike || undefined} onClick={react}>
           <ThumbsUpIcon size={17} weight={comment.viewerLiked ? "fill" : "regular"} aria-hidden />
           {comment.likeCount > 0 && <span>{comment.likeCount}</span>}
         </button>
@@ -253,6 +258,9 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const inFlight = useRef(new Set<string>());
   const reactions = useRef(new Set<string>());
+  const [pendingLikes, setPendingLikes] = useState<Record<string, boolean>>({});
+  const reactionRevision = useRef(0);
+  const confirmedLikes = useRef(new Map<string, { liked: boolean; revision: number }>());
   const rootId = useId();
   const name = profile?.displayName || user?.displayName || "Bạn";
   const avatar = profile?.avatarUrl || user?.avatarUrl;
@@ -260,9 +268,15 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
   const load = useCallback(async (id: string, cursor?: ThreadComment, background = false) => {
     if (inFlight.current.has(id)) return;
     inFlight.current.add(id);
+    const started = reactionRevision.current;
     if (!background) { setPending((prev) => ({ ...prev, [id]: true })); setErrors((prev) => ({ ...prev, [id]: false })); }
     try {
-      const next = await fetchCommentPage(movieSlug, { rootId: id || undefined, cursor, viewerId: user?.id });
+      const page = await fetchCommentPage(movieSlug, { rootId: id || undefined, cursor, viewerId: user?.id });
+      // A refresh already in flight when a like was saved can still return old counts.
+      const next = { ...page, items: page.items.map((row) => {
+        const saved = confirmedLikes.current.get(row.id);
+        return saved && saved.revision > started ? withCommentLike(row, saved.liked) : row;
+      }) };
       if (!id) {
         setRoots((prev) => prev && (cursor || background)
           ? { items: mergeComments(prev.items, next.items, false), hasMore: background ? prev.hasMore : next.hasMore, cursor: background ? prev.cursor : next.cursor }
@@ -334,11 +348,12 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     if (kind === "like" && reactions.current.has(comment.id)) return;
     try {
       if (kind === "like") {
+        const liked = !comment.viewerLiked;
         reactions.current.add(comment.id);
-        const liked = await toggleCommentReaction(comment.id, user.id);
-        updateRows((rows) => rows.map((row) => row.id === comment.id ? {
-          ...row, viewerLiked: liked, likeCount: Math.max(0, row.likeCount + (liked === row.viewerLiked ? 0 : liked ? 1 : -1)),
-        } : row));
+        setPendingLikes((prev) => ({ ...prev, [comment.id]: liked }));
+        await setCommentLiked(comment.id, user.id, liked);
+        confirmedLikes.current.set(comment.id, { liked, revision: ++reactionRevision.current });
+        updateRows((rows) => rows.map((row) => row.id === comment.id ? withCommentLike(row, liked) : row));
       } else if (kind === "delete") {
         if (!await deleteComment(comment.id)) throw new Error("Không xoá được bình luận.");
         updateRows((rows) => rows.filter((row) => row.id !== comment.id));
@@ -351,8 +366,17 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
         showToast("Đã báo cáo bình luận.");
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Không thể thực hiện thao tác.");
-    } finally { if (kind === "like") reactions.current.delete(comment.id); }
+      showToast(error instanceof Error ? error.message : "Không thể thực hiện thao tác.", "error");
+    } finally {
+      if (kind === "like") {
+        reactions.current.delete(comment.id);
+        setPendingLikes((prev) => {
+          const next = { ...prev };
+          delete next[comment.id];
+          return next;
+        });
+      }
+    }
   };
   const publish = async (text: string, id?: string, target?: Target, gifUrl?: string) => {
     if (!user) throw new Error("Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.");
@@ -374,7 +398,8 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
   };
 
   const entry = (comment: ThreadComment, root: ThreadComment, missing = false) => <CommentEntry
-    comment={comment} missing={missing} own={user?.id === comment.userId}
+    comment={pendingLikes[comment.id] === undefined ? comment : withCommentLike(comment, pendingLikes[comment.id])}
+    missing={missing} own={user?.id === comment.userId} savingLike={pendingLikes[comment.id] !== undefined}
     react={() => void act("like", comment)} reply={() => reply(root, comment)}
     remove={() => void act("delete", comment)} report={() => void act("report", comment)} />;
 
@@ -441,5 +466,6 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
 }
 
 export default function CommentsSection({ movieSlug }: { movieSlug: string }) {
-  return <MovieThreads key={movieSlug} movieSlug={movieSlug} />;
+  const { user } = useApp();
+  return <MovieThreads key={`${movieSlug}:${user?.id ?? ""}`} movieSlug={movieSlug} />;
 }

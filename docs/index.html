@@ -529,7 +529,7 @@
       color: var(--ink-2);
     }
 
-    /* ── Interactive 4-Screen Tour ──────────────────────────── */
+    /* ── Interactive Screen Tour ──────────────────────────── */
     .tour-grid {
       display: grid;
       grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.35fr);
@@ -696,6 +696,8 @@
     .party-points strong { color: var(--ink); }
 
     .party-preview { margin: 0; min-width: 0; }
+    .ambient-phone { text-align: center; }
+    .ambient-phone img { width: min(100%, 230px); margin-inline: auto; }
 
     .party-preview img {
       display: block;
@@ -1184,14 +1186,14 @@
       </div>
     </section>
 
-    <!-- Interactive 4-Screen Tour -->
+    <!-- Interactive Screen Tour -->
     <section id="tour" class="section">
       <div class="container">
         <div class="section-head rise">
           <div class="eyebrow">// GIAO DIỆN THỰC TẾ</div>
           <h2 class="section-title">Chọn từng màn hình để xem cách ứng dụng vận hành.</h2>
           <p class="section-desc">
-            Ảnh chụp giao diện 1.0.14 trên Chrome. Màn hình xem dùng video mẫu, không phải nội dung của phim trong danh mục.
+            Ảnh giao diện chụp trên Chrome. Màn hình xem dùng video mẫu; phần bình luận dùng dữ liệu minh họa.
           </p>
         </div>
 
@@ -1228,6 +1230,14 @@
                 <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại, hoặc bấm nút mở rộng để trình phát xoay ngang ngay trong web.</p>
               </div>
             </button>
+
+            <button type="button" class="tour-item" role="tab" aria-selected="false" data-slide="4">
+              <span class="tour-num">05</span>
+              <div>
+                <h3>Bình luận ngay dưới phim</h3>
+                <p>Trên máy tính, phần bình luận rộng bằng video. Ảnh GIF nhỏ hơn; tên và thời gian nằm cùng hàng. Bấm thích hoặc bỏ thích, biểu tượng và số lượt đổi ngay; nếu không lưu được, chúng trở về như cũ.</p>
+              </div>
+            </button>
           </div>
 
           <div class="tour-viewer" aria-live="polite">
@@ -1235,6 +1245,7 @@
             <img class="tour-slide" src="./screenshots/watch.webp" alt="Trình phát HLS Rust Movie" loading="lazy" />
             <img class="tour-slide" src="./screenshots/detail.webp" alt="Trang chi tiết phim Rust Movie" loading="lazy" />
             <img class="tour-slide contain-mobile" src="./screenshots/mobile.webp" alt="Giao diện di động Rust Movie" loading="lazy" />
+            <img class="tour-slide" src="./screenshots/watch-comments.webp" alt="Bình luận bên dưới trình xem phim, ảnh GIF nhỏ và nút Thích đang bật" loading="lazy" />
             <span class="tour-caption" id="tourCaption">Trang chủ máy tính (1440 x 900)</span>
           </div>
         </div>
@@ -1267,7 +1278,46 @@
         <div class="section-head rise">
           <div class="eyebrow">// TRÌNH PHÁT TRÊN WEB</div>
           <h2 id="player-title" class="section-title">Thu nhỏ phim, vẫn xem tiếp.</h2>
-          <p class="section-desc">Mini player giữ phim chạy ngay trong trang web khi bạn chuyển sang mục khác. Kéo khung sang trái hoặc phải rồi chạm để trở lại trình phát lớn. Tính năng này chỉ có trên web máy tính và điện thoại, không mở cửa sổ PiP riêng.</p>
+          <p class="section-desc">Mini player giữ phim chạy ngay trong trang web khi bạn chuyển sang mục khác. Kéo khung sang trái hoặc phải rồi chạm để trở lại trình phát lớn. Tính năng này chỉ có trên web máy tính và điện thoại, không mở cửa sổ PiP riêng. <a href="#ambient">Xem Ambient và menu phát</a>.</p>
+        </div>
+        <div class="section-head rise">
+          <div class="eyebrow">// APP MACOS VÀ WINDOWS</div>
+          <h3 class="section-title">Hai cách bố trí trên máy tính.</h3>
+          <p class="section-desc">Mặc định, video nằm sát mép hơn và Nguồn phát, Tập phim vẫn ở bên phải. Bấm icon <strong>Nhà hát</strong> cạnh nút toàn màn hình trên thanh điều khiển để mở rộng video. Nguồn phát và Tập phim xếp dọc dưới thông tin phim, trước Bình luận. Bấm lại để trở về bố cục cũ mà không ngắt phim.</p>
+        </div>
+        <div class="party-feature rise">
+          <figure class="party-preview">
+            <img src="./screenshots/desktop-normal.webp" width="1440" height="810" alt="Chế độ thường với tập phim và poster gợi ý lớn hơn ở cột bên phải" loading="lazy" />
+            <figcaption>Chế độ thường: nguồn, tập phim và gợi ý ở bên phải. Poster gợi ý lớn hơn, hiển thị chất lượng, thời lượng và điểm IMDb khi có dữ liệu.</figcaption>
+          </figure>
+          <figure class="party-preview">
+            <img src="./screenshots/desktop-theater.webp" width="1440" height="810" alt="Chế độ Nhà hát với trình phát tràn ngang" loading="lazy" />
+            <figcaption>Nhà hát: video tràn ngang, nguồn và tập phim chuyển xuống dưới.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="ambient" class="section" aria-labelledby="ambient-title">
+      <div class="container">
+        <div class="section-head rise">
+          <div class="eyebrow">// CÀI ĐẶT TRÌNH PHÁT</div>
+          <h2 id="ambient-title" class="section-title">Ánh sáng đi theo mép khung phim.</h2>
+          <p class="section-desc">Bấm bánh răng → <strong>Ambient</strong> để bật ánh sáng lấy màu từ video. Chỉnh cường độ, độ lan và độ mờ, hoặc bấm <strong>Đặt lại</strong> để về mặc định. Hiệu ứng thay nền poster, không chồng hai lớp. Khi tắt hoặc nguồn không hỗ trợ lấy màu, nền poster hiện lại.</p>
+        </div>
+        <div class="spec-grid rise">
+          <figure class="party-preview">
+            <img src="./screenshots/player-settings.webp" width="1440" height="900" alt="Menu cài đặt phát trên máy tính, mỗi mục có biểu tượng riêng" loading="lazy" />
+            <figcaption>Máy tính: menu nổi cạnh nút bánh răng.</figcaption>
+          </figure>
+          <figure class="party-preview">
+            <img src="./screenshots/player-ambient.webp" width="1440" height="900" alt="Hiệu ứng hắt sáng quanh video và ba thanh chỉnh Ambient" loading="lazy" />
+            <figcaption>Ambient: có công tắc, ba thanh chỉnh và nút Đặt lại.</figcaption>
+          </figure>
+          <figure class="party-preview ambient-phone">
+            <img src="./screenshots/player-ambient-mobile.webp" width="390" height="844" alt="Bảng chỉnh Ambient dạng kính mờ trượt lên trên điện thoại" loading="lazy" />
+            <figcaption>Điện thoại: bảng cài đặt mở từ dưới, nền kính mờ.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -1665,12 +1715,13 @@
         rises.forEach((el) => el.classList.add('in'));
       }
 
-      // 4. Interactive 4-Screen Tour
+      // 4. Interactive Screen Tour
       const captions = [
         'Trang chủ máy tính (1440 x 900)',
         'Phòng chiếu với video mẫu và thẻ nguồn phát',
         'Trang chi tiết phim và bình luận phân nhánh',
         'Giao diện di động trên trình duyệt (390 x 844)',
+        'Bình luận gọn và phản hồi Thích tức thì',
       ];
       const tourItems = document.querySelectorAll('.tour-item');
       const tourSlides = document.querySelectorAll('.tour-slide');

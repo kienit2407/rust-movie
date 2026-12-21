@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
-import { getMovieDetail, getMoviesByFilter, listWatchHistory } from "../services/tauriApi";
+import { getMovieDetail, getMoviesByFilter, isTauriRuntime, listWatchHistory } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CrabLoading from "../components/CrabLoading";
 import VideoPlayer, { type MobilePlayerView, type MiniPlayerDock } from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
 import { ErrorState } from "../components/StateViews";
-import { formatDurationMs, normalizeEpisodeLabel } from "../utils/format";
+import { formatDurationMs, normalizeEpisodeLabel, ratingLabel } from "../utils/format";
 import { queryIndex, resolveWatchSelection } from "../utils/watchSelection";
 import { watchTrail } from "../utils/watchTrail";
 import { Badge, Button } from "../components/reui/watch-primitives";
@@ -21,6 +21,8 @@ import { SourcePicker } from "../components/SourcePicker";
 import { CatalogPosterThumbnail } from "../components/CatalogBadges";
 import { ReportMovieDialog } from "../components/ReportMovieDialog";
 import { FilmAmbient } from "../components/FilmAmbient";
+import { VideoAmbient } from "../components/VideoAmbient";
+import { DEFAULT_VIDEO_AMBIENT, readVideoAmbientSettings, VIDEO_AMBIENT_STORAGE } from "../utils/videoAmbientSettings";
 import "../styles/watch-film-theme.css";
 import { getPlayableSourceIndexes, isPlayableEpisode } from "../utils/playableSources";
 import { episodeNumber } from "../utils/episodeGroups";
@@ -54,8 +56,26 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const restoreDrawerFocus = useRef(false);
   const pull = useRef<{ x: number; y: number; time: number; action: "expand" | "collapse" | "mini"; pointerId?: number } | null>(null);
   const [mobileView, setMobileView] = useState<MobilePlayerView>("inline");
+  const [desktopTheater, setDesktopTheater] = useState(false);
+  const localDesktopPreview = import.meta.env.DEV && import.meta.env.VITE_RUSTMOVIE_LOCAL_THEATER === "1" && !layered?.touch;
+  const desktopNative = (!layered && isTauriRuntime()) || localDesktopPreview;
   const [strongPull, setStrongPull] = useState(false);
   const [miniDock, setMiniDock] = useState<MiniPlayerDock | null>(null);
+  const [ambientSettings, setAmbientSettings] = useState(() => {
+    try { return readVideoAmbientSettings(localStorage.getItem(VIDEO_AMBIENT_STORAGE)); }
+    catch { return DEFAULT_VIDEO_AMBIENT; }
+  });
+  const [ambientVideo, setAmbientVideo] = useState<HTMLVideoElement | null>(null);
+  const [ambientReadyVideo, setAmbientReadyVideo] = useState<HTMLVideoElement | null>(null);
+  const ambientEnabled = ambientSettings.enabled && !layered?.mini && mobileView === "inline";
+  const useAmbientBackdrop = ambientEnabled && ambientVideo !== null && ambientReadyVideo === ambientVideo;
+  const reportAmbientReady = useCallback((ready: boolean) => {
+    setAmbientReadyVideo(ready ? ambientVideo : null);
+  }, [ambientVideo]);
+  useEffect(() => {
+    try { localStorage.setItem(VIDEO_AMBIENT_STORAGE, JSON.stringify(ambientSettings)); }
+    catch { /* Ambient still works for the current page when storage is blocked. */ }
+  }, [ambientSettings]);
   const beginPull = (target: HTMLElement, x: number, y: number, pointerId?: number) => {
     if (!layered?.touch || layered.mini || mobileView === "landscape") return false;
     if (target.closest('button, a, input, [role="slider"], [data-player-settings]')) return false;
@@ -116,6 +136,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [serverIdx, setServerIdx] = useState(0);
   const [epIdx, setEpIdx] = useState(0);
+  const [playerMountEpoch, setPlayerMountEpoch] = useState(0);
   const [resumeMs, setResumeMs] = useState(0);
 
   const [resumePrompt, setResumePrompt] = useState<{ slug: string; position: number } | null>(null);
@@ -237,8 +258,11 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   );
 
   const selectEpisode = useCallback(
-    (e: number) => {
+    (e: number, keepPlaybackElement = false) => {
       if (e === epIdx || !isPlayableEpisode(episodes[e])) return;
+      // Keep the user-started media element during a timed advance. WebKit
+      // remembers playback permission per element, not per React component.
+      if (!keepPlaybackElement) setPlayerMountEpoch((epoch) => epoch + 1);
       resumedRef.current = false;
       lastSaveRef.current = null;
       watchTrail.update(trailId, { episode: e, position: 0 });
@@ -323,11 +347,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     [slug, serverIdx, epIdx, movie, currentEp, activeServer, saveWatchProgress],
   );
 
-  const handleEnded = useCallback(() => {
+  const advanceEpisode = useCallback((keepPlaybackElement = false) => {
     if (nextEpisodeIndex < 0) return;
-    selectEpisode(nextEpisodeIndex);
+    selectEpisode(nextEpisodeIndex, keepPlaybackElement);
     showToast(`Đang phát ${normalizeEpisodeLabel(episodes[nextEpisodeIndex].name)}.`);
   }, [episodes, nextEpisodeIndex, selectEpisode, showToast]);
+  const handleEnded = useCallback(() => advanceEpisode(), [advanceEpisode]);
+  const handleAutoAdvance = useCallback(() => advanceEpisode(true), [advanceEpisode]);
 
   const answerResume = (continueFromSaved: boolean) => {
     if (!prompt) return;
@@ -360,22 +386,54 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
         ? "Phụ đề" : movie?.lang;
 
+  const recommendationsSection = recommendations.length > 0 && <section data-watch-recommendations className="mt-6">
+              <h2 className="mb-3 text-base font-semibold">Có thể bạn cũng thích</h2>
+              <div data-motion-group className="space-y-1">
+                {recommendations.map((m) => {
+                  const quality = m.quality?.trim();
+                  const fhd = /^(?:fhd|full[ -]?hd|1080p)$/i.test(quality ?? "");
+                  const imdb = ratingLabel(m.imdbRating);
+                  return <Link key={m.slug} to={`/phim/${m.slug}`} replace
+                    className="group flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.06]">
+                    <CatalogPosterThumbnail src={m.posterUrl || m.thumbUrl} lang={m.lang}
+                      episodeCurrent={m.episodeCurrent} movieType={m.movieType} />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-medium">{m.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
+                        {m.year != null && <span>{m.year}</span>}
+                        {quality && <Badge data-recommendation-badge={fhd ? "fhd" : undefined}>{fhd ? "FHD" : quality}</Badge>}
+                        {imdb && <Badge data-recommendation-badge="imdb" aria-label={`IMDb ${imdb}/10`}>IMDb {imdb}</Badge>}
+                        {m.time?.trim() && <span>{m.time}</span>}
+                      </div>
+                    </div>
+                    <CaretRightIcon size={16} className="shrink-0 text-[var(--text-secondary)]" aria-hidden />
+                  </Link>;
+                })}
+              </div>
+            </section>;
+
   const detailsLink = movie && (
     <Link to={`/phim/${movie.slug}`} replace aria-label="Chi tiết phim"
-      className={layered?.touch
-        ? "pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full bg-black/45 text-white"
-        : "watch-action grid size-11 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10 hover:bg-white/20"}
+      className="watch-action pointer-events-auto group grid size-11 shrink-0 place-items-center rounded-full"
       onClick={(event) => {
         if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         navigate(-1);
       }}>
-      {layered?.touch ? <CaretDownIcon size={21} weight="bold" aria-hidden /> : <CaretLeftIcon size={18} weight="bold" aria-hidden />}
+      {layered?.touch ? (
+        <span aria-hidden className="grid size-8 place-items-center rounded-full bg-black/45 text-white group-hover:bg-black/65">
+          <CaretDownIcon size={17} weight="bold" />
+        </span>
+      ) : (
+        <span aria-hidden className="grid size-8 place-items-center rounded-full border border-white/15 bg-white/10 group-hover:bg-white/20">
+          <CaretLeftIcon size={16} weight="bold" />
+        </span>
+      )}
     </Link>
   );
 
   return (
-    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
+    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={(desktopNative && desktopTheater) || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         const grip = target.closest<HTMLElement>("[data-watch-header], [data-portrait-letterbox]");
@@ -426,8 +484,11 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>}
-      <FilmAmbient artwork={loaded?.movie.thumbUrl || loaded?.movie.posterUrl || ""} fallbackArtwork={loaded?.movie.posterUrl || ""} />
-      <div className="watch-film-content mx-auto max-w-[1568px] lg:px-8">
+      <FilmAmbient artwork={loaded?.movie.thumbUrl || loaded?.movie.posterUrl || ""} fallbackArtwork={loaded?.movie.posterUrl || ""}
+        backdropHidden={useAmbientBackdrop} />
+      <VideoAmbient video={ambientVideo} enabled={ambientEnabled} strength={ambientSettings.strength}
+        spread={ambientSettings.spread} blur={ambientSettings.blur} onReadyChange={reportAmbientReady} />
+      <div className="watch-film-content mx-auto">
         {error ? (
           <div className="px-5 py-24"><ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /></div>
         ) : movie ? <div className="watch-film-enter">
@@ -437,12 +498,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
             Xem phim {movie.name.replace(/\s+full\s*$/iu, "").trim()}
           </span>}
         </header>}
-        <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0">
+        {/* The sidebar may be much taller; its height belongs below the film info, not inside that row. */}
+        <div className="watch-film-layout grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_calc(20rem+10px)] lg:grid-rows-[max-content_minmax(0,1fr)] lg:items-start xl:grid-cols-[minmax(0,1fr)_calc(22rem+10px)]">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <div className="watch-film-video overflow-hidden rounded-[10px] bg-black">
               {prompt ? <div aria-hidden className="aspect-video bg-black" /> : currentEp ? (
                 <VideoPlayer
-                  key={`${slug}-${serverIdx}-${epIdx}`}
+                  key={`${slug}-${serverIdx}-${playerMountEpoch}`}
                   m3u8Url={currentEp.linkM3u8}
                   embedUrl={currentEp.linkEmbed}
                   posterUrl={movie.thumbUrl || movie.posterUrl}
@@ -454,8 +516,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                   mobileView={mobileView}
                   onMobileView={(view) => { setStrongPull(false); setMobileView(view); }}
                   strongPull={strongPull}
+                  onVideoElement={setAmbientVideo}
+                  ambient={{ settings: ambientSettings, onChange: setAmbientSettings, usingVideo: useAmbientBackdrop }}
+                  desktopTheater={desktopTheater}
+                  onToggleDesktopTheater={desktopNative ? () => setDesktopTheater((active) => !active) : undefined}
                   returnToDetails={layered?.touch ? detailsLink : undefined}
                   onNextEpisode={handleEnded}
+                  onAutoAdvance={handleAutoAdvance}
                   previousMovie={prevStop ? { title: prevStop.title, onNavigate: () => moveBetweenMovies(-1) } : undefined}
                   nextMovie={nextStop ? { title: nextStop.title, onNavigate: () => moveBetweenMovies(1) } : undefined}
                   onPlaybackPosition={saveTrailTime}
@@ -472,7 +539,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
               )}
             </div>
-            <section data-motion-group="panel" className="watch-film-meta mobile-page-gutter sm:px-4 pb-5 pt-4 lg:px-0" aria-label="Thông tin đang xem">
+            <section data-motion-group="panel" className="watch-film-meta mobile-page-gutter sm:px-4 pb-4 pt-4 lg:px-0" aria-label="Thông tin đang xem">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                 {currentEpLabel && <Badge variant="info" data-film-badge="episode">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
@@ -481,7 +548,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl">{movie.name}</h1>
               {movie.originName && movie.originName !== movie.name && <p className="mt-1 text-sm text-[var(--text-secondary)]">{movie.originName}</p>}
               <div className="mt-3 flex flex-wrap gap-2" data-mobile-watch-actions={layered?.touch || undefined}>
-                <Button variant="default" data-film-action="primary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
+                <Button variant={favorite ? "default" : "secondary"} data-film-action={favorite ? "primary" : "secondary"} className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
                   <HeartIcon size={18} weight={favorite ? "fill" : "regular"} aria-hidden /> Yêu thích
                 </Button>
                 <ReportMovieDialog movieName={movie.name} movieSlug={movie.slug}>
@@ -502,7 +569,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               </div>
             </section>
           </div>
-          {(showEpisodeControls || showSource || recommendations.length > 0) && <aside className="min-w-0 mobile-page-gutter sm:px-4 lg:row-span-2 lg:px-0" aria-label="Nguồn phát và danh sách tập">
+          {(showEpisodeControls || showSource || (!desktopTheater && recommendations.length > 0)) && <aside className="watch-film-sidebar min-w-0 mobile-page-gutter sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:px-0" aria-label="Nguồn phát và danh sách tập">
             {(showEpisodeControls || showSource) && <div data-motion-item className="watch-episode-panel">
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
@@ -531,28 +598,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               </MobileEpisodeDisclosure>}
             </div>}
 
-            {recommendations.length > 0 && <section className="mt-6">
-              <h2 className="mb-3 text-base font-semibold">Có thể bạn cũng thích</h2>
-              <div data-motion-group className="space-y-1">
-                {recommendations.map((m) => (
-                  <Link key={m.slug} to={`/phim/${m.slug}`} replace
-                    className="group flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.06]">
-                    <CatalogPosterThumbnail src={m.posterUrl || m.thumbUrl} lang={m.lang}
-                      episodeCurrent={m.episodeCurrent} movieType={m.movieType} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{m.name}</p>
-                      {m.year != null && <p className="mt-1 text-xs text-[var(--text-secondary)]">{m.year}</p>}
-                    </div>
-                    <CaretRightIcon size={16} className="shrink-0 text-[var(--text-secondary)]" aria-hidden />
-                  </Link>
-                ))}
-              </div>
-            </section>}
+            {!desktopTheater && recommendationsSection}
           </aside>}
 
-          <div className="min-w-0 mobile-page-gutter sm:px-4 pb-16 pt-5 lg:px-0">
+          <div className="watch-film-comments min-w-0 mobile-page-gutter pb-16 pt-3 sm:px-4 lg:col-start-1 lg:row-start-2 lg:px-0 lg:pt-0">
             <CommentsSection movieSlug={movie.slug} />
           </div>
+          {desktopTheater && recommendationsSection && <div className="watch-theater-recommendations mobile-page-gutter sm:px-4 lg:px-0">{recommendationsSection}</div>}
         </div>
         </div> : (
           <div className="watch-film-loading grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">

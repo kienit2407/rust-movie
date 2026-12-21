@@ -1,14 +1,11 @@
 import type { MovieSummary } from "../types/movie";
 import { catalogEpisode } from "../utils/catalogBadges";
-import { formatDurationMs } from "../utils/format";
+import { formatDurationMs, ratingLabel } from "../utils/format";
 import { ClockIcon, FilmSlateIcon, StarIcon } from "./Icon";
 import { useI18n } from "../i18n";
 import "../styles/film-meta-chips.css";
 
 type FilmMeta = Pick<MovieSummary, "imdbRating" | "tmdbRating" | "year" | "quality" | "episodeCurrent" | "movieType" | "time" | "category"> & { episodeTotal?: string };
-const ratingLabel = (value: number | null | undefined) =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 10 ? value.toFixed(1) : null;
-
 export function FilmMetaChips({ movie, standalone, showGenre }: { movie: FilmMeta; standalone?: boolean; showGenre?: boolean }) {
   const { t } = useI18n();
   const imdb = ratingLabel(movie.imdbRating);

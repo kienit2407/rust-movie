@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.15]
+
+- Trang xem phim gọn hơn: tên phim nằm cạnh nút quay về, poster gợi ý lớn hơn, có nhãn FHD và điểm IMDb khi có dữ liệu.
+- App desktop có chế độ Nhà hát; video mở rộng và cụm chọn nguồn, chọn tập chuyển xuống dưới thông tin phim.
+- Cài đặt phát có icon riêng, menu nổi trên desktop và bảng trượt trên mobile. Ambient lấy màu từ video khi nguồn hỗ trợ, thay nền poster thay vì chồng lên.
+- Tự phát tập kế tiếp sau khi chuyển tập; bình luận gọn hơn và nút Thích phản hồi ngay, tự hoàn tác nếu lưu thất bại.
+- Sửa cử chỉ vuốt hai ngón để quay về khi xem phim trên macOS, kể cả khi mở phim từ liên kết trực tiếp.
+
 ## [1.0.14]
 
 - Nền tràn lên thanh tiêu đề trên macOS và Windows. Trang xem phim vẫn chừa vùng kéo cửa sổ và giữ đủ nút thu nhỏ, phóng to/khôi phục, đóng trên Windows.

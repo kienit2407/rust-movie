@@ -100,7 +100,7 @@ function warmArtwork(artwork: string | undefined, fallbackArtwork: string | unde
 }
 
 /** A stable instance survives movie switches so the previous art can fade out. */
-export function FilmAmbient({ artwork, fallbackArtwork }: { artwork?: string; fallbackArtwork?: string }) {
+export function FilmAmbient({ artwork, fallbackArtwork, backdropHidden = false }: { artwork?: string; fallbackArtwork?: string; backdropHidden?: boolean }) {
   const anchor = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
   const active = useRef<Layer>(initial);
@@ -137,7 +137,7 @@ export function FilmAmbient({ artwork, fallbackArtwork }: { artwork?: string; fa
 
   return (
     <div aria-hidden className="film-ambient" ref={anchor}>
-      {layers.map((layer) => (
+      {!backdropHidden && layers.map((layer) => (
         <div key={layer.id} className="film-ambient-frame" data-film-ambient-frame={layer.id}
           style={{ "--ambient-hue": layer.palette.ambient, "--ambient-duration": `${FADE_MS}ms` } as CSSProperties}>
           {layer.src && <img src={layer.src} crossOrigin={layer.cors ? "anonymous" : undefined}
