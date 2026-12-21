@@ -2,7 +2,7 @@ import { isVideoLetterbox } from "../utils/videoLetterbox";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
+import { CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
@@ -363,13 +363,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     <Link to={`/phim/${movie.slug}`} replace aria-label="Chi tiết phim"
       className={layered?.touch
         ? "pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full bg-black/45 text-white"
-        : "watch-action gap-2 px-2"}
+        : "watch-action grid size-11 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10 hover:bg-white/20"}
       onClick={(event) => {
         if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         navigate(-1);
       }}>
-      {layered?.touch ? <CaretDownIcon size={21} weight="bold" aria-hidden /> : <><ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span></>}
+      {layered?.touch ? <CaretDownIcon size={21} weight="bold" aria-hidden /> : <CaretLeftIcon size={18} weight="bold" aria-hidden />}
     </Link>
   );
 
@@ -432,6 +432,9 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
         ) : movie ? <div className="watch-film-enter">
         {(!layered?.touch || !currentEp) && <header data-watch-header className="flex min-h-14 items-center gap-2 mobile-page-gutter sm:px-4 lg:px-0">
           {detailsLink}
+          {!layered?.touch && <span className="min-w-0 truncate text-sm font-semibold sm:text-base">
+            Xem phim {movie.name.replace(/\s+full\s*$/iu, "").trim()}
+          </span>}
           {!layered && currentEp?.linkM3u8 && <Link
             to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
             className="watch-action ml-auto gap-2 px-3">Xem chung</Link>}
