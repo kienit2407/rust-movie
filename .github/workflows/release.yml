@@ -1,15 +1,8 @@
-name: Release
+name: RustMovie 1.0.11 Google login hotfix
 
 on:
   push:
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Existing v-tag to release, e.g. v1.0.7"
-        required: true
-        type: string
+    branches: [release/1.0.11-google-hotfix]
 
 permissions:
   contents: read
@@ -32,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag || github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -40,7 +33,7 @@ jobs:
         id: ver
         shell: bash
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: v1.0.11
         run: |
           TAG="${TAG#refs/tags/}"
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -71,7 +64,7 @@ jobs:
         id: signing
         shell: bash
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: v1.0.11
           UPDATER_PUBLIC_KEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -176,7 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag || github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -203,7 +196,7 @@ jobs:
         id: signing
         shell: bash
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: v1.0.11
           UPDATER_PUBLIC_KEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -237,7 +230,7 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         shell: bash
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: v1.0.11
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
@@ -263,7 +256,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
+    name: Verify signed hotfix and stage the release
     permissions:
       contents: write
     needs: [macos, windows]
@@ -271,7 +264,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag || github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - uses: actions/download-artifact@v4
@@ -296,7 +289,7 @@ jobs:
         if: needs.macos.outputs.updater == 'true' && needs.windows.outputs.updater == 'true'
         shell: bash
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: v1.0.11
           RUSTMOVIE_UPDATER_PUBKEY: ${{ vars.RUSTMOVIE_UPDATER_PUBKEY || secrets.RUSTMOVIE_UPDATER_PUBKEY }}
         run: |
           set -euo pipefail
@@ -304,49 +297,25 @@ jobs:
           sudo apt-get install -y --no-install-recommends minisign
           node scripts/write-updater-manifest.mjs release-files "${TAG#refs/tags/}" "$GITHUB_REPOSITORY"
 
-      - name: Generate SHA256SUMS and attach to release
+      - name: Stage and verify hotfix downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/stage-google-hotfix.py release-files hotfix-public
+          cd hotfix-public
+          sha256sum --check SHA256SUMS-google-login-patch.txt
+
+      - name: Update the 1.0.11 release after staging
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${TAG#refs/tags/}"
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          NOTES_FILE="$(mktemp)"
-          awk -v heading="## [${TAG#v}]" '
-            $0 == heading { section=1; next }
-            section && /^## / { exit }
-            section && /^- / { print }
-          ' CHANGELOG.md > "$NOTES_FILE"
-          cd release-files
-          sha256sum * > SHA256SUMS.txt
-          ls -lh
+          python3 scripts/publish-google-hotfix.py hotfix-public
 
-          BODY=$(cat <<EOF
-          ## Rust Movie ${TAG}
-
-          Native desktop installers for macOS (Apple Silicon & Intel) and Windows x64 — open-source under GNU GPL-3.0.
-
-          ### Downloads
-          - **macOS (Apple Silicon — M1/M2/M3/M4)**: \`.dmg\` or portable \`.zip\` (\`aarch64\`)
-          - **macOS (Intel)**: \`.dmg\` or portable \`.zip\` (\`x86_64\`)
-          - **Windows (x64)**: \`.exe\` (NSIS installer) or \`.msi\`
-
-          ### Opening builds that have not been notarized
-          - **macOS**: These builds are signed ad hoc, not notarized. Verify the download checksum, then drag **Rust Movie** to Applications. If macOS blocks the first launch, check **System Settings → Privacy & Security → Open Anyway**. If the app still reports damage, do not disable Gatekeeper; report it as a packaging issue.
-          - **Windows**: Click **More info → Run anyway** in Windows SmartScreen.
-
-          SHA256 checksums for every installer are attached in \`SHA256SUMS.txt\`.
-          EOF
-          )
-
-          if [ -s "$NOTES_FILE" ]; then
-            printf '\n\n### Thay đổi trong bản này\n\n' >> "$NOTES_FILE.body"
-            cat "$NOTES_FILE" >> "$NOTES_FILE.body"
-            BODY="$BODY$(cat "$NOTES_FILE.body")"
-          fi
-          # Never overwrite a release; a tag uniquely names one public build.
-          gh release create "$TAG" * --draft --verify-tag --title "Rust Movie ${TAG}" --notes "$BODY"
-          # The updater cannot see the release until every verified asset is attached.
-          gh release edit "$TAG" --draft=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-google-login-hotfix
+          path: hotfix-public/
+          if-no-files-found: ignore

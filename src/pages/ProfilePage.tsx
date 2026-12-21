@@ -227,7 +227,7 @@ export default function ProfilePage() {
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => void signInWithGoogle(true)}
+            onClick={() => void signInWithGoogle(true).catch(() => showToast("Đăng nhập Google thất bại. Vui lòng thử lại.", "error"))}
             className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
           >
             <LogIn className="h-4 w-4" />

@@ -85,7 +85,7 @@ export interface AppContextValue {
   authLoading: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-  signInWithGoogle: (forcePicker?: boolean) => Promise<void>;
+  signInWithGoogle: (forcePicker?: boolean) => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   favorites: LocalFavorite[];
@@ -342,9 +342,7 @@ export function AppProvider({ children }: AppProviderProps) {
     if (partial.language) setLocale(partial.language as LocaleCode);
   }, [setLocale]);
 
-  const signInWithGoogle = useCallback(async (forcePicker = false) => {
-    await supabaseSignInWithGoogle(forcePicker);
-  }, []);
+  const signInWithGoogle = useCallback((forcePicker = false) => supabaseSignInWithGoogle(forcePicker), []);
 
   const signOut = useCallback(async () => {
     await supabaseSignOut();

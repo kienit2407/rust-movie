@@ -30,6 +30,8 @@ function GoogleLogo(): JSX.Element {
 
 export default function AuthModal(): JSX.Element | null {
   const { authModalOpen, setAuthModalOpen, authLoading, signInWithGoogle, settings } = useApp();
+  const [signingIn, setSigningIn] = useState(false);
+  const busy = authLoading || signingIn;
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -47,10 +49,13 @@ export default function AuthModal(): JSX.Element | null {
 
   const handleGoogleSignIn = async (forceAccountPicker: boolean): Promise<void> => {
     setError(null);
+    setSigningIn(true);
     try {
-      await signInWithGoogle(forceAccountPicker);
+      if (await signInWithGoogle(forceAccountPicker)) close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Đăng nhập Google thất bại. Vui lòng thử lại.');
+      if (dialogRef.current?.open) setError(e instanceof Error ? e.message : 'Đăng nhập Google thất bại. Vui lòng thử lại.');
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -101,12 +106,12 @@ export default function AuthModal(): JSX.Element | null {
 
             <button
               type="button"
-              disabled={authLoading}
+              disabled={busy}
               onClick={() => void handleGoogleSignIn(false)}
               className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white px-3 py-2 sm:mt-5 sm:gap-3 sm:px-4 sm:py-3 text-sm font-semibold text-[#1f1f1f] shadow-lg shadow-black/30 transition hover:bg-neutral-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {authLoading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <GoogleLogo />}
-              <span>{authLoading ? 'Đang đăng nhập…' : 'Tiếp tục với Google'}</span>
+              {busy ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <GoogleLogo />}
+              <span>{busy ? 'Đang đăng nhập…' : 'Tiếp tục với Google'}</span>
             </button>
 
             {error ? (
@@ -125,7 +130,7 @@ export default function AuthModal(): JSX.Element | null {
                     <button
                       key={acc.email}
                       type="button"
-                      disabled={authLoading}
+                      disabled={busy}
                       onClick={() => void handleGoogleSignIn(false)}
                       className="flex min-h-11 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 sm:[@media(pointer:fine)]:min-h-8 text-xs text-[var(--text-primary)] transition hover:bg-white/10 disabled:opacity-60"
                     >
@@ -140,7 +145,7 @@ export default function AuthModal(): JSX.Element | null {
                   ))}
                   <button
                     type="button"
-                    disabled={authLoading}
+                    disabled={busy}
                     onClick={() => void handleGoogleSignIn(true)}
                     className="rounded-full border border-dashed border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition hover:bg-white/5 hover:text-[var(--text-primary)] disabled:opacity-60"
                   >

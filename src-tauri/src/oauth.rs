@@ -67,7 +67,7 @@ fn has_credential(payload: &OAuthCallbackPayload) -> bool {
     payload.code.is_some() || payload.access_token.is_some() || payload.error.is_some()
 }
 
-fn success_page() -> &'static str {
+fn callback_received_page() -> &'static str {
     "<!DOCTYPE html>
 <html lang=\"vi\">
 <head>
@@ -76,8 +76,8 @@ fn success_page() -> &'static str {
 </head>
 <body style=\"margin:0;background:#0b0c10;color:#e85d3a;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;\">
 <div style=\"text-align:center;\">
-<h1 style=\"font-size:2rem;margin-bottom:0.5rem;\">Đăng nhập thành công</h1>
-<p style=\"color:#e8e8ee;\">Bạn có thể đóng tab này và quay lại Rust Movie</p>
+<h1 style=\"font-size:2rem;margin-bottom:0.5rem;\">Rust Movie đã nhận phản hồi</h1>
+<p style=\"color:#e8e8ee;\">Quay lại Rust Movie để kiểm tra trạng thái đăng nhập.</p>
 </div>
 </body>
 </html>"
@@ -148,7 +148,7 @@ pub async fn listen_oauth_callback(app: tauri::AppHandle) -> Result<String, AppE
                 let payload = parse_callback_query(&request_target);
 
                 if has_credential(&payload) {
-                    let _ = write_response(&mut write_half, success_page()).await;
+                    let _ = write_response(&mut write_half, callback_received_page()).await;
                     let _ = app.emit("oauth-callback", payload);
                     break;
                 } else {

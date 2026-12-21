@@ -4,6 +4,8 @@
 
 ## [1.0.11]
 
+- Bản vá đăng nhập Google: popup tự đóng khi Rust Movie nhận được phiên đăng nhập trên macOS và Windows.
+
 - Mini player trên web máy tính và điện thoại: thu nhỏ để tiếp tục duyệt phim mà không ngắt phát, kéo để bám cạnh trái hoặc phải, chạm để quay lại trình phát.
 - Web mobile: kéo từ đầu trang để mở rộng dọc, vuốt dải đen để thu lại; nút toàn màn hình chuyển video sang ngang. Nút Chi tiết phim nằm trong khung và ẩn cùng điều khiển.
 - Tự chuyển tập ổn định hơn với nguồn HLS; giữ đếm ngược 4 giây. Khi xem hết phim hoặc tập, nút Xem lại cho phép phát lại ngay, kể cả khi tắt tự chuyển tập.
