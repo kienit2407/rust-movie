@@ -1,7 +1,8 @@
 <div align="center">
   <img src="assets/app-icon.png" width="112" alt="Rust Movie icon" />
   <h1>Rust Movie</h1>
-  <p>Open-source cross-platform movie streaming desktop app for macOS and Windows, built with Rust and Tauri v2.</p>
+  <p>Open-source movie streaming app for macOS, Windows, and the web. Desktop builds use Rust and Tauri v2.</p>
+  <p><a href="https://rustmovie.cv/">Open the web app</a> · <a href="https://kienit2407.github.io/rust-movie/">Explore the interface</a> · <a href="https://github.com/kienit2407/rust-movie/releases/latest">Download</a></p>
 
   <a href="https://github.com/kienit2407/rust-movie/blob/main/LICENSE"><img src="https://img.shields.io/github/license/kienit2407/rust-movie?label=license&color=blue" alt="License: GPL-3.0" /></a>
   <a href="https://github.com/kienit2407/rust-movie/actions/workflows/ci.yml"><img src="https://github.com/kienit2407/rust-movie/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -14,26 +15,27 @@
 
 ## Screenshots
 
-Cinematic interface introduced in v1.0.7, captured in Chrome. The watch screen uses a local sample clip. See the [changelog](CHANGELOG.md) for what changed.
+Current v1.0.14 interface on desktop and mobile web. The watch screen uses a sample clip, not the catalog title. See the [changelog](CHANGELOG.md) for what changed.
 
 | Desktop Home | Top 10 & Discovery |
 | --- | --- |
-| ![Full-width cinematic Home with floating navigation](docs/screenshots/home.webp) | ![Ranked Top 10 posters and discovery rows](docs/screenshots/discovery.webp) |
+| ![Full-width Home with glass navigation and color-tinted category cards](docs/screenshots/home.webp) | ![Ranked Top 10 posters and discovery rows](docs/screenshots/discovery.webp) |
 
 | Movie Detail | Theater Player | Mobile Home |
 | --- | --- | --- |
-| ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Theater player and grouped episode controls](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
+| ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Theater player with episode jump, Watch Together, and Share](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
 
 [Explore the interactive interface tour on the project site.](https://kienit2407.github.io/rust-movie/#tour)
 
 ## Key Features
 
-- **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; persistent Windows minimize, maximize/restore, and close controls, including while watching in a window; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
+- **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; persistent Windows minimize, maximize/restore, and close controls, including while watching in a window; full-width artwork and an overlay scrollbar that takes no layout space; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
-- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, PiP, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
+- **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
-- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback.
+- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback. It stays in the current tab; there is no separate Picture-in-Picture window.
 - **Mobile web player** — Pull down from the top of the watch page to expand in portrait, swipe a black strip to return, or tap fullscreen for landscape playback. On both desktop and mobile web, Watch Together and Share sit below the video.
+- **Watch Together** — Create a private room for 2, 3, or 10, share an invitation, choose seats, and chat during synchronized playback.
 - **Episode endings** — Auto-next shows a four-second countdown; the replay button lets you start over even with auto-next off.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
@@ -60,6 +62,7 @@ The [project site](https://kienit2407.github.io/rust-movie/#download) shows the 
 ## Updating
 
 - **Desktop:** Install an updater-enabled build manually once. On a later signed release, the app shows what is new, downloads and verifies the package, and installs only when you choose **Restart to update**. Choose **Later** to keep the update action in the header. Public installers **v1.0.10 and newer** include the updater.
+- **Same-version patches:** If you already have the same version installed, quit the app and reinstall the new installer from GitHub once. The updater only offers newer version numbers.
 - **Web:** Open [rustmovie.cv](https://rustmovie.cv/). An eligible open tab reloads when the Home page is idle after a new deployment, not during playback or a watch party. The change notice is shown once for that build. A tab open from before this feature shipped needs one manual reload.
 - **Current version:** See the footer in the app or on the web. [Desktop release signing setup](docs/desktop-updater-release.md) is for maintainers.
 
@@ -115,6 +118,8 @@ rust-movie/
 ├── src/                  # Frontend (Tauri v2 webview UI)
 ├── macos/                # macOS-specific resources
 ├── windows/              # Windows-specific resources
+├── docs/                 # Project site and screenshots
+├── AGENTS.md              # When to ask about public documentation updates
 └── .github/workflows/    # CI & release workflows
 ```
 

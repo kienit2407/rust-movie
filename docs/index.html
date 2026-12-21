@@ -1122,7 +1122,7 @@
         </h1>
 
         <p class="hero-sub">
-          Khám phá phim từ banner toàn chiều ngang và Top 10. Vào phòng chiếu với nền đổi màu theo poster, thẻ nguồn phát dễ nhận ra và danh sách tập dễ tìm.
+          Khám phá phim qua banner tràn viền, thẻ danh mục kính mờ nhiều màu và Top 10. Trong phòng chiếu, nền đổi theo poster, chọn nguồn dễ thấy và nhảy thẳng tới tập muốn xem.
         </p>
 
         <div class="hero-ctas">
@@ -1191,7 +1191,7 @@
           <div class="eyebrow">// GIAO DIỆN THỰC TẾ</div>
           <h2 class="section-title">Chọn từng màn hình để xem cách ứng dụng vận hành.</h2>
           <p class="section-desc">
-            Ảnh giao diện mới chụp từ bản web chạy thử trên Chrome. Màn hình xem dùng video mẫu, không phải nội dung của phim trong danh mục.
+            Ảnh chụp giao diện 1.0.14 trên Chrome. Màn hình xem dùng video mẫu, không phải nội dung của phim trong danh mục.
           </p>
         </div>
 
@@ -1201,7 +1201,7 @@
               <span class="tour-num">01</span>
               <div>
                 <h3>Màn hình chính Liquid Glass</h3>
-                <p>Thanh điều hướng kính mờ nổi, banner toàn màn hình, hàng phim xem tiếp và tìm nhanh bằng Command+K.</p>
+                <p>Nền ảnh tràn viền, các thẻ danh mục kính mờ mỗi thẻ một màu và thanh cuộn nổi không chiếm chỗ. Tìm nhanh bằng Command+K hoặc Ctrl+K.</p>
               </div>
             </button>
 
@@ -1209,7 +1209,7 @@
               <span class="tour-num">02</span>
               <div>
                 <h3>Phòng chiếu và lịch sử xem</h3>
-                <p>Tiếp tục từ lịch sử, chọn tập hoặc đổi nguồn theo poster. Khi hết tập, đếm ngược 4 giây để phát tập sau hoặc bấm Xem lại.</p>
+                <p>Nhảy tới tập cần xem hoặc đổi nguồn phát. Nút Xem chung và Chia sẻ nằm dưới video. Khi hết tập, bạn có thể phát tập sau hoặc xem lại.</p>
               </div>
             </button>
 
@@ -1225,7 +1225,7 @@
               <span class="tour-num">04</span>
               <div>
                 <h3>Trải nghiệm di động trên trình duyệt</h3>
-                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại hoặc bấm toàn màn hình để xem ngang. Không cần cài thêm app.</p>
+                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại, hoặc bấm nút mở rộng để trình phát xoay ngang ngay trong web.</p>
               </div>
             </button>
           </div>
@@ -1265,9 +1265,9 @@
     <section id="trinh-phat" class="section" aria-labelledby="player-title">
       <div class="container">
         <div class="section-head rise">
-          <div class="eyebrow">// MỚI TRONG 1.0.11</div>
+          <div class="eyebrow">// TRÌNH PHÁT TRÊN WEB</div>
           <h2 id="player-title" class="section-title">Thu nhỏ phim, vẫn xem tiếp.</h2>
-          <p class="section-desc">Mini player trên web máy tính và điện thoại giữ phim chạy khi bạn chuyển trang. Kéo khung về cạnh trái hoặc phải, rồi chạm vào phim để trở lại khung lớn. Nút Xem chung và Chia sẻ nằm ngay dưới phim trên cả hai.</p>
+          <p class="section-desc">Mini player giữ phim chạy ngay trong trang web khi bạn chuyển sang mục khác. Kéo khung sang trái hoặc phải rồi chạm để trở lại trình phát lớn. Tính năng này chỉ có trên web máy tính và điện thoại, không mở cửa sổ PiP riêng.</p>
         </div>
       </div>
     </section>
@@ -1372,7 +1372,7 @@
           </div>
 
           <p class="dl-footnote" id="desktopUpdateSupport">
-            Bản cài từ v1.0.10 hỗ trợ tự cập nhật. Nếu đang dùng bản cũ hơn chưa có updater, hãy cài tay bản mới một lần.
+            Bản cài từ v1.0.10 có trình cập nhật. Nếu đã cài đúng số phiên bản của bản vá, tải bộ cài mới và cài đè một lần.
           </p>
           <p class="dl-footnote">
             Dung lượng tải phụ thuộc vào phiên bản và nền tảng. Xem kích cỡ từng tệp trên GitHub Releases.
@@ -1709,8 +1709,10 @@
       function applyRelease(tag, assets) {
         const ver = tag.replace(/^v/, '');
         const base = `https://github.com/${REPO}/releases/download/${tag}`;
-        const pick = (re, fallback) => assets.find((a) => re.test(a.name))?.browser_download_url || fallback;
-        const armDmg = assets.find((asset) => /macos-aarch64\.dmg$/i.test(asset.name));
+        // Match canonical names: staged or archived assets may share the same suffix.
+        const exactAsset = (name) => assets.find((asset) => asset.name === name);
+        const pick = (name) => exactAsset(name)?.browser_download_url || `${base}/${name}`;
+        const armDmg = exactAsset(`rust-movie-${ver}-macos-aarch64.dmg`);
         const armBytes = armDmg?.size;
         const size = Number.isFinite(armBytes) && armBytes > 0
           ? new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(armBytes / 1000000) + ' MB'
@@ -1719,16 +1721,16 @@
         document.getElementById('macArmDownloadLabel').textContent = `Dung lượng tải DMG Apple Silicon · ${tag}`;
         const updater = assets.some((asset) => asset.name === 'latest.json');
         document.getElementById('desktopUpdateSupport').textContent = updater
-          ? `Bản ${tag} trên GitHub hỗ trợ tự cập nhật cho app đã cài bản có updater. Nếu đang dùng bản cũ chưa có updater, cài tay một lần.`
+          ? `App có updater sẽ tự nhận bản có số phiên bản mới hơn. Nếu đã ở ${tag} và muốn lấy bản vá cùng phiên bản, tải bộ cài mới rồi cài đè.`
           : 'Tự cập nhật chỉ hoạt động trên các bản có gói cập nhật đã ký. Xem tài sản trong trang GitHub Releases.';
 
         const urls = {
-          macArmDmg: pick(/macos-aarch64\.dmg$/i, `${base}/rust-movie-${ver}-macos-aarch64.dmg`),
-          macArmZip: pick(/macos-aarch64\.zip$/i, `${base}/rust-movie-portable-${ver}-macos-aarch64.zip`),
-          macX64Dmg: pick(/macos-x86_64\.dmg$/i, `${base}/rust-movie-${ver}-macos-x86_64.dmg`),
-          macX64Zip: pick(/macos-x86_64\.zip$/i, `${base}/rust-movie-portable-${ver}-macos-x86_64.zip`),
-          winExe: pick(/\.exe$/i, `https://github.com/${REPO}/releases/tag/${tag}`),
-          winMsi: pick(/\.msi$/i, `https://github.com/${REPO}/releases/tag/${tag}`),
+          macArmDmg: pick(`rust-movie-${ver}-macos-aarch64.dmg`),
+          macArmZip: pick(`rust-movie-portable-${ver}-macos-aarch64.zip`),
+          macX64Dmg: pick(`rust-movie-${ver}-macos-x86_64.dmg`),
+          macX64Zip: pick(`rust-movie-portable-${ver}-macos-x86_64.zip`),
+          winExe: pick(`Rust.Movie_${ver}_x64-setup.exe`),
+          winMsi: pick(`Rust.Movie_${ver}_x64_en-US.msi`),
         };
 
         document.getElementById('heroVersion').textContent = tag;
