@@ -93,7 +93,12 @@ export default function MovieDetailPage() {
 
   useEffect(() => {
     if (loading || !movie || tab !== "comments" || hash !== "#binh-luan") return;
-    document.getElementById("binh-luan")?.scrollIntoView({ block: "start" });
+    const comments = document.getElementById("binh-luan");
+    const pane = comments?.closest<HTMLElement>("#app-scroll-container");
+    if (!comments || !pane) return;
+    // Scroll this pane only; scrollIntoView also shifts the clipped app shell.
+    const margin = parseFloat(getComputedStyle(comments).scrollMarginTop) || 0;
+    pane.scrollTo({ top: pane.scrollTop + comments.getBoundingClientRect().top - pane.getBoundingClientRect().top - margin });
   }, [hash, loading, movie, tab]);
 
   const servers = movie?.episodes ?? [];

@@ -144,6 +144,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const mobileFullscreen = useRef<{ native: boolean } | null>(null);
   const miniGesture = useRef<{ id: number; x: number; y: number; rect: DOMRect; moved: boolean } | null>(null);
   const ignoreMiniClick = useRef(false);
   const [miniDrag, setMiniDrag] = useState<{ left: number; top: number } | null>(null);
@@ -607,16 +608,42 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const wrap = wrapRef.current;
     if (!wrap) return;
     if (view !== "landscape") {
+      mobileFullscreen.current = null;
       if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
       unlockOrientation();
       return;
     }
     const orientation = screen.orientation as OrientationLock | undefined;
     if (!wrap.requestFullscreen || !orientation?.lock) return;
+    const request = { native: false };
+    mobileFullscreen.current = request;
+    let timeout: number | undefined;
+    const portrait = matchMedia("(orientation: portrait)");
+    let onResize: (() => void) | undefined;
     try {
       await wrap.requestFullscreen();
-      await orientation.lock("landscape");
-    } catch {
+      if (mobileFullscreen.current !== request || !wrap.isConnected) {
+        if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
+        return;
+      }
+      // A resolved lock is not enough: some mobile browsers keep a portrait viewport.
+      request.native = await Promise.race([
+        new Promise<boolean>((resolve) => { timeout = window.setTimeout(() => resolve(false), 900); }),
+        orientation.lock("landscape").then(() => !portrait.matches || new Promise<boolean>((resolve) => {
+          if (mobileFullscreen.current !== request) { resolve(false); return; }
+          onResize = () => { if (!portrait.matches) resolve(true); };
+          portrait.addEventListener("change", onResize);
+        })),
+      ]);
+    } catch { /* CSS rotates the in-page player when native fullscreen isn't available. */ }
+    finally {
+      window.clearTimeout(timeout);
+      if (onResize) portrait.removeEventListener("change", onResize);
+    }
+    if (mobileFullscreen.current !== request) return;
+    if (!request.native || document.fullscreenElement !== wrap) {
+      mobileFullscreen.current = null;
+      unlockOrientation();
       if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
     }
   };
@@ -628,7 +655,13 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       const fs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
       setFullscreen(fs);
       wasFullscreenBeforeRemount = fs && !wrapRef.current?.hasAttribute("data-mobile-player");
-      if (!fs) unlockOrientation();
+      if (!fs) {
+        unlockOrientation();
+        if (mobileFullscreen.current?.native) {
+          mobileFullscreen.current = null;
+          onMobileView?.("inline");
+        }
+      }
     };
     const onWebkitBegin = () => { setFullscreen(true); wasFullscreenBeforeRemount = true; };
     const onWebkitEnd = () => { setFullscreen(false); wasFullscreenBeforeRemount = false; unlockOrientation(); };
@@ -642,7 +675,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       video?.removeEventListener("webkitbeginfullscreen", onWebkitBegin);
       video?.removeEventListener("webkitendfullscreen", onWebkitEnd);
     };
-  }, [unlockOrientation]);
+  }, [unlockOrientation, onMobileView]);
 
   // --- Sleep timer ------------------------------------------------------------
   useEffect(() => {

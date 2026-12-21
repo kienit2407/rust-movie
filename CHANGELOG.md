@@ -7,6 +7,7 @@
 - Nền tràn lên thanh tiêu đề trên macOS và Windows. Trang xem phim vẫn chừa vùng kéo cửa sổ và giữ đủ nút thu nhỏ, phóng to/khôi phục, đóng trên Windows.
 - Thanh cuộn nổi sát mép, không làm hụt chiều rộng của ảnh bìa hay lệch header. Nút khởi động lại để cập nhật không đè menu ở cửa sổ hẹp.
 - Bỏ Picture-in-Picture dạng cửa sổ rời. Mini player nằm trong trang chỉ có trên web máy tính và web điện thoại.
+- Bản vá: mở thẳng đến bình luận không làm lệch footer; web điện thoại tự xoay trình phát ngang khi bấm mở rộng, kể cả khi trình duyệt không xoay cửa sổ.
 
 ## [1.0.13]
 
