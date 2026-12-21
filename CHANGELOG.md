@@ -6,6 +6,8 @@
 
 - Trên macOS và Windows, popup Google tự đóng khi Rust Movie nhận được phiên đăng nhập. Nếu đăng nhập bị hủy hoặc thất bại, app báo lỗi để thử lại.
 - Tab xác nhận của trình duyệt không báo thành công trước khi ứng dụng xác nhận phiên.
+- Ba nút cửa sổ Windows luôn có khi xem phim ở chế độ cửa sổ. Nút phóng to và khôi phục hoạt động độc lập với toàn màn hình video.
+- Web thử tải lại thêm một lần nếu lần cập nhật đầu vẫn nhận trang cũ; không tự tải lại lúc đang xem.
 
 ## [1.0.11]
 

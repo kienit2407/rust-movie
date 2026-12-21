@@ -14,10 +14,7 @@ import {
   Globe,
   Home,
   Layers,
-  Maximize2,
   Menu,
-  Minimize2,
-  Minus,
   Search,
   Settings,
   TicketIcon,
@@ -28,13 +25,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import "../styles/mobile-bottom-nav.css";
-import {
-  isTauriRuntime,
-  windowClose,
-  windowIsMaximized,
-  windowMinimize,
-  windowToggleMaximize,
-} from "../services/tauriApi";
+import { isTauriRuntime } from "../services/tauriApi";
 
 function HeaderPresenceLayer(props: HTMLMotionProps<"div">) {
   const present = useIsPresent();
@@ -55,7 +46,6 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
   const taxonomyExit = { opacity: 0, y: reducedMotion ? 0 : -10, scale: reducedMotion ? 1 : 0.985, transition: { duration: reducedMotion ? 0 : 0.2 } };
 
   const {
-    platform,
     genres,
     countries,
     user,
@@ -71,24 +61,11 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
   const [dropdown, setDropdown] = useState<DropdownKey>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
-  const [maximized, setMaximized] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const genresBtnRef = useRef<HTMLButtonElement | null>(null);
   const countriesBtnRef = useRef<HTMLButtonElement | null>(null);
   const dragRegion = isTauriRuntime() ? "" : undefined;
-  const isWindowsDesktop = isTauriRuntime() && platform.os === "windows";
-
-  useEffect(() => {
-    if (!isWindowsDesktop) return;
-    let cancelled = false;
-    windowIsMaximized().then((v) => {
-      if (!cancelled) setMaximized(v);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isWindowsDesktop]);
 
   // Outside click / Escape closes the taxonomy popovers.
   useEffect(() => {
@@ -148,7 +125,7 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
   return (
     <header
       data-tauri-drag-region={dragRegion}
-      className="fixed inset-x-0 top-0 z-40 h-16 select-none"
+      className="rust-app-header fixed inset-x-0 top-0 z-40 h-16 select-none"
     >
       {/* Backdrop layer: transparent gradient at top of page, solid blurred
           cinema black once scrolled (300ms, opacity/backdrop only). */}
@@ -482,34 +459,6 @@ export function AppHeader({ scrolled, desktopUpdateAction }: AppHeaderProps) {
             {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
 
-          {isWindowsDesktop && (
-            <div className="ml-2 flex items-center border-l border-white/10 pl-2">
-              <button
-                type="button"
-                aria-label="Minimize"
-                onClick={() => void windowMinimize()}
-                className="flex h-8 w-9 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                <Minus size={15} />
-              </button>
-              <button
-                type="button"
-                aria-label={maximized ? "Restore" : "Maximize"}
-                onClick={() => void windowToggleMaximize()}
-                className="flex h-8 w-9 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white"
-              >
-                {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              </button>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => void windowClose()}
-                className="flex h-8 w-9 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-[#c42b1c] hover:text-white"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          )}
         </div>
       </div>
 

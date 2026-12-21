@@ -28,7 +28,7 @@ Cinematic interface introduced in v1.0.7, captured in Chrome. The watch screen u
 
 ## Key Features
 
-- **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; frameless custom window chrome on Windows; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
+- **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; persistent Windows minimize, maximize/restore, and close controls, including while watching in a window; collapsible Liquid Glass sidebar; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
 - **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, PiP, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.

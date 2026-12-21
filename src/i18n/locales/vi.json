@@ -1,4 +1,9 @@
 {
+  "windowControls": "Điều khiển cửa sổ",
+  "windowMinimize": "Thu nhỏ cửa sổ",
+  "windowMaximize": "Phóng to cửa sổ",
+  "windowRestore": "Khôi phục kích thước cửa sổ",
+  "windowClose": "Đóng cửa sổ",
   "footerCurrentVersion": "Phiên bản hiện tại",
   "filmMetaInfo": "Thông tin phim",
   "filmMetaUnknownTime": "Chưa có thời lượng",

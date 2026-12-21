@@ -227,9 +227,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" out/
-          Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" | ForEach-Object {
-            # Match the public asset name before signing the final MSI.
+          $bundle = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle"
+          Get-ChildItem -Path "$bundle/nsis/*.exe", "$bundle/msi/*.msi" | ForEach-Object {
+            # Match GitHub's public asset names before signing either installer.
             Copy-Item -LiteralPath $_.FullName -Destination (Join-Path out ($_.Name -replace '^Rust Movie_', 'Rust.Movie_'))
           }
 

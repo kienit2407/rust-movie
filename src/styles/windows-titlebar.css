@@ -1,0 +1,39 @@
+[data-windows-desktop] { --rust-window-bar: 32px; }
+.windows-titlebar {
+  position: relative;
+  z-index: 65;
+  display: flex;
+  flex: 0 0 var(--rust-window-bar);
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: 12px;
+  color: #adaab0;
+  background: #100f13;
+  font-size: 11px;
+  user-select: none;
+}
+.windows-titlebar > span { pointer-events: none; }
+.windows-caption-buttons {
+  align-self: start;
+  display: flex;
+  gap: 2px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 0 0 0 14px;
+  background: #242229;
+  color: #dddce0;
+}
+.windows-caption-buttons button {
+  display: grid;
+  width: 30px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+}
+.windows-caption-buttons button:hover { background: rgb(255 255 255 / 12%); color: #fff; }
+.windows-caption-buttons button:active { background: rgb(255 255 255 / 18%); }
+.windows-caption-buttons button[data-window-control="close"]:hover { background: #e81123; }
+.windows-caption-buttons button[data-window-control="close"]:active { background: #b80f1d; }
+.windows-caption-buttons button:focus-visible { outline: 2px solid #f4eff8; outline-offset: -2px; }
+[data-windows-desktop] .rust-app-header { top: var(--rust-window-bar); }
+[data-windows-desktop] .party-room { height: calc(100dvh - var(--rust-window-bar)); }
+[data-windows-desktop] [data-watch-layer="full"] { top: var(--rust-window-bar); }

@@ -25,6 +25,7 @@ import { createHistoryGesture, ownsWheel } from "./utils/historyGesture";
 
 import { AppHeader, MobileBottomNav } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
+import WindowsTitleBar from "./components/WindowsTitleBar";
 import CommandPalette from "./components/CommandPalette";
 import AuthModal from "./components/AuthModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -56,6 +57,8 @@ function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { platform, authLoading, authModalOpen, commandPaletteOpen, user } = useApp();
+  const windowsDesktop = isTauriRuntime() && (platform.os === "windows" ||
+    (platform.os === "unknown" && /^Win/i.test(navigator.platform)));
   const isMacWebView = platform.os === "macos" && isTauriRuntime();
   const scrollRef = useRef<HTMLElement | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
@@ -201,8 +204,9 @@ function AppShell() {
   }, [isMacWebView, navigate, authModalOpen, commandPaletteOpen]);
 
   return (
-    <div data-page-mesh={theater ? undefined : ""}
+    <div data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
+      {windowsDesktop && <WindowsTitleBar />}
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
       {!theater && <div className="contents" inert={layeredWatch}><AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} /></div>}
 
