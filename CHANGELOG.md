@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.12]
+
+- Trên macOS và Windows, popup Google tự đóng khi Rust Movie nhận được phiên đăng nhập. Nếu đăng nhập bị hủy hoặc thất bại, app báo lỗi để thử lại.
+- Tab xác nhận của trình duyệt không báo thành công trước khi ứng dụng xác nhận phiên.
+
 ## [1.0.11]
 
 - Mini player trên web máy tính và điện thoại: thu nhỏ để tiếp tục duyệt phim mà không ngắt phát, kéo để bám cạnh trái hoặc phải, chạm để quay lại trình phát.

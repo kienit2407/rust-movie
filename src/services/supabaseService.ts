@@ -49,58 +49,51 @@ interface OAuthCallbackPayload {
 // Auth — Google only
 // ---------------------------------------------------------------------------
 
-let activeOAuthUnlisten: (() => void) | null = null;
+let desktopGoogleLogin: Promise<boolean> | null = null;
 
-export async function signInWithGoogle(forceAccountPicker = false): Promise<void> {
-  if (!supabase) return;
+async function finishDesktopGoogleLogin(client: SupabaseClient, queryParams?: Record<string, string>) {
+  let receive!: (payload: OAuthCallbackPayload) => void;
+  const callback = new Promise<OAuthCallbackPayload>((resolve) => { receive = resolve; });
+  const unlisten = await listen<OAuthCallbackPayload>("oauth-callback", (event) => receive(event.payload));
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
+  try {
+    const redirectTo = await startOAuthListener();
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, skipBrowserRedirect: true, queryParams },
+    });
+    if (error || !data.url) throw new Error("Không mở được đăng nhập Google. Vui lòng thử lại.");
+    await openExternalUrl(data.url);
+
+    const payload = await Promise.race([callback, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Đã hết thời gian đăng nhập. Vui lòng thử lại.")), 180_000);
+    })]);
+    if (payload.error) throw new Error("Đăng nhập Google đã bị hủy hoặc thất bại. Vui lòng thử lại.");
+
+    const result = payload.code
+      ? await client.auth.exchangeCodeForSession(payload.code)
+      : payload.accessToken && payload.refreshToken
+        ? await client.auth.setSession({ access_token: payload.accessToken, refresh_token: payload.refreshToken })
+        : null;
+    if (!result?.data.session?.user || result.error) {
+      throw new Error("Rust Movie chưa nhận được phiên đăng nhập. Vui lòng thử lại.");
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+    unlisten();
+  }
+}
+
+// true means the desktop app now holds a verified session; web completes after redirect.
+export async function signInWithGoogle(forceAccountPicker = false): Promise<boolean> {
+  if (!supabase) throw new Error("Rust Movie chưa cấu hình đăng nhập Google.");
   const queryParams = forceAccountPicker ? { prompt: "select_account" } : undefined;
 
   if (isTauriRuntime()) {
-    const redirectTo = await startOAuthListener();
-    if (activeOAuthUnlisten) {
-      activeOAuthUnlisten();
-      activeOAuthUnlisten = null;
-    }
-    const unlisten = await listen<OAuthCallbackPayload>("oauth-callback", async (event) => {
-      try {
-        const payload = event.payload;
-        if (payload.error) {
-          console.error("OAuth callback error:", payload.error, payload.errorDescription);
-          return;
-        }
-        if (payload.code) {
-          await supabase.auth.exchangeCodeForSession(payload.code);
-        } else if (payload.accessToken && payload.refreshToken) {
-          await supabase.auth.setSession({
-            access_token: payload.accessToken,
-            refresh_token: payload.refreshToken,
-          });
-        }
-      } finally {
-        unlisten();
-        if (activeOAuthUnlisten === unlisten) {
-          activeOAuthUnlisten = null;
-        }
-      }
-    });
-    activeOAuthUnlisten = unlisten;
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: redirectTo || "http://127.0.0.1:43821/auth/callback",
-        skipBrowserRedirect: true,
-        queryParams,
-      },
-    });
-    if (error) {
-      unlisten();
-      if (activeOAuthUnlisten === unlisten) activeOAuthUnlisten = null;
-      throw error;
-    }
-    if (data.url) await openExternalUrl(data.url);
-    return;
+    desktopGoogleLogin ??= finishDesktopGoogleLogin(supabase, queryParams).finally(() => { desktopGoogleLogin = null; });
+    return desktopGoogleLogin;
   }
 
   const { error } = await supabase.auth.signInWithOAuth({
@@ -111,6 +104,7 @@ export async function signInWithGoogle(forceAccountPicker = false): Promise<void
     },
   });
   if (error) throw error;
+  return false;
 }
 
 export async function signOut(): Promise<void> {
