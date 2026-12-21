@@ -228,7 +228,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
           Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" out/
-          Copy-Item "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" out/
+          Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" | ForEach-Object {
+            # Match the public asset name before signing the final MSI.
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path out ($_.Name -replace '^Rust Movie_', 'Rust.Movie_'))
+          }
 
       - name: Sign final Windows installers for the updater
         if: steps.signing.outputs.enabled == 'true'

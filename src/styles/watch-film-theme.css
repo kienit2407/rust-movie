@@ -11,7 +11,6 @@
   color: #f5f5f7;
 }
 .watch-film-content { position: relative; z-index: 1; }
-.watch-film-video { border: 1px solid color-mix(in srgb, var(--watch-film-rim) 34%, #24242a); }
 .watch-film-theme .watch-episode-panel {
   border-color: color-mix(in srgb, var(--watch-film-rim) 38%, #252529);
   background: #17171b;
@@ -37,6 +36,9 @@
   backdrop-filter: blur(12px) saturate(128%);
 }
 .watch-film-theme [data-film-action] { padding-inline: 14px; }
+.watch-film-theme [data-mobile-watch-actions] { gap: 6px; }
+.watch-film-theme [data-mobile-watch-actions] [data-film-action] { padding-inline: 10px; }
+
 .watch-film-theme :is([data-film-action], [data-theater] .watch-transport-button, [data-theater] .watch-control):hover {
   border-color: color-mix(in srgb, var(--watch-film-rim) 65%, #74747e);
   background: color-mix(in srgb, var(--watch-film-accent) 16%, rgb(6 7 9 / .86));
@@ -106,9 +108,6 @@
   font-size: .875rem;
 }
 .watch-film-placeholder[aria-hidden="true"] { display: none; }
-@media (max-width: 639px) {
-  .watch-film-video { border-inline: 0; }
-}
 @media (min-width: 1024px) {
   .watch-film-placeholder[aria-hidden="true"] { display: block; }
 }

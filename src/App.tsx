@@ -1,7 +1,7 @@
 // App shell: providers, hash-based routing and a full-bleed desktop layout
 // with a floating Apple Liquid Glass top header above the scrolling canvas.
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   HashRouter,
   Navigate,
@@ -9,10 +9,12 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  type Location,
 } from "react-router-dom";
 import CrabLoading from "./components/CrabLoading";
 import { PageMotion } from "./components/PageMotion";
 import "./styles/page-mesh.css";
+import { WatchLayerCovered } from "./context/WatchLayerContext";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -45,6 +47,9 @@ import NotificationsPage from "./pages/NotificationsPage";
 import SettingsPage from "./pages/SettingsPage";
 import { isPartyCode } from "./services/watchParty";
 
+const MOBILE_WATCH = "(pointer: coarse)";
+const ROOT_LOCATION: Location = { pathname: "/", search: "", hash: "", state: null, key: "watch-underlay" };
+
 const WatchPartyPage = lazy(() => import("./pages/WatchPartyPage"));
 
 function AppShell() {
@@ -64,9 +69,39 @@ function AppShell() {
   }, [christmas]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
-  const partyLobby = /^\/xem-chung\/?$/.test(location.pathname);
-  const partyRoute = /^\/xem-chung(?:\/|$)/.test(location.pathname);
-  const theater = isWatchPage || (partyRoute && !partyLobby);
+  const [mobile, setMobile] = useState(() => matchMedia(MOBILE_WATCH).matches);
+  const [miniLocation, setMiniLocation] = useState<Location | null>(null);
+  const lastBackground = useRef<{ location: Location; index: number } | null>(null);
+  useEffect(() => {
+    const query = matchMedia(MOBILE_WATCH);
+    const sync = () => setMobile(query.matches);
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  useLayoutEffect(() => {
+    if (!isWatchPage) lastBackground.current = { location, index: window.history.state?.idx ?? -1 };
+  }, [isWatchPage, location]);
+  useEffect(() => {
+    if (isWatchPage) setMiniLocation(null);
+  }, [isWatchPage, location.key]);
+  const layeredWatch = isWatchPage && (mobile || !isTauriRuntime());
+  const background = layeredWatch ? lastBackground.current?.location ?? ROOT_LOCATION : location;
+  const watchLocation = layeredWatch ? location : isWatchPage ? null : miniLocation;
+  const mini = Boolean(watchLocation && !layeredWatch);
+  const partyLobby = /^\/xem-chung\/?$/.test(background.pathname);
+  const partyRoute = /^\/xem-chung(?:\/|$)/.test(background.pathname);
+  const theater = (isWatchPage && !layeredWatch) || (partyRoute && !partyLobby);
+
+  const updateMiniSearch = useCallback((search: string) => {
+    setMiniLocation((current) => current ? { ...current, search } : current);
+  }, []);
+  const minimizeWatch = () => {
+    setMiniLocation(location);
+    const prior = lastBackground.current;
+    const index = window.history.state?.idx;
+    if (prior && prior.index >= 0 && prior.index === index - 1) navigate(-1);
+    else navigate(background, { replace: true, state: background.state });
+  };
 
   // OAuth currently returns to the origin. Keep a room invitation in this tab.
   useEffect(() => {
@@ -83,13 +118,21 @@ function AppShell() {
     } catch { /* Session storage can be blocked by the browser. */ }
   }, [user, location.pathname, navigate]);
 
-  useWebAutoUpdate(location.pathname === "/" && !authLoading && !authModalOpen && !commandPaletteOpen);
+  useWebAutoUpdate(location.pathname === "/" && !watchLocation && !authLoading && !authModalOpen && !commandPaletteOpen);
 
   // Scroll the content pane to top on every route change.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
     setScrolled(false);
-  }, [location.pathname]);
+  }, [background.pathname]);
+
+  useEffect(() => {
+    if (!layeredWatch) return;
+    const playing = [...(scrollRef.current?.querySelectorAll<HTMLMediaElement>("video, audio") ?? [])]
+      .filter((media) => !media.paused);
+    playing.forEach((media) => media.pause());
+    return () => { for (const media of playing) if (media.isConnected) void media.play().catch(() => undefined); };
+  }, [layeredWatch]);
 
   // Global desktop navigation shortcuts.
   useEffect(() => {
@@ -161,10 +204,11 @@ function AppShell() {
     <div data-page-mesh={theater ? undefined : ""}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
       {!theater && <div className="page-mesh-light" aria-hidden="true"><span /></div>}
-      {!theater && <AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} />}
+      {!theater && <div className="contents" inert={layeredWatch}><AppHeader scrolled={scrolled} desktopUpdateAction={<DesktopUpdateHeaderAction controller={desktopUpdate} />} /></div>}
 
       <main
         id="app-scroll-container"
+        inert={layeredWatch} data-watch-covered={layeredWatch || undefined}
         ref={scrollRef}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 24)}
         className={`min-h-0 flex-1 ${partyLobby ? "overflow-clip" : "overflow-y-auto overflow-x-hidden"}`}
@@ -172,14 +216,14 @@ function AppShell() {
         <AnimatePresence mode="wait">
           <motion.div
             className={partyLobby ? "h-full" : undefined}
-            key={isWatchPage ? "/xem-phim" : location.pathname}
+            key={isWatchPage && !layeredWatch ? "/xem-phim" : background.pathname}
             initial={{ opacity: 0, y: partyRoute ? 0 : 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24, ease: "easeOut" }}
           >
             <ErrorBoundary region="routes">
-              <Routes location={location}>
+              <WatchLayerCovered.Provider value={layeredWatch}><Routes location={background}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/kham-pha/:filterType/:slug" element={<ExplorePage />} />
                 <Route path="/tim-kiem" element={<SearchPage />} />
@@ -193,20 +237,35 @@ function AppShell() {
                 <Route path="/thong-bao" element={<NotificationsPage />} />
                 <Route path="/cai-dat" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              </Routes></WatchLayerCovered.Provider>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-        {!partyLobby && !location.pathname.startsWith("/xem-chung/") && <div className="pb-24 md:pb-0">
+        {!partyLobby && !background.pathname.startsWith("/xem-chung/") && <div className="pb-24 md:pb-0">
           <AppFooter christmas={christmas} />
         </div>}
       </main>
+
+      {watchLocation && <section data-watch-layer={mini ? "mini" : "full"} aria-label="Trình xem phim">
+        <ErrorBoundary region="watch">
+          <Routes location={watchLocation}>
+            <Route path="/xem-phim/:slug" element={<WatchPage layered={{
+              mini,
+              touch: mobile,
+              minimize: minimizeWatch,
+              restore: () => navigate(watchLocation, { state: watchLocation.state }),
+              close: () => setMiniLocation(null),
+              updateMiniSearch,
+            }} />} />
+          </Routes>
+        </ErrorBoundary>
+      </section>}
 
       {christmas && <>
         <ChristmasAtmosphere theater={theater} />
         {location.pathname === "/" && <ChristmasLights placement="header" />}
       </>}
-      {!theater && <MobileBottomNav />}
+      {!theater && <div className="contents" inert={layeredWatch}><MobileBottomNav /></div>}
       <CommandPalette />
       <AuthModal />
       <ToastContainer />

@@ -32,19 +32,16 @@ Cinematic interface introduced in v1.0.7, captured in Chrome. The watch screen u
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
 - **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, PiP, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
-- **Mobile web experience** — Floating bottom navigation, 3-column grid, hamburger menu, and a touch-optimized player on iOS Safari and Android Chrome.
+- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback.
+- **Mobile web player** — Pull down from the top of the watch page to expand in portrait, swipe a black strip to return, or tap fullscreen for landscape playback. On both desktop and mobile web, Watch Together and Share sit below the video.
+- **Episode endings** — Auto-next shows a four-second countdown; the replay button lets you start over even with auto-next off.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
 ## Download & Installation
 
 Grab the latest installer from [GitHub Releases](https://github.com/kienit2407/rust-movie/releases/latest) and check the size beside the exact file for your platform. Rust Movie uses the operating system's WebView (WKWebView on macOS, WebView2 on Windows); it does not ship a separate Chromium runtime.
 
-| Measured Apple Silicon download | Size |
-| --- | ---: |
-| [Public v1.0.9 DMG](https://github.com/kienit2407/rust-movie/releases/tag/v1.0.9), before the in-app updater | 7.84 MB (7.47 MiB) |
-| v1.0.9 local test DMG with the updater, not a GitHub release asset | 8.43 MB (8.04 MiB) |
-
-These are download sizes (decimal MB and binary MiB), not the app's installed size. Builds and platforms can differ.
+The [project site](https://kienit2407.github.io/rust-movie/#download) shows the current Apple Silicon DMG download size from GitHub Releases. Installer sizes vary by version and platform.
 
 **macOS 11+ (Apple Silicon `aarch64` & Intel `x86_64`)**
 
@@ -62,7 +59,7 @@ These are download sizes (decimal MB and binary MiB), not the app's installed si
 
 ## Updating
 
-- **Desktop:** Install an updater-enabled build manually once. On a later signed release, the app shows what is new, downloads and verifies the package, and installs only when you choose **Restart to update**. Choose **Later** to keep the update action in the header. The public GitHub **v1.0.9** installer predates this feature; a local test installer with the same version is a separate build.
+- **Desktop:** Install an updater-enabled build manually once. On a later signed release, the app shows what is new, downloads and verifies the package, and installs only when you choose **Restart to update**. Choose **Later** to keep the update action in the header. Public installers **v1.0.10 and newer** include the updater.
 - **Web:** Open [rustmovie.cv](https://rustmovie.cv/). An eligible open tab reloads when the Home page is idle after a new deployment, not during playback or a watch party. The change notice is shown once for that build. A tab open from before this feature shipped needs one manual reload.
 - **Current version:** See the footer in the app or on the web. [Desktop release signing setup](docs/desktop-updater-release.md) is for maintainers.
 

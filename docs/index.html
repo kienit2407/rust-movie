@@ -1110,7 +1110,7 @@
     <section class="hero">
       <div class="container">
         <a class="release-chip" href="https://github.com/kienit2407/rust-movie/releases" target="_blank" rel="noopener">
-          <strong id="heroVersion">v1.0.9</strong>
+          <strong id="heroVersion">Releases</strong>
           <span class="sep">|</span>
           <span>macOS, Windows và Web</span>
           <span class="sep">|</span>
@@ -1165,8 +1165,8 @@
         <!-- Stats Strip -->
         <div class="stats rise">
           <div class="stat">
-            <div class="stat-num" id="macArmDownloadSize">7,84 MB</div>
-            <div class="stat-label" id="macArmDownloadLabel">Dung lượng tải DMG Apple Silicon · v1.0.9</div>
+            <div class="stat-num" id="macArmDownloadSize">—</div>
+            <div class="stat-label" id="macArmDownloadLabel">Dung lượng tải DMG Apple Silicon</div>
           </div>
           <div class="stat">
             <div class="stat-num">12</div>
@@ -1209,7 +1209,7 @@
               <span class="tour-num">02</span>
               <div>
                 <h3>Phòng chiếu và lịch sử xem</h3>
-                <p>Quay lại phim vừa xem, tìm nhanh số tập và đổi nguồn bằng thẻ có poster. Hỗ trợ toàn màn hình và thao tác tua trên điện thoại.</p>
+                <p>Tiếp tục từ lịch sử, chọn tập hoặc đổi nguồn theo poster. Khi hết tập, đếm ngược 4 giây để phát tập sau hoặc bấm Xem lại.</p>
               </div>
             </button>
 
@@ -1225,7 +1225,7 @@
               <span class="tour-num">04</span>
               <div>
                 <h3>Trải nghiệm di động trên trình duyệt</h3>
-                <p>Thanh điều hướng đáy nổi kiểu ứng dụng gốc, lưới 3 cột gọn mắt và không cần cài thêm trên iOS hay Android.</p>
+                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại hoặc bấm toàn màn hình để xem ngang. Không cần cài thêm app.</p>
               </div>
             </button>
           </div>
@@ -1259,6 +1259,16 @@
             alt="Phòng xem chung Rust Movie với màn chiếu, nút nhắn tin và sơ đồ ghế" />
           <figcaption>Phòng thử trên bản web với sơ đồ ghế đang mở.</figcaption>
         </figure>
+      </div>
+    </section>
+
+    <section id="trinh-phat" class="section" aria-labelledby="player-title">
+      <div class="container">
+        <div class="section-head rise">
+          <div class="eyebrow">// MỚI TRONG 1.0.11</div>
+          <h2 id="player-title" class="section-title">Thu nhỏ phim, vẫn xem tiếp.</h2>
+          <p class="section-desc">Mini player trên web máy tính và điện thoại giữ phim chạy khi bạn chuyển trang. Kéo khung về cạnh trái hoặc phải, rồi chạm vào phim để trở lại khung lớn. Nút Xem chung và Chia sẻ nằm ngay dưới phim trên cả hai.</p>
+        </div>
       </div>
     </section>
 
@@ -1300,7 +1310,7 @@
             <div class="eyebrow">// TẢI XUỐNG MIỄN PHÍ</div>
             <h2 class="section-title">Chọn bản cài cho thiết bị của bạn.</h2>
             <p class="section-desc">
-              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">v1.0.9</strong>, lấy trực tiếp từ GitHub Releases.
+              Phiên bản mới nhất: <strong id="dlVersion" style="color: var(--ink);">xem trên GitHub</strong>, lấy trực tiếp từ GitHub Releases.
             </p>
           </div>
 
@@ -1362,10 +1372,10 @@
           </div>
 
           <p class="dl-footnote" id="desktopUpdateSupport">
-            Bản GitHub v1.0.9 chưa tự cập nhật. Khi có bản hỗ trợ updater, bạn cần cài tay bản đó một lần.
+            Bản cài từ v1.0.10 hỗ trợ tự cập nhật. Nếu đang dùng bản cũ hơn chưa có updater, hãy cài tay bản mới một lần.
           </p>
           <p class="dl-footnote">
-            Bản thử nội bộ v1.0.9 có updater cho Apple Silicon đo được <strong>8,43 MB</strong>; đây không phải tệp GitHub v1.0.9.
+            Dung lượng tải phụ thuộc vào phiên bản và nền tảng. Xem kích cỡ từng tệp trên GitHub Releases.
             Dung lượng trên là dung lượng tải, không phải dung lượng sau khi cài.
           </p>
           <p class="dl-footnote">
@@ -1470,8 +1480,6 @@
       const WEB_APP_URL = 'https://rustmovie.cv';
 
       const REPO = 'kienit2407/rust-movie';
-      const FALLBACK_TAG = 'v1.0.9';
-      const FALLBACK_MAC_ARM_BYTES = 7836296;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // 1. Live WebGL Warped Cinema Mesh (inspired by ytm-rs low-res GPU bilinear blur)
@@ -1703,7 +1711,7 @@
         const base = `https://github.com/${REPO}/releases/download/${tag}`;
         const pick = (re, fallback) => assets.find((a) => re.test(a.name))?.browser_download_url || fallback;
         const armDmg = assets.find((asset) => /macos-aarch64\.dmg$/i.test(asset.name));
-        const armBytes = armDmg?.size ?? (tag === FALLBACK_TAG ? FALLBACK_MAC_ARM_BYTES : null);
+        const armBytes = armDmg?.size;
         const size = Number.isFinite(armBytes) && armBytes > 0
           ? new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(armBytes / 1000000) + ' MB'
           : '—';
@@ -1712,9 +1720,7 @@
         const updater = assets.some((asset) => asset.name === 'latest.json');
         document.getElementById('desktopUpdateSupport').textContent = updater
           ? `Bản ${tag} trên GitHub hỗ trợ tự cập nhật cho app đã cài bản có updater. Nếu đang dùng bản cũ chưa có updater, cài tay một lần.`
-          : tag === FALLBACK_TAG
-            ? 'Bản GitHub v1.0.9 chưa tự cập nhật. Khi có bản hỗ trợ updater, bạn cần cài tay bản đó một lần.'
-            : 'Tự cập nhật chỉ hoạt động trên các bản có gói cập nhật đã ký. Xem tài sản trong trang GitHub Releases.';
+          : 'Tự cập nhật chỉ hoạt động trên các bản có gói cập nhật đã ký. Xem tài sản trong trang GitHub Releases.';
 
         const urls = {
           macArmDmg: pick(/macos-aarch64\.dmg$/i, `${base}/rust-movie-${ver}-macos-aarch64.dmg`),
@@ -1757,8 +1763,6 @@
           document.getElementById('card-web')?.classList.add('is-yours');
         }
       }
-
-      applyRelease(FALLBACK_TAG, []);
 
       // ── Gắn domain web app vào mọi chỗ đánh dấu (chỉ phụ thuộc WEB_APP_URL) ──
       const webDomain = WEB_APP_URL.replace(/^https?:\/\//, '');

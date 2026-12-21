@@ -64,7 +64,7 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
   const single = names.length === 1;
 
   return (
-    <div className="watch-source-picker" data-source-picker={placement} data-single-source={single || undefined}>
+    <div className="watch-source-picker" data-source-picker={placement}>
       <div className="watch-source-label" id={headingId}><HardDrivesIcon size={15} aria-hidden /> Nguồn phát</div>
       {/* Match the app's horizontal source strip on phones; clicking never scrolls the full page. */}
       <div data-motion-group="compact" className="watch-source-options" ref={chips} role="radiogroup" aria-labelledby={headingId} data-ep-strip>

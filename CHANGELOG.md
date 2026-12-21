@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.11]
+
+- Mini player trên web máy tính và điện thoại: thu nhỏ để tiếp tục duyệt phim mà không ngắt phát, kéo để bám cạnh trái hoặc phải, chạm để quay lại trình phát.
+- Web mobile: kéo từ đầu trang để mở rộng dọc, vuốt dải đen để thu lại; nút toàn màn hình chuyển video sang ngang. Nút Chi tiết phim nằm trong khung và ẩn cùng điều khiển.
+- Tự chuyển tập ổn định hơn với nguồn HLS; giữ đếm ngược 4 giây. Khi xem hết phim hoặc tập, nút Xem lại cho phép phát lại ngay, kể cả khi tắt tự chuyển tập.
+- Gọn phần nguồn phát và thanh điều khiển: thẻ một nguồn không giãn cả hàng, mốc thời gian chuyển mềm, dấu tua nằm trong hình phim. Nút Xem chung và Chia sẻ ở dưới phim trên web máy tính và điện thoại.
+
 ## [1.0.10]
 
 - App desktop báo bản có thể cập nhật, tải gói có chữ ký và giữ nút khởi động lại trên header nếu chọn Để sau.

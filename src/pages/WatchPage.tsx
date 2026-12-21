@@ -1,13 +1,14 @@
+import { isVideoLetterbox } from "../utils/videoLetterbox";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon } from "../components/Icon";
+import { ArrowLeftIcon, CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
 import { getMovieDetail, getMoviesByFilter, listWatchHistory, openFeedbackGmail } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CrabLoading from "../components/CrabLoading";
-import VideoPlayer from "../components/VideoPlayer";
+import VideoPlayer, { type MobilePlayerView, type MiniPlayerDock } from "../components/VideoPlayer";
 import CommentsSection from "../components/CommentsSection";
 import { ErrorState } from "../components/StateViews";
 import { formatDurationMs, normalizeEpisodeLabel } from "../utils/format";
@@ -28,7 +29,16 @@ const RESUME_PROMPT_MIN_MS = 10_000;
 const NO_SERVERS: MovieDetail["episodes"] = [];
 const NO_EPISODES: MovieDetail["episodes"][number]["serverData"] = [];
 
-export default function WatchPage() {
+type WatchLayer = {
+  mini: boolean;
+  touch: boolean;
+  minimize: () => void;
+  restore: () => void;
+  close: () => void;
+  updateMiniSearch: (search: string) => void;
+};
+
+export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const { slug = "" } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -41,6 +51,58 @@ export default function WatchPage() {
   const [trailId, setTrailId] = useState<number>();
   const watchPageRef = useRef<HTMLDivElement>(null);
   const restoreDrawerFocus = useRef(false);
+  const pull = useRef<{ x: number; y: number; time: number; action: "expand" | "collapse" | "mini"; pointerId?: number } | null>(null);
+  const [mobileView, setMobileView] = useState<MobilePlayerView>("inline");
+  const [strongPull, setStrongPull] = useState(false);
+  const [miniDock, setMiniDock] = useState<MiniPlayerDock | null>(null);
+  const beginPull = (target: HTMLElement, x: number, y: number, pointerId?: number) => {
+    if (!layered?.touch || layered.mini || mobileView === "landscape") return false;
+    if (target.closest('button, a, input, [role="slider"], [data-player-settings]')) return false;
+    const collapse = mobileView === "portrait";
+    if (collapse) {
+      const video = target.closest("[data-theater]")?.querySelector("video") ?? null;
+      if (!(isVideoLetterbox(video, y) ?? Boolean(target.closest("[data-portrait-letterbox]")))) return false;
+    } else if ((target.closest("[data-watch-layer]")?.scrollTop ?? 0) > 1) return false;
+    const action = collapse ? "collapse" : target.closest("[data-gesture-surface]") ? "mini" : "expand";
+    pull.current = { x, y, time: performance.now(), action, pointerId };
+    return true;
+  };
+  const endPull = (clientX: number, clientY: number) => {
+    const start = pull.current;
+    pull.current = null;
+    if (!start || !layered || mobileView !== (start.action === "collapse" ? "portrait" : "inline")) return;
+    const dy = clientY - start.y;
+    const travel = start.action === "collapse" ? Math.abs(dy) : dy;
+    if (travel < 55 || Math.abs(clientX - start.x) > travel * .58) return;
+    if (start.action === "collapse") {
+      setStrongPull(false);
+      setMobileView("inline");
+      watchPageRef.current?.closest("[data-watch-layer]")?.scrollTo({ top: 0 });
+      return true;
+    }
+    if (start.action === "mini") {
+      layered.minimize();
+      return true;
+    }
+    setStrongPull(dy > 110 || dy / Math.max(1, performance.now() - start.time) > .65);
+    setMobileView("portrait");
+    return true;
+  };
+
+  useEffect(() => {
+    if (mobileView === "landscape" || !layered?.touch) return;
+    const page = watchPageRef.current;
+    const keepPullGesture = (event: globalThis.TouchEvent) => {
+      const start = pull.current;
+      const touch = event.touches[0];
+      if (!start || !touch) return;
+      const delta = touch.clientY - start.y;
+      const dy = start.action === "collapse" ? Math.abs(delta) : delta;
+      if (dy > 8 && dy > Math.abs(touch.clientX - start.x) && event.cancelable) event.preventDefault();
+    };
+    page?.addEventListener("touchmove", keepPullGesture, { passive: false });
+    return () => page?.removeEventListener("touchmove", keepPullGesture);
+  }, [mobileView, layered?.touch]);
 
   const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
@@ -160,14 +222,17 @@ export default function WatchPage() {
     if (stop?.server === serverIdx && stop.episode === epIdx) watchTrail.update(trailId, { position });
   }, [slug, trailId, serverIdx, epIdx]);
 
+  const mini = layered?.mini;
+  const updateMiniSearch = layered?.updateMiniSearch;
   const updateUrl = useCallback(
     (s: number, e: number) => {
       const next = new URLSearchParams(searchParams);
       next.set("server", String(s));
       next.set("ep", String(e));
-      setSearchParams(next, { replace: true, state: location.state });
+      if (mini) updateMiniSearch?.(`?${next}`);
+      else setSearchParams(next, { replace: true, state: location.state });
     },
-    [searchParams, setSearchParams, location.state],
+    [searchParams, setSearchParams, location.state, mini, updateMiniSearch],
   );
 
   const selectEpisode = useCallback(
@@ -272,6 +337,20 @@ export default function WatchPage() {
     setResumePrompt(null);
   };
 
+  const shareMovie = async () => {
+    if (!movie) return;
+    const url = `https://rustmovie.cv/#/phim/${encodeURIComponent(movie.slug)}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: movie.name, url }); return; }
+      catch (error) { if (error instanceof DOMException && error.name === "AbortError") return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Đã sao chép liên kết phim.");
+    } catch {
+      showToast("Không sao chép được liên kết.");
+    }
+  };
   const favorite = movie ? isFavorite(movie.slug) : false;
   const showEpisodeControls = episodes.length > 0 && !standAlone;
   const showSource = sourceIndexes.length > 0;
@@ -280,8 +359,48 @@ export default function WatchPage() {
       ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
         ? "Phụ đề" : movie?.lang;
 
+  const detailsLink = movie && (
+    <Link to={`/phim/${movie.slug}`} replace aria-label="Chi tiết phim"
+      className={layered?.touch
+        ? "pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full bg-black/45 text-white"
+        : "watch-action gap-2 px-2"}
+      onClick={(event) => {
+        if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigate(-1);
+      }}>
+      {layered?.touch ? <CaretDownIcon size={21} weight="bold" aria-hidden /> : <><ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span></>}
+    </Link>
+  );
+
   return (
-    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" ref={watchPageRef}>
+    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
+      onPointerDownCapture={(event) => {
+        const target = event.target as HTMLElement;
+        const grip = target.closest<HTMLElement>("[data-watch-header], [data-portrait-letterbox]");
+        if (event.isPrimary && (grip || event.pointerType === "mouse" || mobileView === "portrait") &&
+          beginPull(target, event.clientX, event.clientY, event.pointerId)) {
+          (grip ?? event.currentTarget).setPointerCapture(event.pointerId);
+        }
+      }}
+      onPointerUpCapture={(event) => {
+        if (pull.current?.pointerId === event.pointerId && endPull(event.clientX, event.clientY)) event.preventDefault();
+      }}
+      onPointerCancelCapture={(event) => {
+        if (pull.current?.pointerId === event.pointerId) pull.current = null;
+      }}
+      onTouchStartCapture={(event: TouchEvent<HTMLDivElement>) => {
+        if (event.touches.length !== 1) { pull.current = null; return; }
+        if (pull.current?.pointerId != null) return;
+        const { clientX, clientY } = event.touches[0];
+        beginPull(event.target as HTMLElement, clientX, clientY);
+      }}
+      onTouchEndCapture={(event: TouchEvent<HTMLDivElement>) => {
+        if (pull.current?.pointerId != null) return;
+        const touch = event.changedTouches[0];
+        if (touch && endPull(touch.clientX, touch.clientY)) event.preventDefault();
+      }}
+      onTouchCancelCapture={() => { if (pull.current?.pointerId == null) pull.current = null; }}>
       {prompt && <Dialog.Root open onOpenChange={(open) => {
         if (!open) navigate(`/phim/${encodeURIComponent(slug)}`, { replace: true });
       }}>
@@ -311,23 +430,15 @@ export default function WatchPage() {
         {error ? (
           <div className="px-5 py-24"><ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} /></div>
         ) : movie ? <div className="watch-film-enter">
-        <header className="flex min-h-14 items-center gap-2 mobile-page-gutter sm:px-4 lg:px-0">
-          <Link to={`/phim/${movie.slug}`} replace className="watch-action gap-2 px-2" aria-label="Chi tiết phim"
-            onClick={(event) => {
-              if (!backToKnownDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              navigate(-1);
-            }}
-          >
-            <ArrowLeftIcon size={18} aria-hidden /><span>Chi tiết phim</span>
-          </Link>
-          {currentEp?.linkM3u8 && <Link
+        {(!layered?.touch || !currentEp) && <header data-watch-header className="flex min-h-14 items-center gap-2 mobile-page-gutter sm:px-4 lg:px-0">
+          {detailsLink}
+          {!layered && currentEp?.linkM3u8 && <Link
             to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
             className="watch-action ml-auto gap-2 px-3">Xem chung</Link>}
-        </header>
+        </header>}
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
-            <div className="watch-film-video overflow-hidden bg-black lg:rounded-lg">
+            <div className="watch-film-video overflow-hidden rounded-[10px] bg-black">
               {prompt ? <div aria-hidden className="aspect-video bg-black" /> : currentEp ? (
                 <VideoPlayer
                   key={`${slug}-${serverIdx}-${epIdx}`}
@@ -338,6 +449,11 @@ export default function WatchPage() {
                   episodeLabel={currentEpLabel}
                   initialPositionMs={resumeMs}
                   hasNextEpisode={nextEpisodeIndex >= 0}
+                  watchLayer={layered ? { ...layered, dock: miniDock, setDock: setMiniDock } : undefined}
+                  mobileView={mobileView}
+                  onMobileView={(view) => { setStrongPull(false); setMobileView(view); }}
+                  strongPull={strongPull}
+                  returnToDetails={layered?.touch ? detailsLink : undefined}
                   onNextEpisode={handleEnded}
                   previousMovie={prevStop ? { title: prevStop.title, onNavigate: () => moveBetweenMovies(-1) } : undefined}
                   nextMovie={nextStop ? { title: nextStop.title, onNavigate: () => moveBetweenMovies(1) } : undefined}
@@ -363,13 +479,25 @@ export default function WatchPage() {
               </div>
               <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl">{movie.name}</h1>
               {movie.originName && movie.originName !== movie.name && <p className="mt-1 text-sm text-[var(--text-secondary)]">{movie.originName}</p>}
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" data-mobile-watch-actions={layered?.touch || undefined}>
                 <Button variant="default" data-film-action="primary" className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>
                   <HeartIcon size={18} weight={favorite ? "fill" : "regular"} aria-hidden /> Yêu thích
                 </Button>
                 <Button data-film-action="secondary" className="gap-2 px-3" onClick={() => void openFeedbackGmail({ movieName: movie.name, movieSlug: movie.slug })}>
                   <FlagIcon size={18} aria-hidden /> Báo lỗi
                 </Button>
+                {layered && currentEp?.linkM3u8 && (
+                  <Link to={`/xem-chung?phim=${encodeURIComponent(movie.slug)}&nguon=${serverIdx}&tap=${epIdx}`}
+                    data-film-action="secondary"
+                    className="watch-button watch-button-label inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap">
+                    <TicketIcon size={18} aria-hidden /> Xem chung
+                  </Link>
+                )}
+                {layered && (
+                  <Button data-film-action="secondary" className="size-11" style={{ paddingInline: 0 }} aria-label="Chia sẻ" title="Chia sẻ" onClick={() => void shareMovie()}>
+                    <ShareIcon size={18} aria-hidden />
+                  </Button>
+                )}
               </div>
             </section>
           </div>

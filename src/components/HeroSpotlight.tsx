@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { WatchLayerCovered } from "../context/WatchLayerContext";
+import { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
@@ -45,6 +46,7 @@ function HeroSkeleton({ loading }: { loading: boolean }) {
 
 export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   const navigate = useNavigate();
+  const covered = useContext(WatchLayerCovered);
   const { isFavorite, toggleFavorite } = useApp();
   const { t } = useI18n();
 
@@ -65,12 +67,12 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
   }, []);
 
   useEffect(() => {
-    if (loading || total <= 1 || controlsHovered || dragging || keyboardFocus || tabHidden) return;
+    if (covered || loading || total <= 1 || controlsHovered || dragging || keyboardFocus || tabHidden) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % total);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
-  }, [activeIndex, loading, total, controlsHovered, dragging, keyboardFocus, tabHidden]);
+  }, [activeIndex, covered, loading, total, controlsHovered, dragging, keyboardFocus, tabHidden]);
 
   const goTo = useCallback((i: number) => setIndex(i), []);
 
