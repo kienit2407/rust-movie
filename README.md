@@ -37,6 +37,10 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 | --- | --- | --- |
 | ![Playback settings menu with a distinct icon for each option](docs/screenshots/player-settings.webp) | ![Ambient glow and its controls on desktop](docs/screenshots/player-ambient.webp) | <img src="docs/screenshots/player-ambient-mobile.webp" width="190" alt="Ambient controls in the blurred mobile settings sheet" /> |
 
+| Mobile: compact playback controls | Mobile: expanded episodes | Mobile: mini player |
+| --- | --- | --- |
+| <img src="docs/screenshots/mobile-player.webp" width="190" alt="Larger playback icons with a slimmer control cluster below the timeline" /> | <img src="docs/screenshots/mobile-episodes.webp" width="190" alt="Expanded episode picker with the current episode selected" /> | <img src="docs/screenshots/mobile-mini-player.webp" width="190" alt="Mini player on Home with the episode list hidden" /> |
+
 [Explore the interactive interface tour on the project site.](https://kienit2407.github.io/rust-movie/#tour)
 
 ## Key Features
@@ -47,7 +51,7 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 - **Desktop Theater mode** — On macOS and Windows, select the **Nhà hát** icon next to Fullscreen in the player controls to widen the player. Sources and episodes stack under the film information, before comments. Select **Nhà hát** again to restore the sidebar without restarting the video. Desktop web and mobile web do not show this toggle.
 - **Compact comments** — On desktop, comments align with the player and sit close to the playback actions. Smaller GIFs keep the discussion readable. Liking or unliking a comment updates the icon and count immediately; if saving fails, the previous state is restored.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
-- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback. It stays in the current tab; there is no separate Picture-in-Picture window.
+- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback. It stays in the current tab; the watch-page episode list is hidden while minimized, and there is no separate Picture-in-Picture window.
 - **Mobile web player** — Pull down from the top of the watch page to expand in portrait, swipe a black strip to return, or tap fullscreen for landscape playback. On both desktop and mobile web, Watch Together and Share sit below the video.
 - **Watch Together** — Create a private room for 2, 3, or 10, share an invitation, choose seats, and chat during synchronized playback.
 - **Ambient lighting** — Open the gear menu and choose **Ambient** to project colors from the edges of a supported video. Adjust intensity, spread, or blur, or use **Đặt lại** to restore the defaults. Ambient replaces, rather than overlays, the poster background; turning it off or using an unsupported source restores the poster. Available on desktop and mobile web.

@@ -87,10 +87,11 @@
     inset: 5px;
     background: color-mix(in srgb, var(--watch-film-accent) 19%, rgb(6 7 9 / .92));
   }
-  .player-hud-transport button > svg { width: 15px; height: 15px; }
-  .player-hud-transport .watch-film-play > svg { width: 18px; height: 18px; }
-  .player-hud-bottom .watch-control > svg { width: 14px; height: 14px; }
+  .player-hud-transport button > svg { width: 19px; height: 19px; }
+  .player-hud-transport .watch-film-play > svg { width: 22px; height: 22px; }
+  .player-hud-bottom .watch-control > svg { width: 18px; height: 18px; }
   .player-hud-bottom { padding-bottom: max(2px, env(safe-area-inset-bottom)); }
+  .player-hud-actions { margin-top: 3px; }
   .player-hud-actions button { min-height: 36px; }
   .player-hud-actions .watch-control { height: 36px; }
   .watch-film-theme [data-theater] .player-hud-actions .watch-control::before { inset: 4px 8px; }
@@ -125,6 +126,12 @@
   visibility: hidden;
   pointer-events: none;
 }
+/* Expanded Motion content sets its own inline visibility. In mini mode only
+   the player subtree may paint or receive focus, even during a disclosure animation. */
+[data-watch-layer="mini"] :where(:not([data-player-mode="mini"], [data-player-mode="mini"] *)) {
+  visibility: hidden !important;
+}
+
 [data-watch-covered] :where(*, *::before, *::after) { animation-play-state: paused !important; }
 [data-watch-layer] .watch-page { min-height: 100dvh; }
 

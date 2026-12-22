@@ -206,6 +206,28 @@
   }
 }
 @media (max-width: 639px), (pointer: coarse) {
-  .watch-film-theme [data-player-control-cluster] { gap: 0; padding: 0 2px; }
+  .watch-film-theme [data-player-control-cluster] {
+    position: relative;
+    isolation: isolate;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* A smaller visible glass pill without shrinking the touch targets. */
+  .watch-film-theme [data-player-control-cluster]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px 0;
+    border: 1px solid rgb(255 255 255 / .16);
+    border-radius: 999px;
+    background: rgb(12 13 17 / .72);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
   .watch-film-theme [data-theater] [data-player-control-cluster] .watch-control { min-height: 40px; }
 }
