@@ -10,7 +10,7 @@
   background-color: #0a0a0c;
   color: #f5f5f7;
 }
-.watch-film-content { position: relative; z-index: 1; max-width: 1568px; }
+.watch-film-content { position: relative; z-index: 1; }
 @media (min-width: 1024px) {
   .watch-film-content { padding-inline: 32px; }
   .watch-film-comments > .film-discussion { width: 100%; }
