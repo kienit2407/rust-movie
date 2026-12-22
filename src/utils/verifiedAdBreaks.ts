@@ -112,31 +112,67 @@ export function parseVodPlaylist(text: string, base: string): AdSegment[] {
   return out;
 }
 
-export async function loadNativeAdBreaks(url: string, signal: AbortSignal): Promise<{ ranges: AdRange[]; duration: number } | null> {
+// Native browsers receive a multivariant playlist instead of the media playlist
+// on some sources. Follow only advertised HTTP(S) variants and require agreement.
+function masterVariants(text: string, base: string): string[] {
+  const lines = text.split(/\r?\n/).map(line => line.trim());
+  const variants = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith("#EXT-X-STREAM-INF:")) continue;
+    const uri = lines[i + 1];
+    if (!uri || uri.startsWith("#")) return [];
+    const url = new URL(uri, base);
+    if (!["http:", "https:"].includes(url.protocol)) return [];
+    variants.add(url.href);
+  }
+  return variants.size <= 4 ? [...variants] : [];
+}
+
+async function readBoundedPlaylist(url: string, signal: AbortSignal): Promise<{ text: string; base: string } | null> {
+  const response = await fetch(url, { signal, credentials: "omit" });
+  if (!response.ok || !response.body || Number(response.headers.get("content-length") || 0) > 512_000) {
+    void response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0, text = "";
   try {
-    const response = await fetch(url, { signal, credentials: "omit" });
-    if (!response.ok || !response.body || Number(response.headers.get("content-length") || 0) > 512_000) {
-      void response.body?.cancel().catch(() => undefined);
-      return null;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 512_000) return null;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > 32 && !text.trimStart().startsWith("#EXTM3U")) return null;
     }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let size = 0, text = "";
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > 512_000) return null;
-        text += decoder.decode(value, { stream: true });
-        if (text.length > 32 && !text.trimStart().startsWith("#EXTM3U")) return null;
-      }
-      text += decoder.decode();
-    } finally { void reader.cancel().catch(() => undefined); }
-    // With adaptive native playback the selected rendition may differ. Fail closed.
-    const segments = parseVodPlaylist(text, response.url || url);
-    const last = segments.at(-1);
-    if (!last || signal.aborted) return null;
-    return { ranges: await findVerifiedAdBreaks(segments), duration: last.start + last.duration };
+    text += decoder.decode();
+    return { text, base: response.url || url };
+  } finally { void reader.cancel().catch(() => undefined); }
+}
+
+export async function loadNativeAdBreaks(url: string, signal: AbortSignal, signatures = REVIEWED): Promise<{ ranges: AdRange[]; duration: number } | null> {
+  try {
+    const root = await readBoundedPlaylist(url, signal);
+    if (!root || signal.aborted) return null;
+    const variants = masterVariants(root.text, root.base);
+    // A malformed or oversized master is not a media playlist.
+    if (root.text.includes("#EXT-X-STREAM-INF:") && !variants.length) return null;
+    const manifests = variants.length
+      ? await Promise.all(variants.map(uri => readBoundedPlaylist(uri, signal)))
+      : [root];
+    const plans = await Promise.all(manifests.map(async manifest => {
+      if (!manifest || signal.aborted) return null;
+      const segments = parseVodPlaylist(manifest.text, manifest.base);
+      const last = segments.at(-1);
+      if (!last) return null;
+      return { ranges: await findVerifiedAdBreaks(segments, signatures), duration: last.start + last.duration };
+    }));
+    const first = plans[0];
+    if (!first || signal.aborted) return null;
+    if (!plans.every(plan => plan && Math.abs(plan.duration - first.duration) < .08 &&
+      plan.ranges.length === first.ranges.length && plan.ranges.every((range, i) =>
+        Math.abs(range.start - first.ranges[i].start) < .08 && Math.abs(range.end - first.ranges[i].end) < .08))) return null;
+    return first;
   } catch { return null; }
 }

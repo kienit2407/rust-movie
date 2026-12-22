@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createCleanTimeline, findVerifiedAdBreaks, getAdSkipTarget, parseVodPlaylist, type AdSegment } from "./verifiedAdBreaks";
+import { describe, expect, it, vi } from "vitest";
+import { createCleanTimeline, findVerifiedAdBreaks, getAdSkipTarget, loadNativeAdBreaks, parseVodPlaylist, type AdSegment } from "./verifiedAdBreaks";
 
 const digest = async (url: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(new URL(url).origin + new URL(url).pathname)))].map(x => x.toString(16).padStart(2,"0")).join("");
 const urls = ["https://media.example/ad-1.ts", "https://media.example/ad-2.ts"];
@@ -53,5 +53,25 @@ describe("continuous clean timeline", () => {
     expect(t.toSource(t.toClean(70))).toBeCloseTo(70);
     expect(t.toSource(t.toClean(51))).toBeCloseTo(55.2);
     expect(createCleanTimeline([],100).toSource(41)).toBe(41);
+  });
+});
+
+describe("native HLS playlist resolution", () => {
+  const root = "https://media.example/master.m3u8";
+  const media = "#EXTM3U\n#EXTINF:10,\nfilm.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:3,\nad-1.ts\n#EXTINF:4,\nad-2.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:10,\nfilm2.ts\n#EXT-X-ENDLIST\n";
+  const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nhigh.m3u8\n";
+  it("loads one bounded child per rendition and detects the same break", async () => {
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async url => new Response(String(url) === root ? master : media));
+    try {
+      expect(await loadNativeAdBreaks(root, new AbortController().signal, [signature])).toEqual({ ranges:[{start:9.92,end:17}], duration:27 });
+      expect(fetcher.mock.calls.map(call => call[0])).toEqual([root,"https://media.example/low.m3u8","https://media.example/high.m3u8"]);
+    } finally { fetcher.mockRestore(); }
+  });
+  it("fails closed when any rendition differs, is invalid, or unavailable", async () => {
+    for (const invalid of [media.replace("ad-2.ts","film-extra.ts"), media.replace("EXT-X-ENDLIST",""), "not a playlist"]) {
+      const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async url => new Response(String(url) === root ? master : String(url).endsWith("low.m3u8") ? media : invalid));
+      try { expect(await loadNativeAdBreaks(root,new AbortController().signal,[signature])).toBeNull(); }
+      finally { fetcher.mockRestore(); }
+    }
   });
 });
