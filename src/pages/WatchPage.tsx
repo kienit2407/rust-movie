@@ -56,7 +56,16 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const restoreDrawerFocus = useRef(false);
   const pull = useRef<{ x: number; y: number; time: number; action: "expand" | "collapse" | "mini"; pointerId?: number } | null>(null);
   const [mobileView, setMobileView] = useState<MobilePlayerView>("inline");
-  const [desktopTheater, setDesktopTheater] = useState(false);
+  const [theaterRequested, setDesktopTheater] = useState(false);
+  const [desktopViewport, setDesktopViewport] = useState(() => matchMedia("(min-width: 1024px) and (pointer: fine)").matches);
+  useEffect(() => {
+    const query = matchMedia("(min-width: 1024px) and (pointer: fine)");
+    const update = () => setDesktopViewport(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const theaterAvailable = desktopViewport && !layered?.touch;
+  const desktopTheater = theaterAvailable && theaterRequested;
   const localDesktopPreview = import.meta.env.DEV && import.meta.env.VITE_RUSTMOVIE_LOCAL_THEATER === "1" && !layered?.touch;
   const desktopNative = (!layered && isTauriRuntime()) || localDesktopPreview;
   const [strongPull, setStrongPull] = useState(false);
@@ -433,7 +442,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   );
 
   return (
-    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={(desktopNative && desktopTheater) || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
+    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={desktopTheater || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         const grip = target.closest<HTMLElement>("[data-watch-header], [data-portrait-letterbox]");
@@ -519,7 +528,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                   onVideoElement={setAmbientVideo}
                   ambient={{ settings: ambientSettings, onChange: setAmbientSettings, usingVideo: useAmbientBackdrop }}
                   desktopTheater={desktopTheater}
-                  onToggleDesktopTheater={desktopNative ? () => setDesktopTheater((active) => !active) : undefined}
+                  onToggleDesktopTheater={theaterAvailable ? () => setDesktopTheater((active) => !active) : undefined}
                   returnToDetails={layered?.touch ? detailsLink : undefined}
                   onNextEpisode={handleEnded}
                   onAutoAdvance={handleAutoAdvance}

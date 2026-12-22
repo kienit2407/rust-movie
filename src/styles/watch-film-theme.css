@@ -14,7 +14,7 @@
 @media (min-width: 1024px) {
   .watch-film-content { padding-inline: 32px; }
   .watch-film-comments > .film-discussion { width: 100%; }
-  [data-native-watch] { --desktop-stage-height: max(320px, calc(100dvh - var(--desktop-titlebar-height, 0px) - 68px)); }
+  .watch-film-theme { --desktop-stage-height: max(320px, calc(100dvh - var(--desktop-titlebar-height, 0px) - 68px)); }
   [data-native-watch] .watch-film-content { max-width: none; padding-inline: 20px; }
   [data-native-watch] .watch-film-video > .aspect-video:not(.fixed):not(:fullscreen) { max-height: var(--desktop-stage-height); }
   [data-desktop-theater] .watch-film-content { padding-inline: 12px; }
