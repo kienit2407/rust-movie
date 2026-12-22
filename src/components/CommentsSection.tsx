@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import {
-  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, SmileyStickerIcon, ThumbsUpIcon, TrashIcon,
+  CaretDownIcon, CaretUpIcon, ChatCircleIcon, FlagIcon, PaperPlaneTiltIcon, SmileyStickerIcon, ThumbsUpIcon, TrashIcon, XIcon,
 } from "./Icon";
 import { useReducedMotion } from "motion/react";
 import { useApp } from "../context/AppContext";
@@ -249,7 +250,7 @@ function CommentEntry({ comment, missing = false, own, savingLike, react, reply,
   </article>;
 }
 
-function MovieThreads({ movieSlug }: { movieSlug: string }) {
+function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; watchMobile?: boolean }) {
   const { user, profile, setAuthModalOpen, showToast } = useApp();
   const { t } = useI18n();
   const [roots, setRoots] = useState<CommentPage>();
@@ -262,6 +263,72 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
   const reactionRevision = useRef(0);
   const confirmedLikes = useRef(new Map<string, { liked: boolean; revision: number }>());
   const rootId = useId();
+  const previewId = useId();
+  const previewRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetBounds, setSheetBounds] = useState({ top: 0, height: 0 });
+  const [sheetAccent, setSheetAccent] = useState<string>();
+  const restoreScroll = useRef<{ layer: HTMLElement; top: number } | null>(null);
+  const mobileContainerRef = useCallback((element: HTMLElement | null) => {
+    setPortalTarget(element?.closest<HTMLElement>("[data-watch-layer]") ?? null);
+  }, []);
+  const alignAndOpen = () => {
+    const layer = portalTarget;
+    const player = layer?.querySelector<HTMLElement>(".watch-film-video");
+    if (!layer || !player) return;
+    restoreScroll.current = { layer, top: layer.scrollTop };
+    const playerRect = player.getBoundingClientRect();
+    const visibleTop = Math.max(layer.getBoundingClientRect().top, window.visualViewport?.offsetTop ?? 0);
+    if (playerRect.top < visibleTop - 1) {
+      layer.scrollTo({ top: Math.max(0, layer.scrollTop + playerRect.top - visibleTop), behavior: "instant" });
+    }
+    const theme = previewRef.current?.closest<HTMLElement>(".watch-film-theme");
+    setSheetAccent(theme ? getComputedStyle(theme).getPropertyValue("--watch-film-accent").trim() : undefined);
+    setSheetOpen(true);
+  };
+  const closeSheet = () => {
+    const restore = restoreScroll.current;
+    restoreScroll.current = null;
+    setSheetOpen(false);
+    if (restore?.layer.isConnected) restore.layer.scrollTo({ top: restore.top, behavior: "instant" });
+    requestAnimationFrame(() => previewRef.current?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (!watchMobile) { setSheetOpen(false); restoreScroll.current = null; }
+  }, [watchMobile]);
+  useLayoutEffect(() => {
+    if (!watchMobile || !sheetOpen || !portalTarget) return;
+    const player = portalTarget.querySelector<HTMLElement>(".watch-film-video");
+    if (!player) return;
+    const measure = () => {
+      const viewport = window.visualViewport;
+      const top = Math.max(0, player.getBoundingClientRect().bottom);
+      const bottom = Math.min(window.innerHeight, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight));
+      setSheetBounds((before) => before.top === top && before.height === Math.max(0, bottom - top) ? before : { top, height: Math.max(0, bottom - top) });
+    };
+    const previousOverflow = portalTarget.style.overflowY;
+    portalTarget.style.overflowY = "hidden";
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(player);
+    observer.observe(portalTarget);
+    portalTarget.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure, { passive: true });
+    window.visualViewport?.addEventListener("resize", measure, { passive: true });
+    window.visualViewport?.addEventListener("scroll", measure, { passive: true });
+    const frame = requestAnimationFrame(() => { measure(); closeRef.current?.focus({ preventScroll: true }); });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      portalTarget.style.overflowY = previousOverflow;
+      portalTarget.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
+    };
+  }, [watchMobile, sheetOpen, portalTarget]);
   const name = profile?.displayName || user?.displayName || "Bạn";
   const avatar = profile?.avatarUrl || user?.avatarUrl;
 
@@ -279,7 +346,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
       }) };
       if (!id) {
         setRoots((prev) => prev && (cursor || background)
-          ? { items: mergeComments(prev.items, next.items, false), hasMore: background ? prev.hasMore : next.hasMore, cursor: background ? prev.cursor : next.cursor }
+          ? { items: mergeComments(prev.items, next.items, false), hasMore: background ? prev.hasMore : next.hasMore, cursor: background ? prev.cursor : next.cursor, total: next.total ?? prev.total }
           : next);
       } else {
         setThreads((prev) => {
@@ -325,7 +392,7 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     return () => { clearTimeout(timer); unsubscribe(); };
   }, [movieSlug, load, updateRows]);
 
-  if (!isSupabaseConfigured) return (
+  if (!isSupabaseConfigured && !watchMobile) return (
     <section className="film-discussion film-discussion-offline">
       <ChatCircleIcon size={24} aria-hidden />
       <p>{t("comments.disabledNotice")}</p>
@@ -356,10 +423,15 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
         updateRows((rows) => rows.map((row) => row.id === comment.id ? withCommentLike(row, liked) : row));
       } else if (kind === "delete") {
         if (!await deleteComment(comment.id)) throw new Error("Không xoá được bình luận.");
-        updateRows((rows) => rows.filter((row) => row.id !== comment.id));
-        if (!comment.parentCommentId) setThreads((prev) => { const next = { ...prev }; delete next[comment.id]; return next; });
-        else setRoots((prev) => prev && { ...prev, items: prev.items.map((row) => row.id === comment.parentCommentId
+        if (!comment.parentCommentId) {
+          setRoots((prev) => prev && { ...prev, items: prev.items.filter((row) => row.id !== comment.id),
+            total: prev.total === undefined ? undefined : Math.max(0, prev.total - (prev.items.some((row) => row.id === comment.id) ? 1 : 0)) });
+          setThreads((prev) => { const next = { ...prev }; delete next[comment.id]; return next; });
+        } else {
+          updateRows((rows) => rows.filter((row) => row.id !== comment.id));
+          setRoots((prev) => prev && { ...prev, items: prev.items.map((row) => row.id === comment.parentCommentId
           ? { ...row, replyCount: Math.max(0, row.replyCount - 1) } : row) });
+        }
         showToast("Đã xoá bình luận.");
       } else {
         if (!await reportComment(comment.id, user.id, "report")) throw new Error("Không gửi được báo cáo.");
@@ -391,7 +463,8 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
       });
       setRoots((prev) => prev && { ...prev, items: prev.items.map((item) => item.id === id ? { ...item, replyCount: item.replyCount + 1 } : item) });
     } else {
-      setRoots((prev) => ({ ...(prev ?? blank), items: mergeComments(prev?.items ?? [], [row], false) }));
+      setRoots((prev) => ({ ...(prev ?? blank), items: mergeComments(prev?.items ?? [], [row], false),
+        total: prev?.total === undefined ? undefined : prev.total + (prev.items.some((item) => item.id === row.id) ? 0 : 1) }));
     }
     showToast(id ? "Đã gửi trả lời." : "Đã gửi bình luận.");
     return true;
@@ -414,11 +487,17 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
     </ol>
   );
 
-  return <section className="film-discussion" aria-labelledby={rootId} data-motion-item>
-    <div className="film-discussion-heading">
-      <h2 id={rootId}><span className="film-discussion-heading-icon" aria-hidden="true"><ChatCircleIcon size={19} /></span> Bình luận</h2>
-      {!user && <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
-    </div>
+  const countLabel = roots ? (roots.total ?? roots.items.length).toLocaleString("vi-VN") + (roots.total === undefined && roots.hasMore ? "+" : "") : "";
+  const title = <>Bình luận{countLabel && <span className="film-discussion-count"> {countLabel}</span>}</>;
+  const latest = roots?.items[0];
+  const previewText = latest ? latest.content.trim() || "GIF đính kèm"
+    : !isSupabaseConfigured ? t("comments.disabledNotice") : errors[ROOT] ? "Không tải được bình luận" : roots ? "Chưa có bình luận" : "Đang tải bình luận…";
+  const heading = <div className="film-discussion-heading">
+      <h2 id={rootId}><span className="film-discussion-heading-icon" aria-hidden="true"><ChatCircleIcon size={19} /></span> {watchMobile ? title : "Bình luận"}</h2>
+      {watchMobile && <button ref={closeRef} type="button" className="film-discussion-action film-discussion-sheet-close" aria-label="Đóng bình luận" onClick={closeSheet}><XIcon size={20} weight="bold" aria-hidden /></button>}
+      {!user && isSupabaseConfigured && <button type="button" className="film-discussion-action film-discussion-signin" onClick={() => setAuthModalOpen(true)}>Đăng nhập để bình luận</button>}
+    </div>;
+  const discussionContent = !isSupabaseConfigured ? <p className="film-discussion-status">{t("comments.disabledNotice")}</p> : <>
     {user && <Composer name={name} avatar={avatar} label="Viết bình luận…" onSubmit={(text, gifUrl) => publish(text, undefined, undefined, gifUrl)} />}
     {(!roots && !errors[ROOT]) ? <p className="film-discussion-status" role="status">Đang tải bình luận…</p> :
      (!roots && errors[ROOT]) ? <ErrorState message="Không tải được bình luận." onRetry={() => void load(ROOT)} /> :
@@ -462,10 +541,34 @@ function MovieThreads({ movieSlug }: { movieSlug: string }) {
       onClick={() => void load(ROOT, roots.cursor)}>
       {pending[ROOT] ? "Đang tải…" : errors[ROOT] ? "Lỗi tải · Thử lại" : "Xem thêm bình luận"}
     </button>}
+  </>;
+
+  if (!watchMobile) return <section className="film-discussion" aria-labelledby={rootId} data-motion-item>{heading}{discussionContent}</section>;
+
+  return <section ref={mobileContainerRef} className="film-discussion film-discussion-mobile" aria-labelledby={previewId} data-motion-item>
+    <button ref={previewRef} type="button" className="film-discussion-preview" aria-haspopup="dialog" aria-expanded={sheetOpen}
+      aria-controls={sheetOpen ? `${rootId}-sheet` : undefined} onClick={alignAndOpen}>
+      <span id={previewId} className="film-discussion-preview-title">{title}</span>
+      <span className="film-discussion-preview-row">
+        {latest ? <CommentAvatar name={authorName(latest)} src={latest.author?.avatarUrl} /> : <span className="film-discussion-preview-empty"><ChatCircleIcon size={15} aria-hidden /></span>}
+        <span className="film-discussion-preview-text">{previewText}</span>
+      </span>
+    </button>
+    {portalTarget && createPortal(
+      <section id={`${rootId}-sheet`} role="dialog" aria-modal="false" aria-labelledby={rootId}
+        className="film-discussion film-discussion-sheet" hidden={!sheetOpen}
+        style={{ "--discussion-sheet-top": `${sheetBounds.top}px`, "--discussion-sheet-height": `${sheetBounds.height}px`, "--thread-accent": sheetAccent || undefined } as CSSProperties}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) { event.preventDefault(); closeSheet(); }
+        }}>
+        {heading}
+        <div className="film-discussion-sheet-scroll">{discussionContent}</div>
+      </section>, portalTarget,
+    )}
   </section>;
 }
 
-export default function CommentsSection({ movieSlug }: { movieSlug: string }) {
+export default function CommentsSection({ movieSlug, watchMobile }: { movieSlug: string; watchMobile?: boolean }) {
   const { user } = useApp();
-  return <MovieThreads key={`${movieSlug}:${user?.id ?? ""}`} movieSlug={movieSlug} />;
+  return <MovieThreads key={`${movieSlug}:${user?.id ?? ""}`} movieSlug={movieSlug} watchMobile={watchMobile} />;
 }

@@ -87,7 +87,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   }, [ambientSettings]);
   const beginPull = (target: HTMLElement, x: number, y: number, pointerId?: number) => {
     if (!layered?.touch || layered.mini || mobileView === "landscape") return false;
-    if (target.closest('button, a, input, [role="slider"], [data-player-settings]')) return false;
+    if (target.closest('button, a, input, [role="slider"], .player-slider, [data-player-settings], .film-discussion-sheet')) return false;
     const collapse = mobileView === "portrait";
     if (collapse) {
       const video = target.closest("[data-theater]")?.querySelector("video") ?? null;
@@ -430,7 +430,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
         navigate(-1);
       }}>
       {layered?.touch ? (
-        <span aria-hidden className="grid size-8 place-items-center rounded-full bg-black/45 text-white group-hover:bg-black/65">
+        <span aria-hidden className="grid size-8 place-items-center text-white">
           <CaretDownIcon size={17} weight="bold" />
         </span>
       ) : (
@@ -582,14 +582,14 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
             {(showEpisodeControls || showSource) && <div data-motion-item className="watch-episode-panel">
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
-                <Button role="switch" aria-checked={settings.autoNextEpisode} className="watch-auto-switch"
+                {(!layered?.touch || !currentEp) && <Button role="switch" aria-checked={settings.autoNextEpisode} className="watch-auto-switch"
                   onClick={() => updateSettings({ autoNextEpisode: !settings.autoNextEpisode })}>
                   <span>Tự phát tập sau</span><span className="watch-auto-track" aria-hidden />
-                </Button>
+                </Button>}
               </div>}
 
               {showSource && <SourcePicker names={serverNames} selectedIndex={activeSourceIndex} movieTitle={movie.name}
-                posterUrl={movie.posterUrl || movie.thumbUrl} onSelect={(index) => selectServer(sourceIndexes[index])} />}
+                posterUrl={movie.posterUrl || movie.thumbUrl} compact={Boolean(layered?.touch && showEpisodeControls && episodes.length > 1)} onSelect={(index) => selectServer(sourceIndexes[index])} />}
 
               {showEpisodeControls && <MobileEpisodeDisclosure key={movie.slug} enabled={episodes.length > 1}
                 summary={currentEpLabel} total={episodes.length}>
@@ -607,12 +607,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               </MobileEpisodeDisclosure>}
             </div>}
 
-            {!desktopTheater && recommendationsSection}
+            {!desktopTheater && !layered?.touch && recommendationsSection}
           </aside>}
 
-          <div className="watch-film-comments min-w-0 mobile-page-gutter pb-16 pt-3 sm:px-4 lg:col-start-1 lg:row-start-2 lg:px-0 lg:pt-0">
-            <CommentsSection movieSlug={movie.slug} />
+          <div className={`watch-film-comments min-w-0 mobile-page-gutter pt-3 sm:px-4 lg:col-start-1 lg:row-start-2 lg:px-0 lg:pt-0 ${layered?.touch && mobileView === "inline" ? "pb-2" : "pb-16"}`}>
+            <CommentsSection movieSlug={movie.slug} watchMobile={Boolean(layered?.touch && !layered.mini && mobileView === "inline")} />
           </div>
+          {layered?.touch && recommendationsSection && <div className="mobile-page-gutter pb-16 sm:px-4">{recommendationsSection}</div>}
           {desktopTheater && recommendationsSection && <div className="watch-theater-recommendations mobile-page-gutter sm:px-4 lg:px-0">{recommendationsSection}</div>}
         </div>
         </div> : (

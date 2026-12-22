@@ -72,7 +72,7 @@ export interface VideoPlayerProps {
 }
 
 interface Quality { label: string; index: number }
-interface Osd { id: number; text: string; side: "left" | "right" | "center" }
+interface Osd { id: number; text: string; side: "left" | "right" | "center"; kind?: "autoplay" | "seek-thumb"; delta?: number }
 interface SubtitleTrack { index: number; label: string }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
@@ -145,6 +145,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   } = props;
   const { settings, updateSettings } = useApp();
   const miniPlayer = Boolean(watchLayer?.mini);
+  const mobileHud = Boolean(watchLayer?.touch);
   const mobileExpanded = mobileView !== "inline" && !miniPlayer;
   const displayMode = miniPlayer ? "mini" : mobileView;
   const seekSeconds = settings.playbackSeekSeconds;
@@ -441,9 +442,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     }
   }, []);
 
-  const showOsd = useCallback((text: string, side: Osd["side"] = "center") => {
+  const showOsd = useCallback((text: string, side: Osd["side"] = "center", kind?: Osd["kind"]) => {
     osdId.current += 1;
-    setOsd({ id: osdId.current, text, side });
+    setOsd({ id: osdId.current, text, side, kind });
   }, []);
 
   useEffect(() => {
@@ -742,10 +743,21 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const seekBy = useCallback((deltaSec: number) => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration)) return;
-    seekClean(video, Math.max(0, Math.min(cleanTimeline.duration || Infinity, cleanTimeline.toClean(video.currentTime) + deltaSec)));
-    showOsd(`${deltaSec > 0 ? "+" : ""}${deltaSec}s`, deltaSec > 0 ? "right" : "left");
+    const target = Math.max(0, Math.min(cleanTimeline.duration || Infinity, cleanTimeline.toClean(video.currentTime) + deltaSec));
+    const actual = seekClean(video, target);
+    setPositionMs(actual * 1000);
+    if (mobileHud) {
+      showOsd(`${deltaSec > 0 ? "+" : ""}${deltaSec}s`, deltaSec > 0 ? "right" : "left");
+    } else {
+      const id = ++osdId.current;
+      setOsd((previous) => {
+        const prior = previous?.kind === "seek-thumb" ? previous.delta : undefined;
+        const total = prior !== undefined && Math.sign(prior) === Math.sign(deltaSec) ? prior + deltaSec : deltaSec;
+        return { id, text: `${total > 0 ? "+" : ""}${total}s`, side: "center", kind: "seek-thumb", delta: total };
+      });
+    }
     pokeUi();
-  }, [pokeUi, showOsd, seekClean, cleanTimeline]);
+  }, [pokeUi, showOsd, seekClean, cleanTimeline, mobileHud]);
 
   const changeVolume = useCallback((delta: number) => {
     const video = videoRef.current;
@@ -985,7 +997,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             const v = videoRef.current;
             if (v && Number.isFinite(v.duration)) {
               seekClean(v, (Number(k) / 10) * cleanTimeline.duration);
-              showOsd(`${Number(k) * 10}%`);
+              showOsd(`${Number(k) * 10}%`, "center", mobileHud ? undefined : "seek-thumb");
+              pokeUi();
             }
           }
         }
@@ -1005,7 +1018,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, seekClean, cleanTimeline, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
+  }, [togglePlay, seekBy, seekClean, cleanTimeline, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer, mobileHud, pokeUi]);
 
   const applyLevel = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
@@ -1323,19 +1336,77 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     </Button>
   );
 
+
+  const timelineSlider = (
+    <PlayerSlider label="Tiến độ phát" timeline buffered={shownBuffered}
+      max={canSeek ? shownDurationMs : 1} step={100} disabled={!canSeek}
+      value={canSeek ? Math.max(0, Math.min(shownDurationMs, shownPositionMs)) : 0}
+      format={formatDurationMs} onInteraction={pokeUi}
+      seekFeedback={!mobileHud && osd?.kind === "seek-thumb" ? { id: osd.id, text: osd.text } : undefined}
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+          event.preventDefault();
+          seekBy(event.key === "ArrowLeft" || event.key === "ArrowDown" ? -seekSeconds : seekSeconds);
+        }
+      }}
+      onChange={(time) => {
+        const video = videoRef.current;
+        if (!video) return;
+        const actual = seekClean(video, time / 1000) * 1000;
+        setPositionMs(actual);
+        setOsd((current) => current?.kind === "seek-thumb" ? null : current);
+        onPlaybackPosition?.(actual);
+        pokeUi();
+      }}
+    />
+  );
+  const muteButton = <Button size="icon" data-ctrl onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>;
+  const settingsButton = <Button size="icon" data-ctrl data-player-settings-trigger onClick={() => { setSettingsPanel("main"); setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen} aria-haspopup={compactHud ? "dialog" : undefined}
+    className="watch-control"><Gear /></Button>;
+  const miniButton = watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" className="watch-control"
+    onClick={() => { void changeMobileView("inline"); watchLayer.minimize(); }}><MiniPlayerIcon /></Button>;
+  const rotateButton = <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát màn hình ngang" : "Xoay màn hình ngang"}
+    className="watch-control" onClick={() => void changeMobileView(mobileView === "landscape" ? "inline" : "landscape")}>
+      {mobileView === "landscape" ? <Minimize /> : <Maximize />}
+    </Button>;
+  const autoNextSwitch = mobileHud && Boolean(episodeNames?.length) && (
+    <button className="player-mobile-autoplay" type="button" data-ctrl role="switch"
+      aria-label="Tự phát tập sau" aria-checked={settings.autoNextEpisode}
+      onClick={() => { const enabled = !settings.autoNextEpisode; updateSettings({ autoNextEpisode: enabled }); showOsd(enabled ? "Đã bật tự phát tập sau" : "Đã tắt tự phát tập sau", "center", "autoplay"); pokeUi(); }}>
+      <span aria-hidden className="player-mobile-autoplay-track">
+        <span className="player-mobile-autoplay-thumb">
+          <Play className="player-mobile-autoplay-play" size={10} weight="fill" aria-hidden />
+          <Pause className="player-mobile-autoplay-pause" size={10} weight="fill" aria-hidden />
+        </span>
+      </span>
+    </button>
+  );
+  const timeReadout = <>
+    <FadingTime value={currentTimeLabel} />
+    {timeMode === "total" && <span className="whitespace-pre"> / {durationLabel}</span>}
+  </>;
+
+  const autoNextToast = <AnimatePresence>
+    {osd?.kind === "autoplay" && <motion.div key={osd.id} role="status" data-autoplay-toast
+      initial={{ opacity: 0, scale: .95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: .16 }} className="player-mobile-autoplay-toast">{osd.text}</motion.div>}
+  </AnimatePresence>;
+
   if (useEmbed) {
     return (
       <div data-theater className="relative aspect-video w-full overflow-hidden bg-black">
         <iframe src={buildFallbackEmbedUrl(embedUrl || m3u8Url)} title={title} allowFullScreen className="h-full w-full" />
+        {autoNextToast}
         {returnToDetails && <div className="absolute left-2 top-2 z-10">{returnToDetails}</div>}
         {theaterToggle && <div className="absolute bottom-3 right-3 z-10">{theaterToggle}</div>}
-        {m3u8Url && <Button
-          type="button" onClick={() => setUseEmbed(false)}
-          className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-black/70 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm transition hover:bg-black/90 hover:text-white"
-        >
-          <RotateCcw size={13} aria-hidden />
-          Thử phát lại
-        </Button>}
+        {(autoNextSwitch || m3u8Url) && <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+          {autoNextSwitch}
+          {m3u8Url && <Button type="button" onClick={() => setUseEmbed(false)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-black/70 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm transition hover:bg-black/90 hover:text-white">
+            <RotateCcw size={13} aria-hidden /> Thử phát lại
+          </Button>}
+        </div>}
         {(previousMovie || nextMovie) && (
           <div className="absolute bottom-2 left-2 flex gap-2" role="group" aria-label="Điều hướng phim">
             {previousMovie && <MovieHistoryButton destination={previousMovie} direction="previous" onBeforeNavigate={rememberPlayhead} />}
@@ -1521,7 +1592,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
         {/* OSD flashes */}
         <AnimatePresence>
-          {osd && (
+          {osd && osd.kind !== "autoplay" && osd.kind !== "seek-thumb" && (
             <motion.div key={osd.id} data-player-osd={osd.side} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
               transition={{ type: "spring", stiffness: 420, damping: 26 }}
               className={`pointer-events-none absolute top-[16%] rounded-full bg-[#07080b]/80 px-5 py-2 text-sm font-semibold text-[#e85d3a] tabular-nums backdrop-blur-md ${
@@ -1531,6 +1602,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {!miniPlayer && autoNextToast}
 
         {/* Next-episode card (last 20s) */}
         <AnimatePresence>
@@ -1551,9 +1624,16 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           )}
         </AnimatePresence>
 
-        {canSeek && !fatalError && (
+        {canSeek && !fatalError && !mobileHud && (
           <div className="player-edge-progress" data-visible={!uiVisible ? "true" : undefined} aria-hidden="true">
             <span data-film-progress style={{ width: `${Math.max(0, Math.min(100, shownPositionMs / shownDurationMs * 100))}%` }} />
+          </div>
+        )}
+
+        {/* Mobile progress stays interactive even after the HUD fades away. */}
+        {mobileHud && !miniPlayer && !fatalError && (
+          <div data-ctrl data-player-mobile-progress data-hud-visible={uiVisible || undefined} className="player-mobile-progress">
+            {timelineSlider}
           </div>
         )}
 
@@ -1561,7 +1641,18 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         <AnimatePresence>
           {uiVisible && !miniPlayer && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
-              {(returnToDetails || episodeLabel) && (
+              {mobileHud ? (
+                <div className="player-mobile-top" data-player-mobile-tools>
+                  {returnToDetails}
+                  {episodeLabel && <p className="player-mobile-episode">{episodeLabel}</p>}
+                  <div className="player-mobile-tool-list">
+                    {autoNextSwitch}
+                    {muteButton}
+                    {settingsButton}
+                    {miniButton}
+                  </div>
+                </div>
+              ) : (returnToDetails || episodeLabel) && (
                 <div data-ctrl data-player-hud-title className={`pointer-events-none flex items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-2 sm:px-4 sm:py-3 ${finished && !returnToDetails ? "invisible sm:visible" : ""}`}>
                   {returnToDetails}
                   {episodeLabel && <p className="min-w-0 flex-1 truncate text-xs font-medium text-white/75">{episodeLabel}</p>}
@@ -1583,32 +1674,22 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 )}
               </div>
 
-              {/* Bottom bar */}
-              <div data-ctrl className="player-hud-bottom pointer-events-auto relative mt-auto bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4">
-                <PlayerSlider label="Tiến độ phát" timeline buffered={shownBuffered}
-                  max={canSeek ? shownDurationMs : 1} step={100} disabled={!canSeek}
-                  value={canSeek ? Math.max(0, Math.min(shownDurationMs, shownPositionMs)) : 0}
-                  format={formatDurationMs} onInteraction={pokeUi}
-                  onKeyDown={(event) => {
-                    if (event.altKey || event.ctrlKey || event.metaKey) return;
-                    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-                      event.preventDefault();
-                      seekBy(event.key === "ArrowLeft" || event.key === "ArrowDown" ? -seekSeconds : seekSeconds);
-                    }
-                  }}
-                  onChange={(time) => {
-                    const video = videoRef.current;
-                    if (!video) return;
-                    const actual = seekClean(video, time / 1000) * 1000;
-                    setPositionMs(actual);
-                    onPlaybackPosition?.(actual);
-                    pokeUi();
-                  }}
-                />
+              {/* Bottom bar: mobile utilities live at the top, above the film. */}
+              {mobileHud ? (
+                <div data-ctrl data-player-mobile-bottom className="player-mobile-bottom">
+                  <Button type="button" onClick={() => setTimeMode((m) => m === "total" ? "remaining" : "total")}
+                    aria-label={timeMode === "total" ? `${currentTimeLabel} / ${durationLabel}` : currentTimeLabel}
+                    className="player-mobile-time">
+                    <span aria-hidden className="inline-flex items-baseline rounded-full bg-black/30 px-2.5 py-[5px]">{timeReadout}</span>
+                  </Button>
+                  {rotateButton}
+                </div>
+              ) : <div data-ctrl className="player-hud-bottom pointer-events-auto relative mt-auto bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4">
+                {timelineSlider}
 
                 <div className="player-hud-actions flex items-center gap-0.5 text-white sm:gap-2">
                   <div className="relative flex shrink-0 items-center gap-2.5" data-ctrl data-volume-control onMouseLeave={pokeUi}>
-                    <Button size="icon" onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>
+                    {muteButton}
                     {volumeSlider("hidden w-[4.75rem] lg:block [@media(pointer:coarse)]:hidden")}
                   </div>
 
@@ -1621,8 +1702,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     title="Bấm để đổi tổng thời lượng / thời gian còn lại"
                   >
                     <span aria-hidden className="inline-flex items-baseline rounded-full bg-black/30 px-2.5 py-[5px]">
-                      <FadingTime value={currentTimeLabel} />
-                      {timeMode === "total" && <span className="whitespace-pre"> / {durationLabel}</span>}
+                      {timeReadout}
                     </span>
                   </Button>
 
@@ -1639,10 +1719,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
                   {/* Settings popover */}
                   <div className="relative" data-ctrl>
-                    <Button size="icon" data-player-settings-trigger onClick={() => { setSettingsPanel("main"); setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen} aria-haspopup={compactHud ? "dialog" : undefined}
-                      className="watch-control">
-                      <Gear />
-                    </Button>
+                    {settingsButton}
                   </div>
 
 
@@ -1650,20 +1727,12 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                     className={`watch-control hidden sm:inline-grid [@media(pointer:coarse)]:hidden ${lightsOff ? "text-[#e85d3a]" : ""}`}>
                     {lightsOff ? <Sun /> : <MoonStar />}
                   </Button>
-                  {watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" className="watch-control"
-                    onClick={() => { void changeMobileView("inline"); watchLayer.minimize(); }}>
-                    <MiniPlayerIcon />
-                  </Button>}
+                  {miniButton}
                   {theaterToggle}
-                  {watchLayer?.touch ? (
-                    <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát màn hình ngang" : "Xoay màn hình ngang"}
-                      className="watch-control" onClick={() => void changeMobileView(mobileView === "landscape" ? "inline" : "landscape")}>
-                      {mobileView === "landscape" ? <Minimize /> : <Maximize />}
-                    </Button>
-                  ) : <Button size="icon" data-ctrl onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"} className="watch-control">{fullscreen ? <Minimize /> : <Maximize />}</Button>}
+                  <Button size="icon" data-ctrl onClick={() => void toggleFullscreen()} aria-label={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"} className="watch-control">{fullscreen ? <Minimize /> : <Maximize />}</Button>
                   </div>
                 </div>
-              </div>
+              </div>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -1709,7 +1778,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 <span className="text-xs font-semibold text-white">Danh sách tập</span>
                 <Button type="button" onClick={closeEpisodeDrawer} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={16} /></Button>
               </div>
-              {serverNames && onSelectServer && <SourcePicker placement="drawer" names={serverNames} movieTitle={title} posterUrl={sourcePosterUrl || posterUrl}
+              {serverNames && onSelectServer && <SourcePicker placement="drawer" compact={Boolean(mobileHud && (episodeNames?.length ?? 0) > 1)} names={serverNames} movieTitle={title} posterUrl={sourcePosterUrl || posterUrl}
                 selectedIndex={currentServerIdx ?? 0} onSelect={onSelectServer} />}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
                 <EpisodePicker appearance="screen" episodes={episodeNames} activeIndex={currentEpisodeIdx ?? 0}

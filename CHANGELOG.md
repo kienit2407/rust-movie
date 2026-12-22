@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.17]
+
+- Giao diện xem phim mobile mới: điều khiển nằm trên video, thanh tua sát mép dưới, nút xoay và đồng hồ gọn hơn; tự phát tập sau có công tắc kèm thông báo ngay trong video.
+- Thanh tua có thumb cua Rust Movie chuyển động. Mobile chạm nhanh để tua, giữ bất kỳ điểm nào rồi kéo tương đối từ vị trí đang phát; PC hiện số giây tua cộng dồn ngay tại thumb rồi nảy về hình cua.
+- Nguồn phát phim bộ trên mobile dùng chip nhỏ gọn. Thẻ bình luận hiển thị bình luận mới nhất và số bình luận gốc; bảng trượt mở từ đáy màn hình, không che video.
+- Khắc phục nhận diện Skip Ads với playlist HLS nhiều cấp, giữ nguyên các điều kiện xác minh an toàn; chế độ Nhà hát và khung xem toàn chiều rộng trên PC web.
+
 ## [1.0.16]
 
 - Skip Ads: tùy chọn tự động bỏ qua các đoạn quảng cáo video đã xác minh; thanh tiến độ loại thời lượng các đoạn đã nhận diện.

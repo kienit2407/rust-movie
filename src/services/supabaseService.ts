@@ -491,7 +491,7 @@ function missingCommentGifColumn(error: { code?: string; message?: string } | nu
   return !!error && (error.code === "42703" || error.code === "PGRST204") && /\bgif_url\b/i.test(error.message ?? "");
 }
 
-export interface CommentPage { items: ThreadComment[]; hasMore: boolean; cursor?: ThreadComment }
+export interface CommentPage { items: ThreadComment[]; hasMore: boolean; cursor?: ThreadComment; total?: number }
 
 export async function fetchCommentPage(
   movieSlug: string,
@@ -503,7 +503,7 @@ export async function fetchCommentPage(
   const queryPage = (withGif: boolean) => {
     const columns = COMMENT_SELECT + (withGif ? ",gif_url" : "") +
       ",likes:comment_reactions(count)" + (rootId ? "" : ",children:movie_comments!parent_id(count)");
-    let query = supabase!.from("movie_comments").select(columns).eq("movie_slug", movieSlug)
+    let query = supabase!.from("movie_comments").select(columns, !rootId && !cursor ? { count: "exact" } : undefined).eq("movie_slug", movieSlug)
       .is("deleted_at", null).eq("likes.reaction", 1)
       .order("created_at", { ascending: !!rootId }).order("id", { ascending: !!rootId })
       .limit(limit + 1);
@@ -514,10 +514,10 @@ export async function fetchCommentPage(
     return query;
   };
   const withGif = Date.now() >= skipCommentGifUntil;
-  let { data, error } = await queryPage(withGif);
+  let { data, error, count } = await queryPage(withGif);
   if (withGif && missingCommentGifColumn(error)) {
     skipCommentGifUntil = Date.now() + COMMENT_GIF_UNAVAILABLE_MS;
-    ({ data, error } = await queryPage(false));
+    ({ data, error, count } = await queryPage(false));
   }
   if (error) throw new Error("Không tải được bình luận.");
   const rows = ((data ?? []) as unknown as RawCommentRow[]);
@@ -530,7 +530,7 @@ export async function fetchCommentPage(
       for (const item of items) item.viewerLiked = liked.has(item.id);
     }
   }
-  return { items, hasMore: rows.length > limit, cursor: items.at(-1) };
+  return { items, hasMore: rows.length > limit, cursor: items.at(-1), total: count ?? undefined };
 }
 
 export async function postComment(

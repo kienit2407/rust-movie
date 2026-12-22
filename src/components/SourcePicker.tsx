@@ -20,9 +20,10 @@ interface Props {
   placement?: "page" | "drawer";
   posterUrl?: string;
   movieTitle: string;
+  compact?: boolean;
 }
 
-export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieTitle, placement = "page" }: Props) {
+export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieTitle, placement = "page", compact = false }: Props) {
   const headingId = useId();
   const chips = useRef<HTMLDivElement>(null);
   const sources = parseSourceLabels(names);
@@ -64,7 +65,7 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
   const single = names.length === 1;
 
   return (
-    <div className="watch-source-picker" data-source-picker={placement}>
+    <div className="watch-source-picker" data-source-picker={placement} data-source-compact={compact || undefined}>
       <div className="watch-source-label" id={headingId}><HardDrivesIcon size={15} aria-hidden /> Nguồn phát</div>
       {/* Match the app's horizontal source strip on phones; clicking never scrolls the full page. */}
       <div data-motion-group="compact" className="watch-source-options" ref={chips} role="radiogroup" aria-labelledby={headingId} data-ep-strip>
@@ -75,12 +76,12 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
             <Button key={index} type="button" role="radio" aria-checked={selected} tabIndex={selected ? 0 : -1}
               data-source-index={index} data-source-kind={kind} className="watch-source-chip" title={label} aria-label={label}
               disabled={single} onClick={() => { if (!selected) onSelect(index); }} onKeyDown={(event) => move(event, index)}>
-              {posterUrl && <img className="watch-source-art" src={posterUrl} alt="" decoding="async" loading="lazy"
+              {!compact && posterUrl && <img className="watch-source-art" src={posterUrl} alt="" decoding="async" loading="lazy"
                 draggable={false} onError={(event) => { event.currentTarget.hidden = true; }} key={posterUrl} />}
               <span className="watch-source-copy">
                 <span className="watch-source-format"><Icon size={15} aria-hidden /><span>{label}</span></span>
-                <strong className="watch-source-title">{movieTitle}</strong>
-                {selected && !single && <span className="watch-source-status"><CheckIcon className="watch-source-check" size={12} weight="bold" aria-hidden />Đang chọn</span>}
+                {!compact && <strong className="watch-source-title">{movieTitle}</strong>}
+                {!compact && selected && !single && <span className="watch-source-status"><CheckIcon className="watch-source-check" size={12} weight="bold" aria-hidden />Đang chọn</span>}
               </span>
             </Button>
           );

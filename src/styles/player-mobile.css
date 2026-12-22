@@ -63,8 +63,8 @@
 @keyframes player-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 @media (max-width: 639px), (pointer: coarse) {
-  .player-hud-transport { grid-template-columns: repeat(3, 44px); gap: 4px; }
-  .player-hud-transport .watch-film-play { width: 44px; height: 44px; }
+  .player-hud-transport { grid-template-columns: repeat(3, 50px); gap: 4px; }
+  .player-hud-transport .watch-film-play { width: 50px; height: 50px; }
   .watch-film-theme [data-theater] :is(.player-hud-transport .watch-transport-button, .player-hud-bottom .watch-control) {
     isolation: isolate;
     position: relative;
@@ -88,7 +88,7 @@
     background: color-mix(in srgb, var(--watch-film-accent) 19%, rgb(6 7 9 / .92));
   }
   .player-hud-transport button > svg { width: 19px; height: 19px; }
-  .player-hud-transport .watch-film-play > svg { width: 22px; height: 22px; }
+  .player-hud-transport .watch-film-play > svg { width: 26px; height: 26px; }
   .player-hud-bottom .watch-control > svg { width: 18px; height: 18px; }
   .player-hud-bottom { padding-bottom: max(2px, env(safe-area-inset-bottom)); }
   .player-hud-actions { margin-top: 3px; }
@@ -401,3 +401,230 @@
   outline-offset: -2px;
 }
 .player-settings-sheet :is(.player-settings-row, .player-settings-choice) { min-height: 44px; }
+
+/* Mobile inline and rotated HUD: top utilities, film center, a flush seek edge.
+   All icon targets stay 44px even though they no longer have individual glass pills. */
+.player-mobile-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 max(3px, env(safe-area-inset-right)) 9px max(3px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgb(0 0 0 / .72), rgb(0 0 0 / .28) 68%, transparent);
+}
+.player-mobile-tool-list {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  flex: none;
+}
+.player-mobile-episode {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 550;
+  color: rgb(255 255 255 / .85);
+  text-shadow: 0 1px 4px rgb(0 0 0 / .8);
+}
+.player-mobile-top :is(button, a), .player-mobile-bottom > button { pointer-events: auto; touch-action: manipulation; }
+.player-mobile-top .watch-action { border-radius: 0; background: transparent; }
+.player-mobile-top .watch-action > span { border: 0; border-radius: 0; background: transparent; }
+.player-mobile-top .watch-action > svg,
+.player-mobile-top .watch-action > span > svg { filter: drop-shadow(0 1px 3px rgb(0 0 0 / .7)); }
+.watch-film-theme [data-theater] :is(.player-mobile-top, .player-mobile-bottom) .watch-control,
+.watch-film-theme [data-theater] :is(.player-mobile-top, .player-mobile-bottom) .watch-control:hover {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.watch-film-theme [data-theater] :is(.player-mobile-top, .player-mobile-bottom) .watch-control::before { content: none; }
+.player-mobile-top .watch-control > svg, .player-mobile-bottom .watch-control > svg {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 4px rgb(0 0 0 / .8));
+}
+.player-mobile-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 0 max(3px, env(safe-area-inset-right)) 16px max(8px, env(safe-area-inset-left));
+}
+.player-mobile-time {
+  padding: 0 5px;
+  color: #fff;
+  font-size: .75rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgb(0 0 0 / .9), 0 1px 10px rgb(0 0 0 / .7);
+  background: none;
+}
+.player-mobile-time:hover { background: none; }
+.player-mobile-time:focus-visible, .player-mobile-autoplay:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.player-mobile-progress {
+  position: absolute;
+  z-index: 11;
+  inset: auto 0 0;
+  height: 24px;
+}
+.player-mobile-progress .player-slider[data-timeline] { height: 100%; }
+.player-mobile-progress .player-slider[data-timeline] .player-slider__rail {
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 0;
+  transform: none;
+  background-color: rgb(255 255 255 / .32);
+}
+.player-mobile-progress .player-slider[data-timeline]:is(:hover, :focus-within) .player-slider__rail { height: 3px; }
+.player-mobile-progress .player-slider[data-timeline][data-dragging] .player-slider__rail { height: 7px; }
+.player-mobile-progress .player-slider[data-timeline] .player-slider__rail .player-slider__thumb {
+  top: auto;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  z-index: 2;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .38);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: width .16s ease-out, height .16s ease-out, opacity .16s ease-out;
+}
+.player-mobile-progress[data-hud-visible] .player-slider[data-timeline] .player-slider__rail .player-slider__thumb,
+.player-mobile-progress .player-slider[data-timeline]:is([data-dragging], :focus-within) .player-slider__rail .player-slider__thumb { opacity: 1; }
+.player-mobile-progress .player-slider[data-timeline][data-dragging] .player-slider__rail .player-slider__thumb {
+  width: 14px;
+  height: 14px;
+}
+.player-mobile-progress .player-slider__peek { bottom: 36px; }
+.player-mobile-autoplay {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 44px;
+  flex: 0 0 52px;
+  color: #fff;
+  background: none;
+}
+.player-mobile-autoplay-track {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  border: 1px solid rgb(255 255 255 / .55);
+  border-radius: 999px;
+  background: rgb(50 50 54 / .76);
+}
+.player-mobile-autoplay-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f4f4f5;
+  color: #151516;
+}
+.player-mobile-autoplay-thumb > svg { grid-area: 1 / 1; }
+.player-mobile-autoplay-play { opacity: 0; }
+.player-mobile-autoplay-pause { opacity: 1; }
+.player-mobile-autoplay[aria-checked="true"] .player-mobile-autoplay-track { background: #fff; border-color: #fff; }
+.player-mobile-autoplay[aria-checked="true"] .player-mobile-autoplay-thumb {
+  transform: translateX(18px);
+  background: #151516;
+  color: #fff;
+}
+.player-mobile-autoplay[aria-checked="true"] .player-mobile-autoplay-play { opacity: 1; }
+.player-mobile-autoplay[aria-checked="true"] .player-mobile-autoplay-pause { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .player-mobile-autoplay-track { transition: background-color 160ms ease, border-color 160ms ease; }
+  .player-mobile-autoplay-thumb { transition: transform 190ms cubic-bezier(.2,.8,.2,1), color 160ms, background-color 160ms; }
+  .player-mobile-autoplay-thumb > svg { transition: opacity 160ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-mobile-progress .player-slider__thumb { transition: none; }
+}
+@media (max-width: 639px), (pointer: coarse) {
+  [data-mobile-player] [data-next-banner="finished"] { top: 45px; bottom: auto; }
+}
+
+/* Inline mobile thumb is centered on the edge rail and may protrude below
+   the video by a few pixels. Keep the actual film/cover corners clipped. */
+.watch-film-video:has(> [data-mobile-player][data-player-mode="inline"]) {
+  overflow: visible;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] {
+  overflow: visible; border-radius: inherit;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] > :is(video, canvas) {
+  border-radius: inherit;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-top {
+  border-radius: 10px 10px 0 0;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress .player-slider[data-timeline] .player-slider__rail .player-slider__thumb {
+  top: 50%; bottom: auto; transform: translate(-50%, -50%);
+}
+
+.player-mobile-autoplay-toast {
+  position: absolute; z-index: 34; top: 32%; left: 50%; translate: -50% -50%;
+  max-width: calc(100% - 20px); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  background: rgb(5 5 7 / .8); color: #fff; font-size: .75rem; font-weight: 650;
+  pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+
+.player-mobile-progress .player-slider[data-timeline] .player-slider__rail .player-slider__thumb[data-crab-thumb] {
+  width: 22px; height: 22px; background: transparent; box-shadow: none; border-radius: 0;
+}
+.player-mobile-progress .player-slider[data-timeline][data-dragging] .player-slider__rail .player-slider__thumb[data-crab-thumb] {
+  width: 28px; height: 28px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-slider__thumb[data-seek-pulse][data-crab-thumb] {
+    animation: player-seek-bounce 360ms cubic-bezier(.24,.75,.3,1) both;
+  }
+}
+
+/* Only the lower rotate control has a compact borderless capsule. */
+.watch-film-theme [data-theater] .player-mobile-bottom .watch-control,
+.watch-film-theme [data-theater] .player-mobile-bottom .watch-control:hover {
+  flex: 0 0 40px; width: 40px; height: 40px; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px;
+  padding: 10px; border: 0; border-radius: 50%;
+  background: rgb(0 0 0 / .36); box-shadow: none;
+}
+
+/* Touch target straddles the visible edge, including the lower half of the
+   crab. The painted rail stays exactly on the video bottom. */
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress {
+  bottom: -12px; height: 36px;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress .player-slider[data-timeline] .player-slider__rail {
+  bottom: 12px;
+}
+.player-mobile-progress .player-slider {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress .player-slider__peek { bottom: 38px; }
+
+/* Match the video frame's 10px rounded bottom corners while allowing only
+   the crab thumb to protrude beyond the frame. Clip the rail paint, not input. */
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress .player-slider[data-timeline] .player-slider__rail {
+  background: transparent;
+}
+.watch-film-video > [data-mobile-player][data-player-mode="inline"] .player-mobile-progress .player-slider__paint {
+  background: rgb(255 255 255 / .32);
+  clip-path: inset(-10px 0 0 round 0 0 10px 10px);
+}
