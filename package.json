@@ -1,7 +1,7 @@
 {
   "name": "rust-movie-desktop",
   "private": true,
-  "version": "1.0.15",
+  "version": "1.0.16",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {

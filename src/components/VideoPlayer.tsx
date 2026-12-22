@@ -1,5 +1,5 @@
 import { isVideoLetterbox } from "../utils/videoLetterbox";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import "../styles/player-mobile.css";
 import Hls, { type Level } from "hls.js";
@@ -25,6 +25,7 @@ import { useApp } from "../context/AppContext";
 import { useI18n } from "../i18n";
 import { formatDurationMs, buildFallbackEmbedUrl } from "../utils/format";
 import { DEFAULT_VIDEO_AMBIENT, type VideoAmbientSettings } from "../utils/videoAmbientSettings";
+import { createCleanTimeline, findVerifiedAdBreaks, getAdSkipTarget, loadNativeAdBreaks, type AdRange } from "../utils/verifiedAdBreaks";
 
 type MovieDestination = { title: string; onNavigate: () => void };
 type PlayerSettingsPanel = "main" | "ambient" | "speed" | "seek" | "aspect" | "quality" | "subtitles" | "sleep";
@@ -258,6 +259,129 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   const [loading, setLoading] = useState(true);
   const [buffering, setBuffering] = useState(false);
+  const [skipAds, setSkipAds] = useState(() => {
+    try { return localStorage.getItem("rustmovie:skip-verified-ads:v1") !== "off"; }
+    catch { return true; }
+  });
+  const [adPlan, setAdPlan] = useState<{ ranges: AdRange[]; duration: number } | null>(null);
+  const [adSkipped, setAdSkipped] = useState(0);
+  const cleanTimeline = useMemo(() => createCleanTimeline(
+    skipAds && adPlan && Math.abs(durationMs / 1000 - adPlan.duration) <= 1 ? adPlan.ranges : [],
+    durationMs / 1000,
+  ), [skipAds, adPlan, durationMs]);
+  const shownDurationMs = cleanTimeline.duration * 1000;
+  const shownPositionMs = cleanTimeline.toClean(positionMs / 1000) * 1000;
+  const shownBuffered = useMemo(() => {
+    if (!cleanTimeline.cuts.length || !durationMs || !shownDurationMs) return buffered;
+    const mapped: BufferedSpan[] = [];
+    for (const [a,b] of buffered) {
+      const lo = cleanTimeline.toClean(a * durationMs / 100_000) / cleanTimeline.duration * 100;
+      const hi = cleanTimeline.toClean(b * durationMs / 100_000) / cleanTimeline.duration * 100;
+      if (hi <= lo) continue;
+      const prev = mapped.at(-1);
+      if (prev && lo <= prev[1] + .01) mapped[mapped.length-1] = [prev[0],Math.max(prev[1],hi)];
+      else mapped.push([lo,hi]);
+    }
+    return mapped;
+  }, [cleanTimeline, buffered, durationMs, shownDurationMs]);
+  const adCoverRef = useRef<HTMLCanvasElement>(null);
+  const adTransitionCleanup = useRef<(() => void) | null>(null);
+  const clearAdTransition = useCallback(() => {
+    adTransitionCleanup.current?.();
+    adTransitionCleanup.current = null;
+    if (adCoverRef.current) adCoverRef.current.hidden = true;
+  }, []);
+  useEffect(() => clearAdTransition, [clearAdTransition, m3u8Url, currentEpisodeIdx, useEmbed]);
+  const jumpAcrossAd = useCallback((video: HTMLVideoElement, target: number, safeFrame: boolean) => {
+    const cover = adCoverRef.current;
+    // Freeze only the last already-decoded film frame. No extra video requests.
+    if (cover && cover.hidden) {
+      const width = Math.min(video.videoWidth || 1, 1280);
+      cover.width = width;
+      cover.height = Math.max(1, Math.round(width * (video.videoHeight || 1) / (video.videoWidth || 1)));
+      cover.style.objectFit = getComputedStyle(video).objectFit;
+      const context = cover.getContext("2d");
+      context?.clearRect(0, 0, cover.width, cover.height);
+      if (safeFrame && video.readyState >= 2 && !video.seeking) {
+        try { context?.drawImage(video, 0, 0, cover.width, cover.height); } catch { /* black while seeking */ }
+      }
+      cover.hidden = false;
+    }
+    adTransitionCleanup.current?.();
+    let frame: number | undefined;
+    let done = false;
+    let paint: number | undefined;
+    const cleanup = () => {
+      if (frame !== undefined) video.cancelVideoFrameCallback?.(frame);
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (paint !== undefined) window.cancelAnimationFrame(paint);
+      video.removeEventListener("seeked", inspect);
+      video.removeEventListener("error", finish);
+    };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+      adTransitionCleanup.current = null;
+      if (cover) cover.hidden = true;
+    };
+    const inspect = () => {
+      if (video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      if (video.paused || typeof video.requestVideoFrameCallback !== "function") {
+        // iOS may not dispatch a fresh video-frame callback after a paused seek.
+        // Wait for the newly decoded target and two compositor ticks instead.
+        paint = requestAnimationFrame(() => {
+          paint = requestAnimationFrame(() => {
+            if (!video.seeking && Math.abs(video.currentTime - target) < .15) finish();
+          });
+        });
+      }
+    };
+    const awaitFrame = () => {
+      frame = video.requestVideoFrameCallback((_now, meta) => {
+        frame = undefined;
+        if (!video.seeking && meta.mediaTime >= target - .12 && Math.abs(video.currentTime - target) < 1) finish();
+        else if (!done) awaitFrame();
+      });
+    };
+    adTransitionCleanup.current = cleanup;
+    video.addEventListener("seeked", inspect);
+    video.addEventListener("error", finish, { once: true });
+    if (typeof video.requestVideoFrameCallback === "function") awaitFrame();
+    // Do not leave a frozen screen if the browser never returns a new frame.
+    const timer = window.setTimeout(finish, 2500);
+    video.currentTime = target;
+  }, []);
+  const seekTo = useCallback((video: HTMLVideoElement, requested: number) => {
+    const target = skipAds && adPlan && Math.abs(video.duration - adPlan.duration) <= 1
+      ? getAdSkipTarget(adPlan.ranges, requested, video.duration) : null;
+    if (target !== null) {
+      const safeFrame = !adPlan!.ranges.some(r => video.currentTime > r.start && video.currentTime < r.end);
+      jumpAcrossAd(video, target, safeFrame);
+      setAdSkipped(count => count + 1);
+      return target;
+    }
+    clearAdTransition();
+    video.currentTime = requested;
+    return requested;
+  }, [skipAds, adPlan, jumpAcrossAd, clearAdTransition]);
+
+  const seekClean = useCallback((video: HTMLVideoElement, requested: number) => {
+    if (!cleanTimeline.cuts.length) return seekTo(video, requested);
+    const target = cleanTimeline.toSource(requested);
+    const from = video.currentTime;
+    const crossesCut = cleanTimeline.cuts.some(r => Math.min(from,target) <= r.start && Math.max(from,target) >= r.end);
+    if (crossesCut) {
+      jumpAcrossAd(video, target, !cleanTimeline.cuts.some(r => from > r.start && from < r.end));
+      return target;
+    }
+    return seekTo(video, target);
+  }, [cleanTimeline, seekTo, jumpAcrossAd]);
+
+  useEffect(() => {
+    try { localStorage.setItem("rustmovie:skip-verified-ads:v1", skipAds ? "on" : "off"); } catch { /* session only */ }
+  }, [skipAds]);
+
 
   // --- New Netflix-grade feature state -------------------------------------
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -346,6 +470,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     setFatalError(false);
     setQualities([]);
     setCurrentLevel(-1);
+    setAdPlan(null);
+    setAdSkipped(0);
     setPositionMs(0);
     setDurationMs(0);
     setPictureRatio(0);
@@ -366,13 +492,89 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         if (level >= 0) hls.startLevel = level;
         hls.startLoad();
       });
+      let generation = 0;
+      hls.on(Hls.Events.LEVEL_LOADED, (_evt, { details }) => {
+        const revision = ++generation;
+        setAdPlan(null);
+        if (details.live || !details.fragments.length) return;
+        const segments = details.fragments.map(f => ({ url: f.url, start: f.start, duration: f.duration, cc: f.cc }));
+        const last = segments[segments.length - 1];
+        void findVerifiedAdBreaks(segments).then(ranges => {
+          if (generation === revision) setAdPlan({ ranges, duration: last.start + last.duration });
+        });
+      });
       hls.on(Hls.Events.ERROR, (_evt, data) => { if (data.fatal) { setFatalError(true); setLoading(false); } });
       hls.loadSource(m3u8Url);
-      return () => { hls.destroy(); hlsRef.current = null; };
+      return () => { generation++; hls.destroy(); hlsRef.current = null; };
+    }
+    const abort = new AbortController();
+    if (!/\.mp4(?:[?#]|$)/i.test(m3u8Url)) {
+      void loadNativeAdBreaks(m3u8Url, abort.signal).then(plan => {
+        if (!abort.signal.aborted) setAdPlan(plan);
+      });
     }
     video.src = m3u8Url;
-    return () => { video.removeAttribute("src"); video.load(); };
+    return () => { abort.abort(); video.removeAttribute("src"); video.load(); };
   }, [m3u8Url, embedUrl, useEmbed, retryKey, preferredQuality, currentEpisodeIdx]);
+
+  // No second video/download: extend the existing HLS forward buffer near a
+  // verified break, then seek on the same media element and original timeline.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || useEmbed || !skipAds || !adPlan?.ranges.length) return;
+    const hls = hlsRef.current;
+    const normalBuffer = hls?.config.maxBufferLength ?? 30;
+    let frame: number | undefined;
+    let lastSeek: number | null = null;
+    const restoreBuffer = () => { if (hls) hls.config.maxBufferLength = normalBuffer; };
+    function cancelFrame() {
+      if (frame !== undefined) video?.cancelVideoFrameCallback?.(frame);
+      frame = undefined;
+    }
+    function check(mediaTime?: number) {
+      if (!video || video.paused || video.seeking || !Number.isFinite(video.duration) ||
+        Math.abs(video.duration - adPlan!.duration) > 1) { restoreBuffer(); return; }
+      const time = Math.max(video.currentTime, typeof mediaTime === "number" ? mediaTime : video.currentTime);
+      const range = adPlan!.ranges.find(r => r.end > time && r.start - time <= 14);
+      if (lastSeek !== null && getAdSkipTarget(adPlan!.ranges, time, video.duration) !== lastSeek) lastSeek = null;
+      if (!range) { restoreBuffer(); cancelFrame(); return; }
+      if (hls) hls.config.maxBufferLength = Math.max(normalBuffer, Math.min(52, range.end - time + 4));
+      const target = getAdSkipTarget(adPlan!.ranges, time, video.duration);
+      if (target !== null && lastSeek !== target) {
+        lastSeek = target;
+        cancelFrame();
+        restoreBuffer();
+        jumpAcrossAd(video, target, time <= range.start + .10);
+        setAdSkipped(count => count + 1);
+        return;
+      }
+      if (frame === undefined && range.start - time <= 1.5 && video.requestVideoFrameCallback) {
+        frame = video.requestVideoFrameCallback((_now, metadata) => { frame = undefined; check(metadata.mediaTime); });
+      }
+    }
+    const checkCurrent = () => check();
+    const redirectExternalSeek = () => {
+      if (Math.abs(video.duration - adPlan.duration) > 1) return;
+      const target = getAdSkipTarget(adPlan.ranges, video.currentTime, video.duration);
+      if (target !== null && lastSeek !== target) {
+        lastSeek = target;
+        jumpAcrossAd(video, target, false);
+        setAdSkipped(count => count + 1);
+      }
+    };
+    video.addEventListener("seeking", redirectExternalSeek);
+    video.addEventListener("timeupdate", checkCurrent);
+    video.addEventListener("playing", checkCurrent);
+    video.addEventListener("seeked", checkCurrent);
+    check();
+    return () => {
+      cancelFrame(); restoreBuffer();
+      video.removeEventListener("seeking", redirectExternalSeek);
+      video.removeEventListener("timeupdate", checkCurrent);
+      video.removeEventListener("playing", checkCurrent);
+      video.removeEventListener("seeked", checkCurrent);
+    };
+  }, [adPlan, skipAds, useEmbed, jumpAcrossAd]);
 
   const finishPlayback = useCallback(() => {
     if (endedRef.current) return;
@@ -540,10 +742,10 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const seekBy = useCallback((deltaSec: number) => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration)) return;
-    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + deltaSec));
+    seekClean(video, Math.max(0, Math.min(cleanTimeline.duration || Infinity, cleanTimeline.toClean(video.currentTime) + deltaSec)));
     showOsd(`${deltaSec > 0 ? "+" : ""}${deltaSec}s`, deltaSec > 0 ? "right" : "left");
     pokeUi();
-  }, [pokeUi, showOsd]);
+  }, [pokeUi, showOsd, seekClean, cleanTimeline]);
 
   const changeVolume = useCallback((delta: number) => {
     const video = videoRef.current;
@@ -782,7 +984,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           if (/^[0-9]$/.test(k)) {
             const v = videoRef.current;
             if (v && Number.isFinite(v.duration)) {
-              v.currentTime = (Number(k) / 10) * v.duration;
+              seekClean(v, (Number(k) / 10) * cleanTimeline.duration);
               showOsd(`${Number(k) * 10}%`);
             }
           }
@@ -803,7 +1005,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
+  }, [togglePlay, seekBy, seekClean, cleanTimeline, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer]);
 
   const applyLevel = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
@@ -835,12 +1037,12 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       const secs = seekCountRef.current * seekSeconds;
       const video = videoRef.current;
       if (video && Number.isFinite(video.duration)) {
-        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + (dir === "right" ? seekSeconds : -seekSeconds)));
+        seekClean(video, Math.max(0, Math.min(cleanTimeline.duration || Infinity, cleanTimeline.toClean(video.currentTime) + (dir === "right" ? seekSeconds : -seekSeconds))));
       }
       showOsd(`${dir === "right" ? "+" : "-"}${secs}s`, dir);
       pokeUi();
     },
-    [pokeUi, seekSeconds, showOsd],
+    [pokeUi, seekSeconds, showOsd, seekClean, cleanTimeline],
   );
 
   const onSurfaceClick = (e: React.MouseEvent) => {
@@ -981,8 +1183,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     value={muted ? 0 : volume} onChange={applySliderVolume} onInteraction={pokeUi}
     format={(value) => `${Math.round(value * 100)}%`} className={className} />;
   const remainingMs = Math.max(0, durationMs - positionMs);
-  const currentTimeLabel = timeMode === "total" ? formatDurationMs(positionMs) : `-${formatDurationMs(remainingMs)}`;
-  const durationLabel = formatDurationMs(durationMs);
+  const currentTimeLabel = timeMode === "total" ? formatDurationMs(shownPositionMs) : `-${formatDurationMs(Math.max(0,shownDurationMs-shownPositionMs))}`;
+  const durationLabel = formatDurationMs(shownDurationMs);
   const ctrlBg = "bg-[#07080b]/85 backdrop-blur-md border border-white/10";
   const rememberPlayhead = () => {
     const video = videoRef.current;
@@ -1024,6 +1226,15 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const playbackSettings = settingsOpen ? (<>
     {settingsPanel === "main" && <>
       {ambient && settingsRow("ambient", ambient.settings.enabled ? "Bật" : "Tắt")}
+      <button type="button" role="switch" aria-label="Bỏ qua quảng cáo video" aria-checked={skipAds}
+        className="player-settings-row" onClick={() => setSkipAds(value => !value)}>
+        <Icon name="playbackAdSkip" size={17} /><span>Bỏ qua quảng cáo video</span>
+        <span className="player-settings-row-value">{skipAds ? "Bật" : "Tắt"}</span>
+        <span aria-hidden className="watch-auto-switch" aria-checked={skipAds}><span className="watch-auto-track" /></span>
+      </button>
+      {skipAds && <p className="px-3 pb-1 text-[11px] text-white/60" role="status">
+        {adPlan?.ranges.length ? `Đã xác nhận ${adPlan.ranges.length} đoạn · đã bỏ qua ${adSkipped}` : "Chưa có đoạn quảng cáo được xác minh."}
+      </p>}
       {subtitles.length > 0 && settingsRow("subtitles", subtitles.find((s) => s.index === activeSubtitle)?.label ?? "Tắt")}
       {settingsRow("sleep", sleepLabel)}
       {settingsRow("speed", speed === 1 ? "Bình thường" : `${speed}×`)}
@@ -1194,6 +1405,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           style={{ filter: brightness < 1 ? `brightness(${brightness})` : undefined }}
         />
 
+        <canvas ref={adCoverRef} hidden aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2] size-full bg-black" />
+
         {miniPlayer && watchLayer && (
           <div data-ctrl className="player-mini-controls">
             <button type="button" aria-label="Mở lại trình xem phim" className="player-mini-open"
@@ -1339,7 +1553,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
         {canSeek && !fatalError && (
           <div className="player-edge-progress" data-visible={!uiVisible ? "true" : undefined} aria-hidden="true">
-            <span data-film-progress style={{ width: `${Math.max(0, Math.min(100, positionMs / durationMs * 100))}%` }} />
+            <span data-film-progress style={{ width: `${Math.max(0, Math.min(100, shownPositionMs / shownDurationMs * 100))}%` }} />
           </div>
         )}
 
@@ -1371,9 +1585,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
               {/* Bottom bar */}
               <div data-ctrl className="player-hud-bottom pointer-events-auto relative mt-auto bg-gradient-to-t from-black/85 to-transparent px-2 pt-0 sm:px-4">
-                <PlayerSlider label="Tiến độ phát" timeline buffered={buffered}
-                  max={canSeek ? durationMs : 1} step={100} disabled={!canSeek}
-                  value={canSeek ? Math.max(0, Math.min(durationMs, positionMs)) : 0}
+                <PlayerSlider label="Tiến độ phát" timeline buffered={shownBuffered}
+                  max={canSeek ? shownDurationMs : 1} step={100} disabled={!canSeek}
+                  value={canSeek ? Math.max(0, Math.min(shownDurationMs, shownPositionMs)) : 0}
                   format={formatDurationMs} onInteraction={pokeUi}
                   onKeyDown={(event) => {
                     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -1385,9 +1599,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                   onChange={(time) => {
                     const video = videoRef.current;
                     if (!video) return;
-                    video.currentTime = time / 1000;
-                    setPositionMs(time);
-                    onPlaybackPosition?.(time);
+                    const actual = seekClean(video, time / 1000) * 1000;
+                    setPositionMs(actual);
+                    onPlaybackPosition?.(actual);
                     pokeUi();
                   }}
                 />

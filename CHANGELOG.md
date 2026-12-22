@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.16]
+
+- Skip Ads: tùy chọn tự động bỏ qua các đoạn quảng cáo video đã xác minh; thanh tiến độ loại thời lượng các đoạn đã nhận diện.
+- Bản cập nhật cũng bao gồm sửa lỗi mini player trên mobile và thu gọn cụm điều khiển phát.
+
 ## [1.0.15]
 
 - Trang xem phim gọn hơn: tên phim nằm cạnh nút quay về, poster gợi ý lớn hơn, có nhãn FHD và điểm IMDb khi có dữ liệu.

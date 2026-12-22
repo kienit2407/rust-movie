@@ -106,6 +106,7 @@ export const rustMovieArt = {
   playbackSeek: strokeBrand("M3 18h18m-14-3v3m5-3v3m5-3v3M4 11c2-5 8-8 13-4m-3 2 4-1 1-4"),
   playbackAspect: strokeBrand("M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 9h8v6H8z"),
   playbackRestart: strokeBrand("M20 6H9a4 4 0 0 0 0 8h9M13 10l5 4-5 4m7-6v7"),
+  playbackAdSkip: strokeBrand("M3 5h18v14H3z M6 9h3m-3 6h3m3-6 5 3-5 3m7-6v6"),
   playbackDefaults: strokeBrand("M4 7h16M4 17h16M8 4v6m8 4v6"),
   sliders: stamp("M2 5h6v2H2Zm10 0h10v2H12ZM2 11h12v2H2Zm16 0h4v2h-4ZM2 17h7v2H2Zm11 0h9v2h-9Z", "M7 3h5v6H7ZM13 9h5v6h-5Zm-5 6h5v6H8Z", ""),
   menu: stamp("M4.5 4h15a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-11A2.5 2.5 0 0 1 4.5 4ZM5.1 7.3h3.3v3.3H5.1Zm5.2.1h8.5v1.5h-8.5Zm0 4h7.3v1.5h-7.3Zm-5.2 4h13.7V17H5.1Z", "M5.1 7.3h3.3v3.3H5.1Z", ""),
