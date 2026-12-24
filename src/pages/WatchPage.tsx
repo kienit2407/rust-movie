@@ -554,7 +554,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                 {movie.year != null && <span>{movie.year}</span>}
                 {audio && <Badge>{audio}</Badge>}
               </div>
-              <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl">{movie.name}</h1>
+              <h1 className="mt-2 break-words text-2xl font-semibold leading-tight lg:text-3xl" title={movie.name}>{movie.name}</h1>
               {movie.originName && movie.originName !== movie.name && <p className="mt-1 text-sm text-[var(--text-secondary)]">{movie.originName}</p>}
               <div className="mt-3 flex flex-wrap gap-2" data-mobile-watch-actions={layered?.touch || undefined}>
                 <Button variant={favorite ? "default" : "secondary"} data-film-action={favorite ? "primary" : "secondary"} className="gap-2 px-3" aria-pressed={favorite} onClick={() => void toggleFavorite(movie)}>

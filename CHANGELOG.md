@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.18]
+
+- Trình xem phim trên máy tính và web tự co theo chiều cao cửa sổ, giữ tỷ lệ 16:9 và không cắt thanh điều khiển.
+- Tiêu đề phim nằm ngay dưới video trên một hàng; các badge chuyển xuống sau. Cột nguồn và tập phim linh hoạt theo chiều rộng còn lại, tự mở rộng khi có thêm không gian.
+- Chế độ Nhà hát vẫn tràn ngang và chừa chỗ cho tên phim; giao diện mobile giữ nguyên.
+
 ## [1.0.17]
 
 - Giao diện xem phim mobile mới: điều khiển nằm trên video, thanh tua sát mép dưới, nút xoay và đồng hồ gọn hơn; tự phát tập sau có công tắc kèm thông báo ngay trong video.

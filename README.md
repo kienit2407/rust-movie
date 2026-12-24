@@ -31,7 +31,11 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 
 | Desktop: normal layout | Desktop: Theater mode |
 | --- | --- |
-| ![Player with sources, episodes, and larger recommendation posters with quality, runtime, and IMDb ratings when available](docs/screenshots/desktop-normal.webp) | ![Full-width Theater player with no sidebar beside the video](docs/screenshots/desktop-theater.webp) |
+| ![Player with sources, episodes, and recommendations beside the video](docs/screenshots/desktop-normal.webp) | ![Full-width Theater stage with no sidebar beside the video and the movie title visible below](docs/screenshots/desktop-theater.webp) |
+
+| Desktop: short window |
+| --- |
+| ![At 1440×500, the complete 16:9 player, controls, and one-line movie title remain visible; the episode list stays alongside](docs/screenshots/desktop-short.webp) |
 
 | Desktop: compact settings | Desktop: Ambient controls | Mobile: blurred settings sheet |
 | --- | --- | --- |
@@ -48,7 +52,8 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 - **Native macOS & Windows experience** — Overlay traffic lights and a native macOS menu bar on macOS; persistent Windows minimize, maximize/restore, and close controls, including while watching in a window; full-width artwork and an overlay scrollbar that takes no layout space; `⌘K` / `Ctrl+K` Command Palette.
 - **Rust-powered core** (`src-tauri`) — CORS-free KKPhim (`phimapi.com`) client with retries & TTL cache, HLS M3U8 parser, local SQLite library (Favorites, Watch Progress, Search History, Settings), and a loopback OAuth listener.
 - **Theater HLS video player** — `hls.js` + native WebKit HLS + fallback embed, cinematic backdrop, poster-backed source cards, grouped episodes with quick jump, cross-title watch history, quality/speed/timer selectors, optional automatic next-episode playback, fullscreen, lights-off mode, double-tap seek on mobile, desktop OSD keyboard shortcuts (`?` for the full list), and resume from viewing history.
-- **Desktop Theater mode** — On macOS and Windows, select the **Nhà hát** icon next to Fullscreen in the player controls to widen the player. Sources and episodes stack under the film information, before comments. Select **Nhà hát** again to restore the sidebar without restarting the video. Desktop web and mobile web do not show this toggle.
+- **Height-aware desktop player** — On the desktop app and desktop web, the normal 16:9 player shrinks with the available window height, keeping the playback controls and one line of the movie title visible without scrolling. The movie title appears directly below the video, followed by the episode/year/language badges. The sidebar absorbs available width (within a readable range); the two-column layout centers only when the viewport is much wider than the height allows. Long titles truncate with an ellipsis.
+- **Desktop Theater mode** — On macOS, Windows, and supported desktop web layouts, select the **Nhà hát** icon next to Fullscreen to widen the stage while reserving space for the movie title. Sources and episodes stack under the film information, before comments. Select **Nhà hát** again to restore the sidebar without restarting the video. Mobile web does not show this toggle.
 - **Compact comments** — On desktop, comments align with the player and sit close to the playback actions. Smaller GIFs keep the discussion readable. Liking or unliking a comment updates the icon and count immediately; if saving fails, the previous state is restored.
 - **Local-first & optional cloud sync** — Works immediately in Guest mode with local SQLite; optionally connects to Supabase for Google OAuth, cross-device library sync, comments, and profile customization. Online/offline toasts keep you informed.
 - **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback. It stays in the current tab; the watch-page episode list is hidden while minimized, and there is no separate Picture-in-Picture window.

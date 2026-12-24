@@ -43,6 +43,56 @@
   [data-desktop-theater] .watch-episode-panel { padding: 12px; }
 }
 
+/* Build the desktop layout around the largest 16:9 video that leaves room
+   for its title. The sidebar absorbs spare width up to its readable limit. */
+@media (min-width: 640px) and (pointer: fine) {
+  .watch-film-theme {
+    --desktop-stage-height: max(160px, calc(100dvh - var(--desktop-titlebar-height, 0px) - 112px));
+    --watch-inline-gutter: 0px;
+    --watch-sidebar-space: 0px;
+  }
+  .watch-film-theme .watch-film-content {
+    max-width: calc(var(--desktop-stage-height) * 16 / 9 + var(--watch-sidebar-space) + 2 * var(--watch-inline-gutter));
+  }
+  .watch-film-theme[data-desktop-theater] .watch-film-content { max-width: none; }
+  .watch-film-meta { display: flex; flex-direction: column; padding-top: 8px; }
+  .watch-film-meta h1 {
+    order: -1; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* The player can be narrow even on a very wide but short window. */
+  .watch-film-theme:not([data-desktop-theater]) .watch-film-video > [data-theater]:not(.fixed):not(:fullscreen) .player-hud-bottom {
+    container: watch-hud / inline-size;
+  }
+  @container watch-hud (max-width: 500px) {
+    .player-hud-actions { gap: 4px; }
+    .player-hud-actions .watch-control { flex-basis: 36px; width: 36px; height: 36px; }
+    .player-hud-actions [data-volume-control] { gap: 4px; }
+    .player-hud-actions [data-volume-control] .player-slider { width: 44px; }
+  }
+  @container watch-hud (max-width: 390px) {
+    .player-hud-actions .watch-control { flex-basis: 30px; width: 30px; height: 30px; }
+    .player-hud-actions [data-volume-control] .player-slider { display: none; }
+    .player-hud-actions > button { min-height: 34px; margin-inline: 0; }
+    .player-hud-actions > button > span { padding-inline: 5px; }
+  }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .watch-film-theme {
+    --watch-inline-gutter: 32px;
+    --watch-sidebar-min: calc(20rem + 10px);
+    --watch-sidebar-space: calc(42rem + 2rem);
+  }
+  .watch-film-theme[data-native-watch] { --watch-inline-gutter: 20px; }
+  .watch-film-layout, .watch-film-loading {
+    grid-template-columns:
+      minmax(0, min(calc(var(--desktop-stage-height) * 16 / 9), calc(100% - var(--watch-sidebar-min) - 2rem)))
+      minmax(var(--watch-sidebar-min), 1fr);
+  }
+}
+@media (min-width: 1280px) and (pointer: fine) {
+  .watch-film-theme { --watch-sidebar-min: calc(22rem + 10px); }
+}
+
 [data-watch-recommendations] [data-catalog-thumbnail] {
   width: calc(2.75rem + 18px);
   height: auto;
