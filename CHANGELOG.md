@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.19]
+
+- Sửa lỗi đôi khi tập mới đã tải nhưng trình phát đứng im sau khi tự chuyển tập. Chờ nguồn sẵn sàng và thử lại có giới hạn khi lệnh phát bị gián đoạn.
+- Giữ nguyên thao tác tạm dừng, hẹn giờ và đổi tập nhanh; không ghi đè lựa chọn của người xem hoặc chính sách autoplay của trình duyệt.
+
 ## [1.0.18]
 
 - Trình xem phim trên máy tính và web tự co theo chiều cao cửa sổ, giữ tỷ lệ 16:9 và không cắt thanh điều khiển.

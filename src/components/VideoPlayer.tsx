@@ -18,6 +18,7 @@ import { Button } from "./reui/watch-primitives";
 import CrabLoading from "./CrabLoading";
 import { PLAYBACK_SEEK_STEPS } from "../utils/playbackSeek";
 import { initialHlsLevel } from "../utils/playbackQuality";
+import { startPlaybackWhenReady } from "../utils/playbackStartup";
 import { PlayerSlider, type BufferedSpan } from "./PlayerSlider";
 import { EpisodePicker } from "./EpisodePicker";
 import { SourcePicker } from "./SourcePicker";
@@ -223,6 +224,11 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const progressTimer = useRef<number | null>(null);
   const seekedRef = useRef(false);
   const endedRef = useRef(false);
+  const startupRef = useRef<(() => void) | null>(null);
+  const cancelStartupPlayback = useCallback(() => {
+    startupRef.current?.();
+    startupRef.current = null;
+  }, []);
   const osdId = useRef(0);
   const isSpaceDown = useRef(false);
   const uiVisibleRef = useRef(true);
@@ -483,6 +489,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     seekedRef.current = false;
     endedRef.current = false;
     setFinished(null);
+    startupRef.current = startPlaybackWhenReady(video);
     if (!/\.mp4(?:[?#]|$)/i.test(m3u8Url) && Hls.isSupported()) {
       const hls = new Hls({ autoStartLoad: false });
       hlsRef.current = hls;
@@ -504,9 +511,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
           if (generation === revision) setAdPlan({ ranges, duration: last.start + last.duration });
         });
       });
-      hls.on(Hls.Events.ERROR, (_evt, data) => { if (data.fatal) { setFatalError(true); setLoading(false); } });
+      hls.on(Hls.Events.ERROR, (_evt, data) => { if (data.fatal) { cancelStartupPlayback(); setFatalError(true); setLoading(false); } });
       hls.loadSource(m3u8Url);
-      return () => { generation++; hls.destroy(); hlsRef.current = null; };
+      return () => { cancelStartupPlayback(); generation++; hls.destroy(); hlsRef.current = null; };
     }
     const abort = new AbortController();
     if (!/\.mp4(?:[?#]|$)/i.test(m3u8Url)) {
@@ -515,8 +522,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       });
     }
     video.src = m3u8Url;
-    return () => { abort.abort(); video.removeAttribute("src"); video.load(); };
-  }, [m3u8Url, embedUrl, useEmbed, retryKey, preferredQuality, currentEpisodeIdx]);
+    return () => { cancelStartupPlayback(); abort.abort(); video.removeAttribute("src"); video.load(); };
+  }, [m3u8Url, embedUrl, useEmbed, retryKey, preferredQuality, currentEpisodeIdx, cancelStartupPlayback]);
 
   // No second video/download: extend the existing HLS forward buffer near a
   // verified break, then seek on the same media element and original timeline.
@@ -580,13 +587,14 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const finishPlayback = useCallback(() => {
     if (endedRef.current) return;
     endedRef.current = true;
+    cancelStartupPlayback();
     // HLS can report a confirmed end without the browser's native ended event.
     videoRef.current?.pause();
     setBuffering(false);
     setPlaying(false);
     setUiVisible(true);
     setFinished(sleep.kind === "episode" ? "sleep" : "ended");
-  }, [sleep.kind]);
+  }, [sleep.kind, cancelStartupPlayback]);
 
   useEffect(() => {
     const hls = hlsRef.current;
@@ -617,6 +625,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const replayEpisode = () => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration)) return;
+    cancelStartupPlayback();
     endedRef.current = false;
     setFinished(null);
     setNextCardDismissed(false);
@@ -659,7 +668,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         seekedRef.current = true;
         video.currentTime = Math.min(initialPositionMs / 1000, Math.max(0, video.duration - 0.5));
       }
-      if (video.paused) void video.play().catch(() => undefined);
     };
     const onBuffer = () => {
       const ranges = video.buffered;
@@ -735,10 +743,11 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
+    cancelStartupPlayback();
     if (video.paused) void video.play().catch(() => undefined);
     else video.pause();
     pokeUi();
-  }, [pokeUi]);
+  }, [pokeUi, cancelStartupPlayback]);
 
   const seekBy = useCallback((deltaSec: number) => {
     const video = videoRef.current;
@@ -948,13 +957,14 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     sleepTimerRef.current = window.setInterval(() => {
       if (Date.now() >= sleep.deadline) {
         const v = videoRef.current;
+        cancelStartupPlayback();
         if (v) v.pause();
         setSleep({ kind: "off" });
         showOsd("Hẹn giờ: đã tạm dừng");
       }
     }, 1000);
     return () => { if (sleepTimerRef.current) window.clearInterval(sleepTimerRef.current); };
-  }, [sleep, showOsd]);
+  }, [sleep, showOsd, cancelStartupPlayback]);
 
   const closePlayerSettings = useCallback(() => {
     setSettingsOpen(false);
