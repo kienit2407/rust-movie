@@ -21,12 +21,14 @@ interface Props {
   posterUrl?: string;
   movieTitle: string;
   compact?: boolean;
+  action?: "select" | "play";
 }
 
-export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieTitle, placement = "page", compact = false }: Props) {
+export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieTitle, placement = "page", compact = false, action = "select" }: Props) {
   const headingId = useId();
   const chips = useRef<HTMLDivElement>(null);
   const sources = parseSourceLabels(names);
+  const directPlay = action === "play";
 
   function chipAt(index: number) {
     return chips.current?.querySelector<HTMLButtonElement>(`[data-source-index="${index}"]`);
@@ -68,14 +70,14 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
     <div className="watch-source-picker" data-source-picker={placement} data-source-compact={compact || undefined}>
       <div className="watch-source-label" id={headingId}><HardDrivesIcon size={15} aria-hidden /> Nguồn phát</div>
       {/* Match the app's horizontal source strip on phones; clicking never scrolls the full page. */}
-      <div data-motion-group="compact" className="watch-source-options" ref={chips} role="radiogroup" aria-labelledby={headingId} data-ep-strip>
+      <div data-motion-group="compact" className="watch-source-options" ref={chips} role={directPlay ? "group" : "radiogroup"} aria-labelledby={headingId} data-ep-strip>
         {sources.map(({ label, kind }, index) => {
-          const selected = single || index === selectedIndex;
+          const selected = !directPlay && (single || index === selectedIndex);
           const Icon = sourceTypeIcon[kind];
           return (
-            <Button key={index} type="button" role="radio" aria-checked={selected} tabIndex={selected ? 0 : -1}
-              data-source-index={index} data-source-kind={kind} className="watch-source-chip" title={label} aria-label={label}
-              disabled={single} onClick={() => { if (!selected) onSelect(index); }} onKeyDown={(event) => move(event, index)}>
+            <Button key={index} type="button" role={directPlay ? undefined : "radio"} aria-checked={directPlay ? undefined : selected} tabIndex={directPlay ? 0 : selected ? 0 : -1}
+              data-source-index={index} data-source-kind={kind} data-source-action={action} className="watch-source-chip" title={label} aria-label={label}
+              disabled={!directPlay && single} onClick={() => { if (directPlay || !selected) onSelect(index); }} onKeyDown={directPlay ? undefined : (event) => move(event, index)}>
               {!compact && posterUrl && <img className="watch-source-art" src={posterUrl} alt="" decoding="async" loading="lazy"
                 draggable={false} onError={(event) => { event.currentTarget.hidden = true; }} key={posterUrl} />}
               <span className="watch-source-copy">

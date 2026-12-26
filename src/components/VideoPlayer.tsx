@@ -686,7 +686,11 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const onTime = () => {
       samplePlayhead();
       setPositionMs(video.currentTime * 1000);
-      onPlaybackPosition?.(video.currentTime * 1000);
+      // Ignore the transient zero while the replacement media still awaits its resume seek.
+      // Otherwise a rapid source switch could overwrite the pending shared playhead.
+      if (video.readyState >= HTMLMediaElement.HAVE_METADATA && (!(initialPositionMs && initialPositionMs > 0) || seekedRef.current)) {
+        onPlaybackPosition?.(video.currentTime * 1000);
+      }
       onBuffer();
     };
     const onWaiting = () => setBuffering(true);

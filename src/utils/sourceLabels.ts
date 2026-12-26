@@ -1,7 +1,7 @@
 type SourceKind = "subtitle" | "dubbed" | "narrated" | "generic";
 
 function sourceKind(label: string): SourceKind {
-  const words = label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const words = label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d");
   if (/thuyet[\s_-]*minh|\btm\b|narrat/i.test(words)) return "narrated";
   if (/long[\s_-]*tieng|\blt\b|dub/i.test(words)) return "dubbed";
   if (/viet[\s_-]*sub|phu[\s_-]*de|\bvs\b|subtitl/i.test(words)) return "subtitle";

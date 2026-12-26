@@ -24,8 +24,10 @@ import { FilmAmbient } from "../components/FilmAmbient";
 import { VideoAmbient } from "../components/VideoAmbient";
 import { DEFAULT_VIDEO_AMBIENT, readVideoAmbientSettings, VIDEO_AMBIENT_STORAGE } from "../utils/videoAmbientSettings";
 import "../styles/watch-film-theme.css";
-import { getPlayableSourceIndexes, isPlayableEpisode } from "../utils/playableSources";
+import { isPlayableEpisode } from "../utils/playableSources";
+import { activeFilmSource, filmSources, isStandaloneFilm } from "../utils/filmSources";
 import { episodeNumber } from "../utils/episodeGroups";
+import { sourceSwitchPosition } from "../utils/sourceSwitchPosition";
 
 const SAVE_THROTTLE_MS = 5000;
 const RESUME_PROMPT_MIN_MS = 10_000;
@@ -222,17 +224,17 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   }, [slug, targetId, loadAttempt]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
-  const sourceIndexes = useMemo(() => getPlayableSourceIndexes(servers, serverIdx), [servers, serverIdx]);
-  const serverNames = useMemo(() => sourceIndexes.map((index) => servers[index].serverName), [servers, sourceIndexes]);
-  const activeSourceIndex = sourceIndexes.indexOf(serverIdx);
+  const standAlone = isStandaloneFilm(movie);
+  const sources = useMemo(() => filmSources(movie, serverIdx), [movie, serverIdx]);
+  const serverNames = useMemo(() => sources.map(source => source.label), [sources]);
+  const activeSourceIndex = activeFilmSource(sources, serverIdx, epIdx);
   const activeServer = servers[serverIdx] ?? null;
   const episodes = activeServer?.serverData ?? NO_EPISODES;
   const episodeNames = useMemo(() => episodes.map((episode) => episode.name), [episodes]);
-  const previousEpisodeIndex = episodes.reduce((previous, episode, index) =>
+  const previousEpisodeIndex = standAlone ? -1 : episodes.reduce((previous, episode, index) =>
     index < epIdx && isPlayableEpisode(episode) ? index : previous, -1);
-  const nextEpisodeIndex = episodes.findIndex((episode, index) => index > epIdx && isPlayableEpisode(episode));
+  const nextEpisodeIndex = standAlone ? -1 : episodes.findIndex((episode, index) => index > epIdx && isPlayableEpisode(episode));
   const currentEp = episodes[epIdx] ?? null;
-  const standAlone = episodes.length === 1 && (movie?.movieType === "single" || /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(currentEp?.name.trim() ?? ""));
   const currentNumber = currentEp ? episodeNumber(currentEp.name) : null;
   const currentEpLabel = currentEp && !standAlone ? normalizeEpisodeLabel(currentNumber == null ? currentEp.name : String(currentNumber)) : "";
   const prevStop = watchTrail.neighbor(trailId, -1);
@@ -266,6 +268,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     [searchParams, setSearchParams, location.state, mini, updateMiniSearch],
   );
 
+  const snapshotSourcePosition = useCallback(() => {
+    const stop = watchTrail.find(slug, trailId);
+    const video = watchPageRef.current?.querySelector<HTMLVideoElement>("[data-theater] video");
+    const pending = stop?.server === serverIdx && stop.episode === epIdx ? stop.position : resumeMs;
+    return sourceSwitchPosition(video, pending);
+  }, [slug, trailId, serverIdx, epIdx, resumeMs]);
+
   const selectEpisode = useCallback(
     (e: number, keepPlaybackElement = false) => {
       if (e === epIdx || !isPlayableEpisode(episodes[e])) return;
@@ -291,22 +300,42 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       const exact = nextEpisodes.findIndex((ep) => isPlayableEpisode(ep) && ep.name === name);
       const match = exact >= 0 || number == null ? exact : nextEpisodes.findIndex((ep) => isPlayableEpisode(ep) && episodeNumber(ep.name) === number);
       const nextEp = match >= 0 ? match : Math.max(0, nextEpisodes.findIndex(isPlayableEpisode));
+      // Only carry time when changing the source of the same numbered/named episode.
+      const position = match >= 0 ? snapshotSourcePosition() : 0;
       resumedRef.current = false;
       lastSaveRef.current = null;
-      watchTrail.update(trailId, { server: s, episode: nextEp, position: 0 });
+      watchTrail.update(trailId, { server: s, episode: nextEp, position });
       setServerIdx(s);
       setEpIdx(nextEp);
-      setResumeMs(0);
+      setResumeMs(position);
       updateUrl(s, nextEp);
     },
-    [serverIdx, episodes, epIdx, servers, trailId, updateUrl],
+    [serverIdx, episodes, epIdx, servers, trailId, updateUrl, snapshotSourcePosition],
   );
 
+  const selectSource = useCallback((index: number) => {
+    const source = sources[index];
+    if (!source) return;
+    if (source.episode == null) { selectServer(source.server); return; }
+    if (source.server === serverIdx && source.episode === epIdx) return;
+    // The language edition maps to the original API server and episode indexes.
+    if (!isPlayableEpisode(servers[source.server]?.serverData[source.episode])) return;
+    const position = snapshotSourcePosition();
+    setPlayerMountEpoch(epoch => epoch + 1);
+    resumedRef.current = false;
+    lastSaveRef.current = null;
+    watchTrail.update(trailId, { server: source.server, episode: source.episode, position });
+    setServerIdx(source.server);
+    setEpIdx(source.episode);
+    setResumeMs(position);
+    updateUrl(source.server, source.episode);
+  }, [sources, servers, serverIdx, epIdx, selectServer, trailId, updateUrl, snapshotSourcePosition]);
+
   const selectServerFromDrawer = useCallback((index: number) => {
-    if (index === serverIdx || !servers[index]) return;
+    if (index === activeSourceIndex || !sources[index]) return;
     restoreDrawerFocus.current = true;
-    selectServer(index);
-  }, [serverIdx, servers, selectServer]);
+    selectSource(index);
+  }, [activeSourceIndex, sources, selectSource]);
 
   useEffect(() => {
     if (!restoreDrawerFocus.current) return;
@@ -319,7 +348,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       focusTarget?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [serverIdx]);
+  }, [serverIdx, epIdx]);
 
   const handleProgress = useCallback(
     (positionMs: number, durationMs: number, force = false) => {
@@ -389,8 +418,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   };
   const favorite = movie ? isFavorite(movie.slug) : false;
   const showEpisodeControls = episodes.length > 0 && !standAlone;
-  const showSource = sourceIndexes.length > 0;
-  const audio = /thuyết\s*minh/i.test(activeServer?.serverName ?? "")
+  const showSource = sources.length > 0;
+  const audio = standAlone ? sources[activeSourceIndex]?.label ?? movie?.lang : /thuyết\s*minh/i.test(activeServer?.serverName ?? "")
     ? "Thuyết minh" : /lồng\s*tiếng/i.test(activeServer?.serverName ?? "")
       ? "Lồng tiếng" : /viet\s*sub|phụ\s*đề/i.test(activeServer?.serverName ?? "")
         ? "Phụ đề" : movie?.lang;
@@ -542,7 +571,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                   serverNames={serverNames}
                   currentServerIdx={activeSourceIndex}
                   sourcePosterUrl={movie.posterUrl || movie.thumbUrl}
-                  onSelectServer={(index) => selectServerFromDrawer(sourceIndexes[index])}
+                  onSelectServer={selectServerFromDrawer}
                 />
               ) : (
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
@@ -589,7 +618,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               </div>}
 
               {showSource && <SourcePicker names={serverNames} selectedIndex={activeSourceIndex} movieTitle={movie.name}
-                posterUrl={movie.posterUrl || movie.thumbUrl} compact={Boolean(layered?.touch && showEpisodeControls && episodes.length > 1)} onSelect={(index) => selectServer(sourceIndexes[index])} />}
+                posterUrl={movie.posterUrl || movie.thumbUrl} compact={Boolean(layered?.touch && showEpisodeControls && episodes.length > 1)} onSelect={selectSource} />}
 
               {showEpisodeControls && <MobileEpisodeDisclosure key={movie.slug} enabled={episodes.length > 1}
                 summary={currentEpLabel} total={episodes.length}>

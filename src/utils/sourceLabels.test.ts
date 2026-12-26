@@ -3,8 +3,9 @@ import { parseSourceLabels } from "./sourceLabels";
 
 describe("Watch source chips", () => {
   it("identifies subtitle, narration, and dub without replacing the supplier label", () => {
-    expect(parseSourceLabels(["[Vietsub #2]", "Thuyết minh", "Lồng tiếng", "VIP A"])).toEqual([
+    expect(parseSourceLabels(["[Vietsub #2]", "Phụ đề", "Thuyết minh", "Lồng tiếng", "VIP A"])).toEqual([
       { label: "Vietsub #2", kind: "subtitle" },
+      { label: "Phụ đề", kind: "subtitle" },
       { label: "Thuyết minh", kind: "narrated" },
       { label: "Lồng tiếng", kind: "dubbed" },
       { label: "VIP A", kind: "generic" },

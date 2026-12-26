@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.20]
+
+- Phim lẻ phân biệt các bản Phụ đề, Lồng tiếng hoặc Thuyết minh ngay cả khi API gộp chung trong một nguồn. Chọn thẻ poster trên trang chi tiết để mở trực tiếp bản tương ứng; không còn danh sách tập và tự phát tập sau trên phim lẻ.
+- Đổi bản ngôn ngữ của cùng phim hoặc đổi nguồn phát của cùng tập giữ vị trí đang xem; nếu bản đích ngắn hơn thì giới hạn theo thời lượng của nó. Chuyển sang tập khác vẫn bắt đầu từ đầu.
+- Giữ nguyên chỉ số nguồn/tập từ API và lịch sử xem; tách đúng icon Phụ đề và Lồng tiếng.
+
 ## [1.0.19]
 
 - Sửa lỗi đôi khi tập mới đã tải nhưng trình phát đứng im sau khi tự chuyển tập. Chờ nguồn sẵn sàng và thử lại có giới hạn khi lệnh phát bị gián đoạn.

@@ -25,14 +25,12 @@ import { Button } from "../components/reui/watch-primitives";
 import { MovieCardPortrait } from "../components/MovieCards";
 import { DetailPageSkeleton } from "../components/Skeletons";
 import { ErrorState } from "../components/StateViews";
-import { getPlayableSourceIndexes } from "../utils/playableSources";
+import { activeFilmSource, filmSources, isStandaloneFilm } from "../utils/filmSources";
 import { SourcePicker } from "../components/SourcePicker";
 import { extractYoutubeId } from "../utils/format";
 
 const DETAIL_TABS = ["episodes", "comments", "cast", "recommendations", "trailer"] as const;
 type DetailTab = typeof DETAIL_TABS[number];
-
-const fullLabel = (label: string | undefined) => /^(?:tập\s+)?(?:full|trọn bộ|hoàn tất)$/iu.test(label?.trim() ?? "");
 
 export default function MovieDetailPage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -103,18 +101,14 @@ export default function MovieDetailPage() {
 
   const servers = movie?.episodes ?? [];
   const resume = movie ? getProgressForMovie(movie.slug) : null;
-  const playableSources = getPlayableSourceIndexes(servers, serverChoice ?? resume?.lastServerIndex ?? -1);
-  const movieType = movie?.movieType.trim().toLowerCase();
-  const standalone = playableSources.length > 0 && playableSources.every((i) => servers[i].serverData.length === 1) && (
-    movieType === "single" || (movieType !== "series" && (
-      fullLabel(movie?.episodeCurrent) || playableSources.every((i) => fullLabel(servers[i].serverData[0].name))
-    ))
-  );
-  // Labels use the visible positions; playback retains the original API index.
-  const sourceIndexes = playableSources;
+  const standalone = isStandaloneFilm(movie);
   const savedServer = resume?.lastServerIndex ?? -1;
-  const defaultServer = standalone && sourceIndexes.includes(savedServer) ? savedServer : sourceIndexes[0] ?? 0;
-  const serverIdx = serverChoice ?? defaultServer;
+  const savedEpisode = resume?.lastEpisodeIndex ?? -1;
+  const sources = filmSources(movie, serverChoice ?? savedServer);
+  const preferred = activeFilmSource(sources, serverChoice ?? savedServer, savedEpisode);
+  const selectedSource = standalone ? (preferred >= 0 ? preferred : 0) : Math.max(0, sources.findIndex(source => source.server === serverChoice));
+  const serverIdx = sources[selectedSource]?.server ?? 0;
+  const variantIdx = sources[selectedSource]?.episode ?? 0;
   const activeServer = servers[serverIdx] ?? null;
   const episodes = useMemo(() => activeServer?.serverData ?? [], [activeServer]);
   const ytId = movie ? extractYoutubeId(movie.trailerUrl) : null;
@@ -149,7 +143,7 @@ export default function MovieDetailPage() {
   }
 
   const tabs: { id: DetailTab; label: string }[] = [
-    { id: "episodes", label: "Tập phim" },
+    { id: "episodes", label: standalone ? "Nguồn phát" : "Tập phim" },
     { id: "comments", label: "Bình luận" },
     { id: "cast", label: "Diễn viên" },
     { id: "recommendations", label: "Đề xuất" },
@@ -157,18 +151,18 @@ export default function MovieDetailPage() {
   if (ytId) tabs.push({ id: "trailer", label: "Trailer" });
 
   const backdropSrc = movie.thumbUrl || movie.posterUrl;
-  const posterFormats = [movie.lang, ...playableSources.map((index) => servers[index].serverName)].filter(Boolean).join(" · ");
+  const posterFormats = [movie.lang, ...sources.map((source) => source.label)].filter(Boolean).join(" · ");
   const routerIndex = typeof window === "undefined" ? undefined : window.history.state?.idx;
   const canGoBack = Number.isInteger(routerIndex) && routerIndex > 0;
   const watchOrigin = { detailEntryIndex: routerIndex, detailSlug: movie.slug };
   const backLabel = canGoBack ? "Quay lại" : "Về trang chủ";
   const favorited = isFavorite(movie.slug);
   const watchedUpTo = resume?.lastEpisodeIndex ?? -1;
-  const canResumeStandalone = standalone && savedServer === serverIdx && resume?.lastEpisodeIndex === 0 && resume.positionMs > 0;
+  const canResumeStandalone = standalone && savedServer === serverIdx && resume?.lastEpisodeIndex === variantIdx && resume.positionMs > 0;
   const watchPath = `/xem-phim/${movie.slug}`;
   const watchTarget = standalone
     // No explicit episode for same-source resume: Watch restores its timestamp.
-    ? `${watchPath}?server=${serverIdx}${canResumeStandalone ? "" : "&ep=0"}`
+    ? `${watchPath}?server=${serverIdx}${canResumeStandalone ? "" : `&ep=${variantIdx}`}`
     : watchPath;
 
   const handleShare = async () => {
@@ -394,10 +388,17 @@ export default function MovieDetailPage() {
           <div className="mt-6">
             {tab === "episodes" && (
               <div className="space-y-5">
-                <SourcePicker names={sourceIndexes.map((index) => servers[index].serverName)} movieTitle={movie.name}
+                <SourcePicker names={sources.map((source) => source.label)} movieTitle={movie.name}
                   posterUrl={movie.posterUrl || movie.thumbUrl}
-                  selectedIndex={sourceIndexes.indexOf(serverIdx)} onSelect={(index) => {
-                    setServerChoice(sourceIndexes[index]);
+                  selectedIndex={selectedSource} action={standalone ? "play" : "select"} onSelect={(index) => {
+                    const source = sources[index];
+                    if (!source) return;
+                    if (standalone && source.episode != null) {
+                      const sameSavedEdition = savedServer === source.server && savedEpisode === source.episode && Boolean(resume?.positionMs);
+                      navigate(`${watchPath}?server=${source.server}${sameSavedEdition ? "" : `&ep=${source.episode}`}`, { state: watchOrigin });
+                      return;
+                    }
+                    setServerChoice(source.server);
                     setEpGroup(0);
                   }} />
 

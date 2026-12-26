@@ -25,6 +25,10 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 | --- | --- | --- |
 | ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Theater player with episode jump, Watch Together, and Share](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
 
+| Feature film: direct language editions |
+| --- |
+| ![Movie detail with two poster-backed buttons that open the subtitle or dubbed edition directly](docs/screenshots/standalone-sources.webp) |
+
 | Comments beneath the player |
 | --- |
 | ![Compact comments with a smaller GIF and the active Like state](docs/screenshots/watch-comments.webp) |
@@ -61,6 +65,8 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 - **Watch Together** — Create a private room for 2, 3, or 10, share an invitation, choose seats, and chat during synchronized playback.
 - **Ambient lighting** — Open the gear menu and choose **Ambient** to project colors from the edges of a supported video. Adjust intensity, spread, or blur, or use **Đặt lại** to restore the defaults. Ambient replaces, rather than overlays, the poster background; turning it off or using an unsupported source restores the poster. Available on desktop and mobile web.
 - **Compact player settings** — A menu floats above the gear on desktop; mobile uses a blurred bottom sheet. Desktop icon tooltips also appear on keyboard focus.
+- **Feature film editions** — On a standalone movie's detail page, click the subtitle, dubbed, or narrated poster-backed source to play it directly. Standalone films no longer display episode numbers or auto-next controls. For an episodic series the source and episode selection remains unchanged.
+- **Switch sources without losing your place** — Switching language editions of the same feature film, or streams of the same episode, carries over the current playback timestamp when the selected player supports seeking. A shorter edition is bounded by its duration; moving to a different episode starts from the beginning.
 - **Episode endings** — With auto-next on, supported HLS episodes start playing after the four-second countdown without a second Play click. Replay still works with auto-next off.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
