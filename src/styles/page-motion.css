@@ -19,7 +19,8 @@
   [data-motion-group="compact"] { --item-distance: 8px; --item-duration: 340ms; }
   [data-motion-group="panel"] { --item-distance: 22px; --item-duration: 470ms; }
 
-  [data-motion-entered]:focus-within { animation: none; }
+  /* Pointer focus must not move an animated target between press and release. */
+  [data-motion-entered]:is(:focus-visible, :has(:focus-visible)) { animation: none; }
 
   :where(#app-scroll-container, [role="dialog"], [role="menu"])
     :where(.liquid-glass-pill, .cta-copper, .hero-spotlight button, .watch-button, .watch-control,
