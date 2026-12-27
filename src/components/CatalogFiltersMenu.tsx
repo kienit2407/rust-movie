@@ -109,14 +109,17 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
                   </span>
                   <ChevronDown size={18} className={`shrink-0 text-white/65 transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
-                <div id={id} hidden={!isExpanded} role="group" aria-label={`Chọn ${filter.name.toLowerCase()}`}>
-                  {isExpanded && <div className="flex flex-wrap gap-2 pb-4 pt-1">
-                    {filter.options.map((option) => <Button key={option.value} type="button" aria-pressed={option.value === filter.value}
-                      onClick={() => onChange(filter.key, option.value)}
-                      className={`${mobileChip} ${option.value === filter.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
-                      <span className="truncate">{option.label}</span>
-                    </Button>)}
-                  </div>}
+                <div id={id} inert={!isExpanded} role="group" aria-label={`Chọn ${filter.name.toLowerCase()}`}
+                  className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.2,0,0.2,1)] motion-reduce:transition-none ${isExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                  <div className="min-h-0 overflow-hidden">
+                    <div className="flex flex-wrap gap-2 pb-4 pt-1">
+                      {filter.options.map((option) => <Button key={option.value} type="button" aria-pressed={option.value === filter.value}
+                        onClick={() => onChange(filter.key, option.value)}
+                        className={`${mobileChip} ${option.value === filter.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
+                        <span className="truncate">{option.label}</span>
+                      </Button>)}
+                    </div>
+                  </div>
                 </div>
               </section>;
             })}
