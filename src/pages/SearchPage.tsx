@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search, SearchX, X } from '../components/Icon';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../i18n';
 import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
@@ -25,6 +26,7 @@ const SORTS = [
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useI18n();
   const { genres, countries, searchHistory, addSearchHistory, removeSearchHistory, clearSearchHistory } = useApp();
 
   const q = searchParams.get('q') ?? '';
@@ -222,7 +224,7 @@ export default function SearchPage() {
             </div>
 
             {totalPages > 1 && (
-              <nav data-motion-group="compact" className="mt-12 flex items-center justify-center gap-4">
+              <nav data-motion-group="compact" aria-label={t('paginationLabel')} className="mt-12 flex items-center justify-center gap-4">
                 <button
                   type="button"
                   disabled={page <= 1}
@@ -230,10 +232,10 @@ export default function SearchPage() {
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80 transition enabled:hover:border-white/30 enabled:hover:text-white disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
-                  Prev
+                  {t('paginationPrevious')}
                 </button>
                 <span className="tabular-nums text-sm text-white/60">
-                  Page {page} / {totalPages}
+                  {t('paginationStatus', { page, total: totalPages })}
                 </span>
                 <button
                   type="button"
@@ -241,7 +243,7 @@ export default function SearchPage() {
                   onClick={() => goToPage(page + 1)}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80 transition enabled:hover:border-white/30 enabled:hover:text-white disabled:opacity-40"
                 >
-                  Next
+                  {t('paginationNext')}
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </nav>
