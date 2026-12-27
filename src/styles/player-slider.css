@@ -68,10 +68,10 @@
 }
 
 /* Desktop timeline scrubs use a responsive thumb, not a separate time badge. */
-@media (min-width: 640px) and (pointer: fine) {
+@media (pointer: fine) {
   .player-slider[data-timeline] .player-slider__peek { display: none; }
 }
-@media (min-width: 640px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .player-slider[data-timeline] .player-slider__thumb[data-seek-pulse] {
     animation: player-seek-bounce 360ms cubic-bezier(.24, .75, .3, 1) both;
   }
@@ -101,7 +101,7 @@
 @keyframes player-crab-claw { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
 
 /* Desktop short-step seek feedback takes the place of the crab on the rail. */
-@media (min-width: 640px) and (pointer: fine) {
+@media (pointer: fine) {
   .player-slider[data-timeline] .player-slider__rail,
   .player-slider[data-timeline] .player-slider__paint { border-radius: 3px; }
   .player-slider[data-timeline] .player-slider__rail .player-slider__thumb[data-seek-feedback="true"] {
