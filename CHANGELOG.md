@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.21]
+
+- Tải trang chủ nhẹ hơn nhờ tách code các màn hình, tải từng danh sách độc lập và tái sử dụng request dữ liệu phim trong phiên web. Danh sách phim không còn mất mục do trùng với danh mục khác.
+- Sửa cuộn dọc khi trỏ chuột ở Top 10 và cử chỉ quay lại của trình duyệt macOS trên trang xem phim.
+- Bộ lọc mobile dùng bảng trượt với các nhóm mở/gập mượt; Tìm kiếm desktop dùng menu nổi, không đẩy bố cục. Phân trang Tìm kiếm theo ngôn ngữ ứng dụng.
+- Lịch sử và yêu thích của khách lưu cục bộ; khi đăng nhập, dữ liệu thư viện theo tài khoản trên Supabase, không tự gộp vào thư viện khách. Cài đặt web hiện số liệu bộ đệm thực và có thể xóa cache API.
+- Trình phát mobile dùng toàn màn hình gốc khi trình duyệt hỗ trợ, không xoay giả bằng CSS; điều chỉnh thanh tua ngang và hiệu ứng mở/gập dọc. Phản hồi tua trên máy tính vẫn đúng khi cửa sổ hẹp.
+
 ## [1.0.20]
 
 - Phim lẻ phân biệt các bản Phụ đề, Lồng tiếng hoặc Thuyết minh ngay cả khi API gộp chung trong một nguồn. Chọn thẻ poster trên trang chi tiết để mở trực tiếp bản tương ứng; không còn danh sách tập và tự phát tập sau trên phim lẻ.

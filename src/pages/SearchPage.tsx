@@ -224,7 +224,7 @@ export default function SearchPage() {
             </div>
 
             {totalPages > 1 && (
-              <nav data-motion-group="compact" aria-label={t('paginationLabel')} className="mt-12 flex items-center justify-center gap-4">
+              <nav data-motion-group="compact" aria-label={t('paginationLabel')} className="mt-12 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
                 <button
                   type="button"
                   disabled={page <= 1}
