@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.22]
+
+- Chuẩn hóa tiến độ xem thành số mili-giây nguyên khi lưu cho cả khách và tài khoản, khắc phục lỗi lưu số thập phân trong lúc phát. Thời điểm video đang phát không bị thay đổi.
+- Nếu lưu thất bại thật, vẫn báo lỗi rõ ràng nhưng không lặp toast liên tục trong cùng phiên lỗi; lưu thành công sẽ đặt lại trạng thái cảnh báo.
+
 ## [1.0.21]
 
 - Tải trang chủ nhẹ hơn nhờ tách code các màn hình, tải từng danh sách độc lập và tái sử dụng request dữ liệu phim trong phiên web. Danh sách phim không còn mất mục do trùng với danh mục khác.
