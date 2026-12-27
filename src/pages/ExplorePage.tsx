@@ -5,12 +5,14 @@ import { useApp } from '../context/AppContext';
 import { getMoviesByFilter } from '../services/tauriApi';
 import type { MovieSummary, TaxonomyItem } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
-import { GlassSelect } from '../components/GlassSelect';
+import { GlassSelect, type GlassSelectOption } from '../components/GlassSelect';
+import { CatalogFiltersMenu } from '../components/CatalogFiltersMenu';
 import { MobileBackButton } from '../components/MobileBackButton';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
 
 const PAGE_SIZE = 24;
+type FilterKey = 'country' | 'category' | 'year' | 'sort_lang' | 'sort';
 
 const YEARS: number[] = Array.from({ length: 27 }, (_, i) => 2026 - i);
 
@@ -154,6 +156,13 @@ export default function ExplorePage() {
     scrollCanvasTop();
   };
 
+  const filters: { key: FilterKey; name: string; ariaLabel: string; value: string; options: GlassSelectOption[] }[] = [
+    ...(filterType !== 'country' ? [{ key: 'country' as const, name: 'Quốc gia', ariaLabel: 'Lọc theo quốc gia', value: country, options: [{ value: '', label: 'Tất cả quốc gia' }, ...countries.map((c) => ({ value: c.slug, label: c.name }))] }] : []),
+    ...(filterType !== 'genre' ? [{ key: 'category' as const, name: 'Thể loại', ariaLabel: 'Lọc theo thể loại', value: genre, options: [{ value: '', label: 'Tất cả thể loại' }, ...genres.map((g) => ({ value: g.slug, label: g.name }))] }] : []),
+    { key: 'year', name: 'Năm', ariaLabel: 'Lọc theo năm', value: year, options: [{ value: '', label: 'Mọi năm' }, ...YEARS.map((y) => ({ value: String(y), label: String(y) }))] },
+    { key: 'sort_lang', name: 'Ngôn ngữ', ariaLabel: 'Lọc theo ngôn ngữ', value: language, options: [{ value: '', label: 'Mọi ngôn ngữ' }, ...LANGUAGES] },
+    { key: 'sort', name: 'Sắp xếp', ariaLabel: 'Sắp xếp', value: sort, options: SORTS },
+  ];
   const hasFilters = Boolean(country || genre || year || language || sort !== 'newest');
   const heading = resolvePageTitle(filterType, slug, apiTitle, genres, countries);
 
@@ -161,72 +170,26 @@ export default function ExplorePage() {
     <div className="mx-auto max-w-[1680px] mobile-page-gutter sm:px-6 pb-16 pt-24 lg:px-10">
       <header data-motion-item className="relative z-30 mb-8 rounded-3xl p-6">
         <div className="liquid-glass-card pointer-events-none absolute inset-0 rounded-3xl" aria-hidden="true" />
-        <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex items-center gap-3">
+        <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-2">
+          <div className="flex min-w-0 items-center gap-3">
             <MobileBackButton />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+            <h1 className="min-w-0 break-words font-display text-3xl font-bold tracking-tight text-white">
               {heading}
             </h1>
           </div>
           {!loading && !error && total > 0 && (
-            <span className="tabular-nums text-xs text-[var(--text-muted)]">
+            <span className="col-start-1 row-start-2 tabular-nums text-xs text-[var(--text-muted)]">
               {total.toLocaleString('vi-VN')} phim
             </span>
           )}
+          <CatalogFiltersMenu filters={filters.map((filter) => ({ ...filter, active: filter.key === 'sort' ? filter.value !== 'newest' : Boolean(filter.value) }))}
+            onChange={updateParam} onReset={resetFilters} hasFilters={hasFilters}
+            className="col-start-2 row-start-1 row-span-2 sm:hidden" />
         </div>
 
-        <div className="relative z-20 mt-5 flex flex-wrap items-center gap-2.5">
-          {filterType !== 'country' && (
-            <GlassSelect
-              ariaLabel="Lọc theo quốc gia"
-              value={country}
-              onChange={(v) => updateParam('country', v)}
-              options={[
-                { value: '', label: 'Tất cả quốc gia' },
-                ...countries.map((c) => ({ value: c.slug, label: c.name })),
-              ]}
-            />
-          )}
-
-          {filterType !== 'genre' && (
-            <GlassSelect
-              ariaLabel="Lọc theo thể loại"
-              value={genre}
-              onChange={(v) => updateParam('category', v)}
-              options={[
-                { value: '', label: 'Tất cả thể loại' },
-                ...genres.map((g) => ({ value: g.slug, label: g.name })),
-              ]}
-            />
-          )}
-
-          <GlassSelect
-            ariaLabel="Lọc theo năm"
-            value={year}
-            onChange={(v) => updateParam('year', v)}
-            options={[
-              { value: '', label: 'Mọi năm' },
-              ...YEARS.map((y) => ({ value: String(y), label: String(y) })),
-            ]}
-          />
-
-          <GlassSelect
-            ariaLabel="Lọc theo ngôn ngữ"
-            value={language}
-            onChange={(v) => updateParam('sort_lang', v)}
-            options={[
-              { value: '', label: 'Mọi ngôn ngữ' },
-              ...LANGUAGES.map((l) => ({ value: l.value, label: l.label })),
-            ]}
-          />
-
-          <GlassSelect
-            ariaLabel="Sắp xếp"
-            value={sort}
-            onChange={(v) => updateParam('sort', v)}
-            options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
-          />
-
+        <div className="relative z-20 mt-5 hidden flex-wrap items-center gap-2.5 sm:flex">
+          {filters.map((filter) => <GlassSelect key={filter.key} ariaLabel={filter.ariaLabel} value={filter.value}
+            onChange={(v) => updateParam(filter.key, v)} options={filter.options} />)}
           {hasFilters && (
             <button
               type="button"

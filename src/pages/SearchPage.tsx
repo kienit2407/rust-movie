@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, FilterIcon, Search, SearchX, X } from '../components/Icon';
+import { ChevronLeft, ChevronRight, Search, SearchX, X } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { searchMovies } from '../services/tauriApi';
 import type { MovieSummary } from '../types/movie';
 import { MovieCardPortrait } from '../components/MovieCards';
 import { Button } from '../components/reui/watch-primitives';
+import { CatalogFiltersMenu } from '../components/CatalogFiltersMenu';
 import { MobileBackButton } from '../components/MobileBackButton';
 import { GridSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateViews';
@@ -35,19 +35,7 @@ export default function SearchPage() {
   const genre = searchParams.get('category') ?? searchParams.get('genre') ?? '';
 
   const [input, setInput] = useState(q);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<FilterKey | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const filterButtonRef = useRef<HTMLButtonElement>(null);
-  const reduceMotion = useReducedMotion();
-  const disclosureId = 'search-filters';
-  const panelId = 'search-filter-options';
-  const filterCount = [sort, year, country, genre].filter(Boolean).length;
-  const closeFilters = () => {
-    setFiltersOpen(false);
-    setActiveFilter(null);
-    filterButtonRef.current?.focus();
-  };
   const requestRef = useRef(0);
   const [movies, setMovies] = useState<MovieSummary[]>([]);
   const [total, setTotal] = useState(0);
@@ -92,7 +80,7 @@ export default function SearchPage() {
   }, [runSearch, invalidateSearch]);
 
   // The popup can change the query while this route stays mounted.
-  useEffect(() => { setInput(q); setActiveFilter(null); }, [q]);
+  useEffect(() => { setInput(q); }, [q]);
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -137,8 +125,11 @@ export default function SearchPage() {
     { key: 'country', name: 'Quốc gia', value: country, options: [{ value: '', label: 'Mọi quốc gia' }, ...countries.map((c) => ({ value: c.slug, label: c.name }))] },
     { key: 'category', name: 'Thể loại', value: genre, options: [{ value: '', label: 'Mọi thể loại' }, ...genres.map((g) => ({ value: g.slug, label: g.name }))] },
   ];
-  const choices = filters.find((filter) => filter.key === activeFilter);
-  const filterChip = 'min-h-11 min-w-0 max-w-full rounded-full border px-3 text-sm';
+  const resetFilters = () => {
+    const next = new URLSearchParams(searchParams);
+    for (const key of ['sort', 'year', 'country', 'category', 'genre', 'page']) next.delete(key);
+    setSearchParams(next);
+  };
 
   return (
     <div className="mx-auto max-w-[1680px] mobile-page-gutter pb-16 pt-20 sm:px-6 sm:pt-24 lg:px-10">
@@ -170,71 +161,7 @@ export default function SearchPage() {
             </button>}
             <Button type="submit" variant="default" className="min-w-11 shrink-0 rounded-full px-4 max-[359px]:px-2">Tìm</Button>
           </form>
-          <button
-            ref={filterButtonRef}
-            type="button"
-            aria-label={filterCount ? `Bộ lọc (${filterCount} đang áp dụng)` : 'Bộ lọc'}
-            aria-expanded={filtersOpen}
-            aria-controls={disclosureId}
-            onClick={() => { if (filtersOpen) closeFilters(); else setFiltersOpen(true); }}
-            className={`relative inline-flex size-12 shrink-0 items-center justify-center gap-2 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14 sm:w-auto sm:px-4 ${filtersOpen || filterCount ? 'border-[var(--accent-bright)]/60 bg-[var(--accent)]/15 text-[var(--accent-bright)]' : 'border-white/12 bg-white/[0.06] text-white/80 hover:bg-white/12 hover:text-white'}`}
-          >
-            <FilterIcon size={19} />
-            <span aria-hidden className="hidden text-sm font-semibold sm:inline">Bộ lọc</span>
-            {filterCount > 0 && <span aria-hidden className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[var(--accent-bright)] px-1 text-xs font-bold leading-5 text-black sm:static">{filterCount}</span>}
-          </button>
-        </div>
-
-        <div id={disclosureId} hidden={!filtersOpen} onKeyDown={(event) => {
-          if (event.key === 'Escape' && !event.defaultPrevented) {
-            event.preventDefault();
-            closeFilters();
-          }
-        }}>
-          {filtersOpen && <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.16, ease: 'easeOut' }}
-          >
-            <div aria-label="Bộ lọc tìm kiếm" role="group" className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
-              {filters.map((filter) => {
-                const selected = filter.options.find((option) => option.value === filter.value);
-                return <Button key={filter.key} type="button"
-                  aria-label={filter.value && selected ? `${filter.name}: ${selected.label}` : filter.name}
-                  aria-expanded={activeFilter === filter.key} aria-controls={activeFilter === filter.key ? panelId : undefined}
-                  onClick={() => setActiveFilter((v) => v === filter.key ? null : filter.key)}
-                  className={`${filterChip} ${filter.value || activeFilter === filter.key ? 'border-white/35 bg-white/[0.13] text-white' : 'border-white/10 text-white/80'}`}>
-                  <span className="truncate">{filter.value && selected ? selected.label : filter.name}</span>
-                </Button>;
-              })}
-            </div>
-
-            {choices && (
-              <div id={panelId} role="group" aria-label={`Chọn ${choices.name.toLowerCase()}`}
-                className="mt-2 max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-white/[0.045] p-2.5 sm:max-h-56 sm:p-3"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && !event.defaultPrevented) {
-                    event.preventDefault();
-                    setActiveFilter(null);
-                    document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)?.focus();
-                  }
-                }}>
-                <div className="flex flex-wrap gap-2">
-                  {choices.options.map((option) => (
-                    <Button key={option.value} type="button" aria-pressed={option.value === choices.value}
-                      onClick={() => {
-                        updateParam(choices.key, option.value);
-                        document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)?.focus();
-                        setActiveFilter(null);
-                      }}
-                      className={`${filterChip} ${option.value === choices.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
-                      <span className="truncate">{option.label}</span>
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </motion.div>}
+          <CatalogFiltersMenu filters={filters} onChange={updateParam} onReset={resetFilters} />
         </div>
 
         {searchHistory.length > 0 && (
