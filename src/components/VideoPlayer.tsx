@@ -824,6 +824,16 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   // Tự vào lại fullscreen nếu trước khi remount (đổi tập) đang ở fullscreen.
   useEffect(() => {
+    if (wrapRef.current?.hasAttribute("data-mobile-player")) {
+      // A source change can replace the fullscreen element before its exit
+      // event reaches the old player. Never carry that mode to a new element.
+      wasFullscreenBeforeRemount = false;
+      if (mobileView === "landscape" && !mobileFullscreen.current) {
+        unlockOrientation();
+        onMobileView?.("inline");
+      }
+      return;
+    }
     if (!wasFullscreenBeforeRemount) return;
     wasFullscreenBeforeRemount = false;
     const video = videoRef.current as
