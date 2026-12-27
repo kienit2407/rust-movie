@@ -163,6 +163,31 @@ describe("account-scoped library", () => {
     expect(backend.readProgress).toHaveBeenCalledExactlyOnceWith("A", "old-cloud");
   });
 
+  it("converts continuous playback fractions to integral milliseconds for both account and guest adapters", async () => {
+    const { backend, store, loaded } = setup();
+    const input = { ...history("continuous"), positionMs: 5123.456, durationMs: 25000.8 };
+    for (const scope of ["A", null]) {
+      store.activate(scope); await loaded();
+      const epoch = store.getSnapshot().epoch;
+      expect(await store.saveHistory(epoch, input)).toBe(true);
+      expect(backend.saveHistory).toHaveBeenLastCalledWith(scope, { ...input, positionMs: 5123, durationMs: 25001 });
+      expect(store.getSnapshot().watchHistory[0]).toMatchObject({ positionMs: 5123, durationMs: 25001 });
+    }
+  });
+
+  it("clamps rounded end-of-film progress and rejects invalid milliseconds before any write", async () => {
+    const { backend, store, loaded } = setup();
+    store.activate("A"); await loaded();
+    const epoch = store.getSnapshot().epoch;
+    const input = { ...history("ended"), positionMs: 25000.9, durationMs: 25000.1 };
+    expect(await store.saveHistory(epoch, input)).toBe(true);
+    expect(backend.saveHistory).toHaveBeenLastCalledWith("A", { ...input, positionMs: 25000, durationMs: 25000 });
+    await expect(store.saveHistory(epoch, { ...input, positionMs: NaN })).rejects.toThrow();
+    await expect(store.saveHistory(epoch, { ...input, positionMs: Infinity })).rejects.toThrow();
+    await expect(store.saveHistory(epoch, { ...input, durationMs: Infinity })).rejects.toThrow();
+    expect(backend.saveHistory).toHaveBeenCalledTimes(1);
+  });
+
   it("clears only current account history, preserves later progress and guest/B stores", async () => {
     const { backend, store, histories, loaded } = setup();
     store.activate("A"); await loaded();

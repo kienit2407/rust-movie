@@ -423,9 +423,24 @@ export function AppProvider({ children }: AppProviderProps) {
     try { return await library.getProgress(libraryEpoch, slug); }
     catch { reportLibraryError("Không tải được tiến độ xem. Vui lòng thử lại."); return undefined; }
   }, [library, libraryEpoch, reportLibraryError]);
+  const progressFailureRef = useRef<{ epoch: number; time: number } | null>(null);
   const saveWatchProgress = useCallback(async (entry: LocalWatchHistory) => {
-    try { return (await library.saveHistory(libraryEpoch, entry)) === true; }
-    catch { reportLibraryError("Không lưu được tiến độ xem. Vui lòng thử lại."); return false; }
+    try {
+      const saved = (await library.saveHistory(libraryEpoch, entry)) === true;
+      if (saved && progressFailureRef.current?.epoch === libraryEpoch) progressFailureRef.current = null;
+      return saved;
+    } catch (error) {
+      if (library.getSnapshot().epoch !== libraryEpoch) return false;
+      // Warn immediately, but an ongoing connection/schema failure must not interrupt every 5s.
+      const now = Date.now();
+      const previous = progressFailureRef.current;
+      if (!previous || previous.epoch !== libraryEpoch || now - previous.time >= 30_000) {
+        progressFailureRef.current = { epoch: libraryEpoch, time: now };
+        reportLibraryError("Không lưu được tiến độ xem. Vui lòng thử lại.");
+      }
+      console.warn("[library] watch progress save failed", typeof error === "object" && error && "code" in error ? error.code : "storage error");
+      return false;
+    }
   }, [library, libraryEpoch, reportLibraryError]);
   const removeWatchHistory = useCallback(async (slug: string) => {
     try { return (await library.removeHistory(libraryEpoch, slug)) === true; }

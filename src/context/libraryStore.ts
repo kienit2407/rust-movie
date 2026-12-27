@@ -129,8 +129,15 @@ export function createLibraryStore(backend: LibraryBackend) {
         if (!await ensureReady(epoch, scope, "watchHistory")) return undefined;
         const previous = state.watchHistory.find(item => item.slug === entry.slug);
         if (previous && previous.watchedAt > entry.watchedAt) return true;
-        const confirmed = await backend.saveHistory(scope, entry);
-        if (current(epoch)) publish({ watchHistory: confirmed ?? [entry, ...state.watchHistory.filter(item => item.slug !== entry.slug)].slice(0, 100) });
+        // HTMLMediaElement exposes fractional seconds; storage and the Rust DTO use integral milliseconds.
+        const durationMs = Math.max(1, Math.round(entry.durationMs));
+        const positionMs = Math.min(durationMs, Math.round(entry.positionMs));
+        if (!Number.isFinite(entry.positionMs) || !Number.isSafeInteger(durationMs) || !Number.isSafeInteger(positionMs) || entry.durationMs <= 0 || entry.positionMs < 0) {
+          throw new Error("Tiến độ xem không hợp lệ.");
+        }
+        const normalized = { ...entry, positionMs, durationMs };
+        const confirmed = await backend.saveHistory(scope, normalized);
+        if (current(epoch)) publish({ watchHistory: confirmed ?? [normalized, ...state.watchHistory.filter(item => item.slug !== normalized.slug)].slice(0, 100) });
         return true;
       });
     },
