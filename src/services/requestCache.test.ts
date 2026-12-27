@@ -48,4 +48,37 @@ describe("navigation request cache", () => {
     await expect(cached("a", load)).rejects.toThrow("offline");
     await expect(cached("a", load)).resolves.toBe("ok");
   });
+
+  it("counts only completed reusable entries and drops expired results", async () => {
+    vi.useFakeTimers();
+    const cached = createRequestCache<string>(4, 100, value => value !== "signed");
+    let finish!: (value: string) => void;
+    const pending = cached("pending", () => new Promise<string>(done => { finish = done; }));
+    expect(cached.size()).toBe(0);
+    await cached("a", async () => "ok");
+    await cached("signed", async () => "signed");
+    expect(cached.size()).toBe(1);
+    finish("ok");
+    await pending;
+    expect(cached.size()).toBe(2);
+    vi.advanceTimersByTime(101);
+    expect(cached.size()).toBe(0);
+  });
+
+  it("clearing forces fresh reads and cannot reinsert pending old results", async () => {
+    const cached = createRequestCache<string>(4, 1000);
+    await cached("a", async () => "old");
+    let finish!: (value: string) => void;
+    const old = cached("b", () => new Promise<string>(done => { finish = done; }));
+    cached.clear();
+    expect(cached.size()).toBe(0);
+    const fresh = vi.fn(async () => "fresh");
+    expect(await cached("a", fresh)).toBe("fresh");
+    expect(fresh).toHaveBeenCalledOnce();
+    finish("old pending");
+    await old;
+    expect(cached.size()).toBe(1);
+    expect(await cached("b", fresh)).toBe("fresh");
+    expect(fresh).toHaveBeenCalledTimes(2);
+  });
 });

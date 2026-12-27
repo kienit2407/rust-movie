@@ -2,7 +2,7 @@
 export function createRequestCache<T>(max: number, ttlMs: number, canCache: (value: T) => boolean = () => true) {
   const entries = new Map<string, { promise: Promise<T>; expires: number }>();
 
-  return (key: string, load: () => Promise<T>, fresh = false): Promise<T> => {
+  const request = (key: string, load: () => Promise<T>, fresh = false): Promise<T> => {
     const hit = entries.get(key);
     if (!fresh && hit && Date.now() < hit.expires) return hit.promise;
     entries.delete(key);
@@ -23,4 +23,17 @@ export function createRequestCache<T>(max: number, ttlMs: number, canCache: (val
     });
     return promise;
   };
+
+  return Object.assign(request, {
+    clear: () => entries.clear(),
+    size: () => {
+      const now = Date.now();
+      let count = 0;
+      for (const [key, entry] of entries) {
+        if (entry.expires <= now) entries.delete(key);
+        else if (entry.expires !== Infinity) count++;
+      }
+      return count;
+    },
+  });
 }

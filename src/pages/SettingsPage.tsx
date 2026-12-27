@@ -26,6 +26,7 @@ import {
   FEEDBACK_EMAIL,
   FEEDBACK_MAILTO,
   getStorageStats,
+  isTauriRuntime,
   openExternalUrl,
   openFeedbackGmail,
 } from '../services/tauriApi';
@@ -119,13 +120,27 @@ export default function SettingsPage() {
 
   useEffect(() => {
     let active = true;
-    void getStorageStats().then((s) => {
+    const refresh = () => void getStorageStats().then((s) => {
       if (active) setStats(s);
-    });
+    }).catch(() => { if (active) setStats(null); });
+    refresh();
+    // The web cache expires in memory even while the settings page is open.
+    const timer = !isTauriRuntime() ? window.setInterval(refresh, 5000) : undefined;
     return () => {
       active = false;
+      if (timer !== undefined) window.clearInterval(timer);
     };
   }, []);
+
+  async function handleClearApiCache() {
+    try {
+      await clearApiCache();
+      setStats(await getStorageStats());
+      showToast('Đã xóa cache API');
+    } catch {
+      showToast('Không thể cập nhật bộ đệm. Vui lòng thử lại.');
+    }
+  }
 
   async function handleClearWatchHistory() {
     if (!confirmClearHistory) {
@@ -237,7 +252,7 @@ export default function SettingsPage() {
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
               {stats ? formatBytes(stats.dbSizeBytes) : '—'}
             </p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">SQLite DB</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">{isTauriRuntime() ? 'SQLite DB' : 'Dữ liệu trình duyệt (ước tính)'}</p>
           </div>
           <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
             <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">
@@ -258,10 +273,7 @@ export default function SettingsPage() {
         <div className="mt-4 flex flex-wrap gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={() => {
-              void clearApiCache();
-              showToast('Đã xóa cache API');
-            }}
+            onClick={() => void handleClearApiCache()}
             className="inline-flex items-center gap-2 rounded-xl border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
           >
             <Trash2 className="h-4 w-4" />
@@ -269,9 +281,14 @@ export default function SettingsPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              void clearSearchHistory();
-              showToast('Đã xóa lịch sử tìm kiếm');
+            onClick={async () => {
+              try {
+                await clearSearchHistory();
+                setStats(await getStorageStats());
+                showToast('Đã xóa lịch sử tìm kiếm');
+              } catch {
+                showToast('Không thể xóa lịch sử tìm kiếm. Vui lòng thử lại.');
+              }
             }}
             className="inline-flex items-center gap-2 rounded-xl border border-white/15 min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 text-[var(--text-primary)] transition hover:border-[var(--accent)]/60"
           >

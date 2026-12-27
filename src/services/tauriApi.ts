@@ -550,7 +550,11 @@ export function parseHlsVariants(m3u8Url: string): Promise<HlsVariant[]> {
 }
 
 export function clearApiCache(): Promise<void> {
-  if (!isTauriRuntime()) return Promise.resolve();
+  if (!isTauriRuntime()) {
+    cachedList.clear();
+    cachedDetail.clear();
+    return Promise.resolve();
+  }
   return invoke<void>("clear_api_cache");
 }
 
@@ -700,19 +704,19 @@ export function saveSettings(settings: AppSettings): Promise<void> {
   return invoke<void>("save_settings", { settings: normalized });
 }
 
-export function getStorageStats(): Promise<StorageStats> {
+export async function getStorageStats(): Promise<StorageStats> {
   if (!isTauriRuntime()) {
     const favorites = readLocal<LocalFavorite[]>(LS_FAVORITES, []);
     const history = readLocal<LocalWatchHistory[]>(LS_HISTORY, []);
     const search = readLocal<LocalSearchHistoryItem[]>(LS_SEARCH, []);
-    const bytes =
-      (window.localStorage.getItem(LS_FAVORITES) ?? "").length +
-      (window.localStorage.getItem(LS_HISTORY) ?? "").length +
-      (window.localStorage.getItem(LS_SEARCH) ?? "").length +
-      (window.localStorage.getItem(LS_SETTINGS) ?? "").length;
+    // Serialized local payload size, not browser quota or video data.
+    const encoder = new TextEncoder();
+    const bytes = [LS_FAVORITES, LS_HISTORY, LS_SEARCH, LS_SETTINGS].reduce(
+      (total, key) => total + encoder.encode(window.localStorage.getItem(key) ?? "").byteLength, 0,
+    );
     return Promise.resolve({
       dbSizeBytes: bytes,
-      memoryCacheEntries: 0,
+      memoryCacheEntries: cachedList.size() + cachedDetail.size(),
       favoritesCount: favorites.length,
       historyCount: history.length,
       searchHistoryCount: search.length,
