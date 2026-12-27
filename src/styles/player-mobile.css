@@ -120,7 +120,8 @@
 [data-watch-layer="full"] {
   background: var(--bg-base);
   overflow: hidden auto;
-  overscroll-behavior: contain;
+  /* Keep vertical scroll in the layer, but let browsers own horizontal history swipes. */
+  overscroll-behavior: auto contain;
 }
 [data-watch-layer="mini"] {
   visibility: hidden;
