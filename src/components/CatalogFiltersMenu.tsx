@@ -32,6 +32,8 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
   const count = filters.filter(active).length;
   const choices = filters.find((filter) => filter.key === activeFilter);
   const chip = 'min-h-11 min-w-0 max-w-full rounded-full border px-3 text-sm';
+  // A smaller visible chip with a 44px touch height in the 8px row gap.
+  const mobileChip = 'relative min-h-9 min-w-11 max-w-full rounded-full border px-2.5 text-[13px] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[""]';
 
   useEffect(() => {
     const media = matchMedia('(width < 640px)');
@@ -111,7 +113,7 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
                   {isExpanded && <div className="flex flex-wrap gap-2 pb-4 pt-1">
                     {filter.options.map((option) => <Button key={option.value} type="button" aria-pressed={option.value === filter.value}
                       onClick={() => onChange(filter.key, option.value)}
-                      className={`${chip} ${option.value === filter.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
+                      className={`${mobileChip} ${option.value === filter.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
                       <span className="truncate">{option.label}</span>
                     </Button>)}
                   </div>}
