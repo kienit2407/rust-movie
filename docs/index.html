@@ -1176,7 +1176,7 @@
           </div>
           <div class="stat">
             <div class="stat-num">SQLite</div>
-            <div class="stat-label">Cache và lịch sử xem lưu ngay trên máy</div>
+            <div class="stat-label">Thư viện khách lưu ngay trên máy (desktop)</div>
           </div>
           <div class="stat">
             <div class="stat-num">0</div>
@@ -1203,7 +1203,7 @@
               <span class="tour-num">01</span>
               <div>
                 <h3>Màn hình chính Liquid Glass</h3>
-                <p>Nền ảnh tràn viền, các thẻ danh mục kính mờ mỗi thẻ một màu và thanh cuộn nổi không chiếm chỗ. Tìm nhanh bằng Command+K hoặc Ctrl+K.</p>
+                <p>Nền ảnh tràn viền, các thẻ danh mục kính mờ mỗi thẻ một màu và thanh cuộn nổi không chiếm chỗ. Từng danh sách phim tải độc lập; Tìm kiếm mở bộ lọc nổi, không đẩy bố cục. Tìm nhanh bằng Command+K hoặc Ctrl+K.</p>
               </div>
             </button>
 
@@ -1227,7 +1227,7 @@
               <span class="tour-num">04</span>
               <div>
                 <h3>Trải nghiệm di động trên trình duyệt</h3>
-                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại, hoặc bấm nút mở rộng để trình phát xoay ngang ngay trong web.</p>
+                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại. Bấm toàn màn hình để dùng chế độ gốc của trình duyệt; xoay điện thoại nếu cần. Bộ lọc mobile mở từ dưới với từng nhóm giãn và thu mượt.</p>
               </div>
             </button>
 
@@ -1367,13 +1367,13 @@
           <article class="spec-card">
             <div class="spec-tag">// storage</div>
             <h3>SQLite tích hợp</h3>
-            <p>Lưu bộ đệm danh mục và lịch sử xem cục bộ trong nhị phân Rust, giúp mở trang tức thì kể cả khi mạng chậm.</p>
+            <p>Desktop lưu thư viện khách, lịch sử tìm kiếm và cài đặt bằng SQLite; web dùng bộ nhớ trình duyệt. Danh mục web dùng cache ngắn trong RAM, có thể xóa trong Cài đặt.</p>
           </article>
 
           <article class="spec-card">
             <div class="spec-tag">// sync</div>
             <h3>Supabase Auth và Realtime</h3>
-            <p>Đăng nhập Google một chạm để đồng bộ lịch sử xem, phim yêu thích, bình luận và thông báo tập mới qua WebSocket.</p>
+            <p>Đăng nhập Google để đồng bộ phim yêu thích và tiến độ xem theo từng tài khoản trên Supabase, không tự gộp thư viện khách. Bình luận và thông báo vẫn được hỗ trợ.</p>
           </article>
         </div>
       </div>
@@ -1483,7 +1483,7 @@
           </details>
           <details>
             <summary>Tôi có cần tạo tài khoản mới để đồng bộ lịch sử xem không?</summary>
-            <p>Không bắt buộc. Bạn vẫn xem phim và lưu lịch sử cục bộ bằng SQLite bình thường. Nếu muốn đồng bộ tiến độ xem và phim yêu thích giữa máy tính với điện thoại, bạn chỉ cần đăng nhập bằng tài khoản Google.</p>
+            <p>Không bắt buộc. Thư viện khách lưu cục bộ bằng SQLite trên desktop hoặc bộ nhớ trình duyệt trên web. Đăng nhập Google để dùng thư viện riêng của tài khoản, đồng bộ tiến độ và phim yêu thích giữa các thiết bị; dữ liệu khách không tự gộp vào tài khoản.</p>
           </details>
           <details>
             <summary>Vào phòng xem chung bằng cách nào?</summary>
@@ -1491,7 +1491,7 @@
           </details>
           <details>
             <summary>Có bản cài riêng cho iPhone hoặc Android không?</summary>
-            <p>Trên điện thoại, bạn mở thẳng địa chỉ <span data-web-domain>trungkinwork.cv</span> bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình cho iOS và Android.</p>
+            <p>Trên điện thoại, bạn mở thẳng địa chỉ <span data-web-domain>trungkinwork.cv</span> bằng Safari hoặc Chrome rồi thêm ra màn hình chính. Bản web đã tối ưu thanh điều hướng đáy nổi, lưới phim gọn và trình phát toàn màn hình gốc khi Safari hoặc Chrome hỗ trợ.</p>
           </details>
         </div>
       </div>
