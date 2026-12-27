@@ -57,8 +57,9 @@ const EMPTY_RAIL: RailData = {
   usukMovies: [],
 };
 
-/** Dedupe by slug and drop anything already shown in an earlier rail. */
-function dedupeAgainst(items: MovieSummary[], seen: Set<string>): MovieSummary[] {
+/** A movie may belong to multiple categories; only remove repeats within a row. */
+function dedupeRail(items: MovieSummary[]): MovieSummary[] {
+  const seen = new Set<string>();
   const out: MovieSummary[] = [];
   for (const m of items) {
     if (seen.has(m.slug)) continue;
@@ -106,26 +107,19 @@ export default function HomePage() {
     return next;
   }, [results]);
 
-  // Top 10 comes from the latest feed; every rail below is deduped against it
-  // (and against earlier rails) so the home page never repeats a poster twice.
-  const { top10, korea, china, usuk, singles, series, anime } = useMemo(() => {
-    const seen = new Set<string>();
-    const top10 = rails.latest.slice(0, 10);
-    top10.forEach((m) => seen.add(m.slug));
-    return {
-      top10,
-      korea: dedupeAgainst(rails.koreaMovies, seen),
-      china: dedupeAgainst(rails.chinaMovies, seen),
-      usuk: dedupeAgainst(rails.usukMovies, seen),
-      singles: dedupeAgainst(rails.singleMovies, seen),
-      series: dedupeAgainst(rails.seriesMovies, seen),
-      anime: dedupeAgainst(rails.animeMovies, seen),
-    };
-  }, [rails]);
+  const { top10, korea, china, usuk, singles, series, anime } = useMemo(() => ({
+    top10: dedupeRail(rails.latest).slice(0, 10),
+    korea: dedupeRail(rails.koreaMovies),
+    china: dedupeRail(rails.chinaMovies),
+    usuk: dedupeRail(rails.usukMovies),
+    singles: dedupeRail(rails.singleMovies),
+    series: dedupeRail(rails.seriesMovies),
+    anime: dedupeRail(rails.animeMovies),
+  }), [rails]);
 
   return (
     <div className="pb-16">
-      <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading("latest")} />
+      <HeroSpotlight movies={top10} loading={loading("latest")} />
 
       <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 mobile-page-gutter sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}

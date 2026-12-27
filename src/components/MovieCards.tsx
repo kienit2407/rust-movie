@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
 import { useApp } from '../context/AppContext';
@@ -29,6 +29,24 @@ export function HorizontalRail({
   children,
 }: HorizontalRailProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rail = scrollerRef.current;
+    const page = rail?.closest<HTMLElement>("#app-scroll-container");
+    if (!rail || !page) return;
+    const forwardVertical = (event: WheelEvent) => {
+      // Trackpads send tiny horizontal deltas even during a vertical gesture.
+      // Pure vertical wheels and deliberate horizontal pans remain native.
+      const { deltaX, deltaY, deltaMode } = event;
+      if (!deltaX || Math.abs(deltaY) <= Math.abs(deltaX) || !event.cancelable ||
+        event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      const unit = deltaMode === 1 ? (parseFloat(getComputedStyle(page).lineHeight) || 16)
+        : deltaMode === 2 ? page.clientHeight : 1;
+      page.scrollBy({ top: deltaY * unit, behavior: "instant" });
+    };
+    rail.addEventListener("wheel", forwardVertical, { passive: false });
+    return () => rail.removeEventListener("wheel", forwardVertical);
+  }, []);
 
   return (
     <section className="group/rail relative">

@@ -379,6 +379,7 @@ button:active,
 
 /* --- Carousel rails: snap + smooth on touch -------------------------------- */
 .rail-scroll {
+  overflow-y: hidden;
   scroll-snap-type: x proximity;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
