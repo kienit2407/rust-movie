@@ -106,6 +106,7 @@ export default function SettingsPage() {
     favorites,
     watchHistory,
     clearWatchHistory,
+    libraryEpoch,
     clearSearchHistory,
     platform,
     showToast,
@@ -113,7 +114,8 @@ export default function SettingsPage() {
   const { t, setLocale } = useI18n();
 
   const [stats, setStats] = useState<StorageStats | null>(null);
-  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [confirmHistoryEpoch, setConfirmHistoryEpoch] = useState<number | null>(null);
+  const confirmClearHistory = confirmHistoryEpoch === libraryEpoch;
 
   useEffect(() => {
     let active = true;
@@ -127,12 +129,13 @@ export default function SettingsPage() {
 
   async function handleClearWatchHistory() {
     if (!confirmClearHistory) {
-      setConfirmClearHistory(true);
+      setConfirmHistoryEpoch(libraryEpoch);
       return;
     }
-    await clearWatchHistory();
-    setConfirmClearHistory(false);
-    showToast('Đã xóa lịch sử xem');
+    if (await clearWatchHistory()) {
+      setConfirmHistoryEpoch(null);
+      showToast('Đã xóa lịch sử xem');
+    }
   }
 
   return (
@@ -278,7 +281,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => void handleClearWatchHistory()}
-            onBlur={() => setConfirmClearHistory(false)}
+            onBlur={() => setConfirmHistoryEpoch(null)}
             className={`inline-flex items-center gap-2 rounded-xl border min-h-11 px-3 py-2 text-sm font-medium sm:[@media(pointer:fine)]:min-h-9 sm:px-4 transition ${
               confirmClearHistory
                 ? 'border-red-500/50 bg-red-500/10 text-red-400'

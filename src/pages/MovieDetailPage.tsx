@@ -244,7 +244,7 @@ export default function MovieDetailPage() {
                   type="button"
                   onClick={() => {
                     void toggleFavorite(movie).then((added) =>
-                      showToast(
+                      added !== null && showToast(
                         added ? `Đã thêm "${movie.name}" vào danh sách yêu thích.` : `Đã bỏ "${movie.name}" khỏi danh sách yêu thích.`,
                         added ? "success" : "info",
                       ),

@@ -6,7 +6,9 @@ import type { MovieSummary } from '../types/movie';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import { ContinueWatchingCardPortrait, MovieCardPortrait } from '../components/MovieCards';
-import { EmptyState } from '../components/StateViews';
+import { EmptyState, ErrorState } from '../components/StateViews';
+import CrabLoading from '../components/CrabLoading';
+import { isTauriRuntime } from '../services/tauriApi';
 import { MobileBackButton } from '../components/MobileBackButton';
 
 type Tab = 'favorites' | 'history';
@@ -19,14 +21,28 @@ export default function LibraryPage() {
     removeWatchHistory,
     clearWatchHistory,
     user,
+    authLoading,
+    libraryEpoch,
+    favoritesStatus,
+    watchHistoryStatus,
+    refreshLibrary,
     setAuthModalOpen,
   } = useApp();
   const { t } = useI18n();
 
   const [tab, setTab] = useState<Tab>('favorites');
-  const [confirmClear, setConfirmClear] = useState(false);
-
-  const isSynced = Boolean(user);
+  const [confirmEpoch, setConfirmEpoch] = useState<number | null>(null);
+  const confirmClear = confirmEpoch === libraryEpoch;
+  const accountReady = Boolean(user) && favoritesStatus === 'ready' && watchHistoryStatus === 'ready';
+  const unknownSession = !authLoading && libraryEpoch === 0;
+  const storageError = unknownSession || favoritesStatus === 'error' || watchHistoryStatus === 'error';
+  const status = unknownSession ? 'error' : tab === 'favorites' ? favoritesStatus : watchHistoryStatus;
+  const storageLabel = unknownSession ? 'Không xác định được phiên đăng nhập'
+    : user ? storageError ? 'Không tải được dữ liệu tài khoản'
+      : accountReady ? 'Lưu trong tài khoản Google' : 'Đang tải dữ liệu tài khoản'
+    : authLoading || favoritesStatus === 'loading' || watchHistoryStatus === 'loading' ? 'Đang tải thư viện'
+    : storageError ? 'Không tải được thư viện cục bộ'
+    : isTauriRuntime() ? 'Đã lưu cục bộ trong Rust SQLite' : 'Đã lưu cục bộ trên trình duyệt';
 
   const toMovieSummary = (f: {
     slug: string;
@@ -67,14 +83,14 @@ export default function LibraryPage() {
 
         <div
           className={
-            isSynced
+            accountReady
               ? 'inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300'
               : 'inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60'
           }
         >
-          {isSynced ? <Cloud className="h-3.5 w-3.5" /> : <HardDrive className="h-3.5 w-3.5" />}
-          {isSynced ? 'Đang đồng bộ với Google Account' : 'Đã lưu cục bộ trong Rust SQLite'}
-          {!isSynced && (
+          {user ? <Cloud className="h-3.5 w-3.5" /> : <HardDrive className="h-3.5 w-3.5" />}
+          {storageLabel}
+          {!user && !authLoading && !unknownSession && (
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
@@ -92,7 +108,10 @@ export default function LibraryPage() {
           onClick={() => setTab('favorites')}
           className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
-          {tab === 'favorites' && (
+          {status === 'loading' && <CrabLoading label="Đang tải thư viện…" />}
+      {status === 'error' && <ErrorState message="Không tải được thư viện. Vui lòng thử lại."
+        onRetry={unknownSession ? () => window.location.reload() : refreshLibrary} />}
+      {status === 'ready' && tab === 'favorites' && (
             <motion.span
               layoutId="library-tab-pill"
               className="absolute inset-0 rounded-full bg-white/15"
@@ -103,7 +122,7 @@ export default function LibraryPage() {
             <Heart className="size-3.5 shrink-0 sm:size-4" />
             Yêu thích
             <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs">
-              {favorites.length}
+              {favoritesStatus === 'ready' ? favorites.length : '—'}
             </span>
           </span>
         </button>
@@ -112,7 +131,7 @@ export default function LibraryPage() {
           onClick={() => setTab('history')}
           className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
-          {tab === 'history' && (
+          {status === 'ready' && tab === 'history' && (
             <motion.span
               layoutId="library-tab-pill"
               className="absolute inset-0 rounded-full bg-white/15"
@@ -122,13 +141,16 @@ export default function LibraryPage() {
           <span className="relative flex items-center gap-1 whitespace-nowrap sm:gap-2">
             Lịch sử xem tiếp
             <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs">
-              {watchHistory.length}
+              {watchHistoryStatus === 'ready' ? watchHistory.length : '—'}
             </span>
           </span>
         </button>
       </div>
 
-      {tab === 'favorites' && (
+      {status === 'loading' && <CrabLoading label="Đang tải thư viện…" />}
+      {status === 'error' && <ErrorState message="Không tải được thư viện. Vui lòng thử lại."
+        onRetry={unknownSession ? () => window.location.reload() : refreshLibrary} />}
+      {status === 'ready' && tab === 'favorites' && (
         <>
           {favorites.length === 0 ? (
             <EmptyState
@@ -164,7 +186,7 @@ export default function LibraryPage() {
         </>
       )}
 
-      {tab === 'history' && (
+      {status === 'ready' && tab === 'history' && (
         <>
           {watchHistory.length === 0 ? (
             <EmptyState
@@ -185,12 +207,11 @@ export default function LibraryPage() {
               <div className="mb-6 flex justify-end">
                 {confirmClear ? (
                   <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
-                    <span className="text-white/70">Xóa toàn bộ lịch sử?</span>
+                    <span className="text-white/70">Xóa toàn bộ lịch sử {user ? 'tài khoản' : 'trên thiết bị'}?</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        clearWatchHistory();
-                        setConfirmClear(false);
+                      onClick={async () => {
+                        if (await clearWatchHistory()) setConfirmEpoch(null);
                       }}
                       className="rounded-lg bg-red-500/90 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-500"
                     >
@@ -198,7 +219,7 @@ export default function LibraryPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmClear(false)}
+                      onClick={() => setConfirmEpoch(null)}
                       aria-label="Hủy"
                       className="rounded-lg p-1 text-white/50 transition hover:text-white"
                     >
@@ -208,7 +229,7 @@ export default function LibraryPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setConfirmClear(true)}
+                    onClick={() => setConfirmEpoch(libraryEpoch)}
                     className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-red-400/40 hover:text-red-300"
                   >
                     <Trash2 className="h-4 w-4" />

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
-import { getMovieDetail, getMoviesByFilter, isTauriRuntime, listWatchHistory } from "../services/tauriApi";
+import { getMovieDetail, getMoviesByFilter, isTauriRuntime } from "../services/tauriApi";
 import { recordMovieView } from "../services/supabaseService";
 import type { MovieDetail, MovieSummary } from "../types/movie";
 import CrabLoading from "../components/CrabLoading";
@@ -136,7 +136,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     return () => page?.removeEventListener("touchmove", keepPullGesture);
   }, [mobileView, layered?.touch]);
 
-  const { isFavorite, toggleFavorite, getProgressForMovie, saveWatchProgress, settings, updateSettings, showToast } =
+  const { isFavorite, toggleFavorite, readWatchProgress, libraryEpoch, authLoading, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
 
   const [loaded, setLoaded] = useState<{ slug: string; targetId: number | undefined; movie: MovieDetail } | null>(null);
@@ -159,6 +159,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
 
   // Load movie detail
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
     setLoadError(null);
     setResumePrompt(null);
@@ -176,10 +177,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
         const qServer = queryIndex(searchParams.get("server"));
         const qEp = queryIndex(searchParams.get("ep"));
         const stop = watchTrail.find(d.slug, targetId);
-        const cachedHistory = !stop ? getProgressForMovie(d.slug) : undefined;
-        const localHistory = !stop ? (await listWatchHistory(null).catch(() => [])).find((x) => x.slug === d.slug) : undefined;
-        const history = localHistory && (!cachedHistory || localHistory.watchedAt >= cachedHistory.watchedAt)
-          ? localHistory : cachedHistory;
+        const history = !stop ? await readWatchProgress(d.slug) : undefined;
         if (cancelled) return;
         const selection = resolveWatchSelection(d.episodes, stop?.server ?? qServer, stop?.episode ?? qEp, history);
         const canSeek = Boolean(d.episodes[selection.server]?.serverData[selection.episode]?.linkM3u8.trim());
@@ -221,7 +219,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, targetId, loadAttempt]);
+  }, [slug, targetId, loadAttempt, authLoading, libraryEpoch]);
 
   const servers = movie?.episodes ?? NO_SERVERS;
   const standAlone = isStandaloneFilm(movie);
@@ -360,7 +358,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       const key = `${slug}:${serverIdx}:${epIdx}`;
       const last = lastSaveRef.current;
       if (last?.key === key && (last.position === positionMs || (!force && now - last.time < SAVE_THROTTLE_MS))) return;
-      lastSaveRef.current = { key, time: now, position: positionMs };
+      const attempt = { key, time: now, position: positionMs };
+      lastSaveRef.current = attempt;
       void saveWatchProgress({
         slug,
         name: movie?.name ?? "",
@@ -380,6 +379,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
         lastEpisodeLink: currentEp?.linkM3u8 ?? "",
         lastServerName: activeServer?.serverName ?? "",
         watchedAt: now,
+      }).then(saved => {
+        if (!saved && lastSaveRef.current === attempt) lastSaveRef.current = { ...attempt, position: NaN };
       });
     },
     [slug, serverIdx, epIdx, movie, currentEp, activeServer, saveWatchProgress],

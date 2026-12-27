@@ -14,6 +14,7 @@ export function createWatchTrail() {
   let cursor = -1;
   let sequence = 0;
   return {
+    clear() { entries = []; cursor = -1; },
     enter(stop: WatchStop, targetId?: number) {
       const existing = targetId == null ? -1 : entries.findIndex((entry) => entry.id === targetId && entry.slug === stop.slug);
       if (existing >= 0) cursor = existing;

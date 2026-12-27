@@ -87,7 +87,7 @@ const routeFallback = <div className="grid min-h-[75dvh] place-items-center"><Cr
 function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { platform, authLoading, authModalOpen, commandPaletteOpen, user } = useApp();
+  const { platform, authLoading, authModalOpen, commandPaletteOpen, user, libraryEpoch } = useApp();
   const windowsDesktop = isTauriRuntime() && (platform.os === "windows" ||
     (platform.os === "unknown" && /^Win/i.test(navigator.platform)));
   const isMacWebView = isTauriRuntime() && (platform.os === "macos" ||
@@ -287,7 +287,7 @@ function AppShell() {
                 <Route path="/kham-pha/:filterType/:slug" element={<ExplorePage />} />
                 <Route path="/tim-kiem" element={<SearchPage />} />
                 <Route path="/phim/:slug" element={<MovieDetailPage />} />
-                <Route path="/xem-phim/:slug" element={<WatchPage />} />
+                <Route path="/xem-phim/:slug" element={<WatchPage key={libraryEpoch} />} />
                 <Route path="/xem-chung/:code?" element={<Suspense fallback={<div className="grid min-h-[75dvh] place-items-center"><CrabLoading compact label="Đang mở cửa rạp…" /></div>}><WatchPartyPage /></Suspense>} />
                 <Route path="/thu-vien" element={<LibraryPage />} />
                 <Route path="/yeu-thich" element={<Navigate to="/thu-vien" replace />} />
@@ -309,7 +309,7 @@ function AppShell() {
       {watchLocation && <section ref={watchScrollRef} id="watch-scroll-container" data-overlay-scroll={!mini || undefined} data-watch-layer={mini ? "mini" : "full"} aria-label="Trình xem phim">
         <ErrorBoundary region="watch">
           <Suspense fallback={routeFallback}><Routes location={watchLocation}>
-            <Route path="/xem-phim/:slug" element={<WatchPage layered={{
+            <Route path="/xem-phim/:slug" element={<WatchPage key={libraryEpoch} layered={{
               mini,
               touch: mobile,
               minimize: minimizeWatch,

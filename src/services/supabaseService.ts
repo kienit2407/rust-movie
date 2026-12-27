@@ -109,13 +109,14 @@ export async function signInWithGoogle(forceAccountPicker = false): Promise<bool
 
 export async function signOut(): Promise<void> {
   if (!supabase) return;
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
 }
 
 export async function getCurrentSession(): Promise<Session | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getSession();
-  if (error) return null;
+  if (error) throw error;
   return data.session;
 }
 
@@ -252,16 +253,13 @@ function toLocalFavoriteFromRow(row: RawFavoriteRow): LocalFavorite {
 }
 
 export async function fetchCloudFavorites(userId: string): Promise<LocalFavorite[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
   const { data, error } = await supabase
     .from("user_favorites")
     .select("*")
     .eq("user_id", userId)
     .order("added_at", { ascending: false });
-  if (error) {
-    console.warn("[supabase] fetchCloudFavorites failed:", error.message);
-    return [];
-  }
+  if (error) throw error;
   return ((data ?? []) as RawFavoriteRow[])
     .filter((r) => Boolean(r.movie_slug))
     .map(toLocalFavoriteFromRow);
@@ -272,14 +270,14 @@ export async function syncCloudFavorite(
   fav: LocalFavorite,
   isAdding: boolean,
 ): Promise<void> {
-  if (!supabase) return;
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
   if (!isAdding) {
     const { error } = await supabase
       .from("user_favorites")
       .delete()
       .eq("user_id", userId)
       .eq("movie_slug", fav.slug);
-    if (error) console.warn("[supabase] delete user_favorites failed:", error.message);
+    if (error) throw error;
     return;
   }
   const { error } = await supabase.from("user_favorites").upsert(
@@ -299,7 +297,7 @@ export async function syncCloudFavorite(
     },
     { onConflict: "user_id,movie_slug" },
   );
-  if (error) console.warn("[supabase] upsert user_favorites failed:", error.message);
+  if (error) throw error;
 }
 
 interface RawHistoryRow {
@@ -358,7 +356,7 @@ export async function fetchCloudWatchHistory(
   userId: string,
   limit: number | null,
 ): Promise<LocalWatchHistory[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
   let query = supabase
     .from("user_watch_history")
     .select("*")
@@ -366,10 +364,7 @@ export async function fetchCloudWatchHistory(
     .order("watched_at", { ascending: false });
   if (limit && limit > 0) query = query.limit(limit);
   const { data, error } = await query;
-  if (error) {
-    console.warn("[supabase] fetchCloudWatchHistory failed:", error.message);
-    return [];
-  }
+  if (error) throw error;
   return ((data ?? []) as RawHistoryRow[])
     .filter((r) => Boolean(r.movie_slug))
     .map(toLocalHistoryFromRow);
@@ -379,7 +374,7 @@ export async function upsertCloudWatchHistory(
   userId: string,
   entry: LocalWatchHistory,
 ): Promise<void> {
-  if (!supabase) return;
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
   const { error } = await supabase.from("user_watch_history").upsert(
     {
       user_id: userId,
@@ -405,17 +400,31 @@ export async function upsertCloudWatchHistory(
     },
     { onConflict: "user_id,movie_slug" },
   );
-  if (error) console.warn("[supabase] upsertCloudWatchHistory failed:", error.message);
+  if (error) throw error;
 }
 
 export async function removeCloudWatchHistory(userId: string, slug: string): Promise<void> {
-  if (!supabase) return;
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
   const { error } = await supabase
     .from("user_watch_history")
     .delete()
     .eq("user_id", userId)
     .eq("movie_slug", slug);
-  if (error) console.warn("[supabase] removeCloudWatchHistory failed:", error.message);
+  if (error) throw error;
+}
+
+
+export async function removeCloudFavorites(userId: string, slugs: string[]): Promise<void> {
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
+  if (!slugs.length) return;
+  const { error } = await supabase.from("user_favorites").delete().eq("user_id", userId).in("movie_slug", slugs);
+  if (error) throw error;
+}
+
+export async function clearCloudWatchHistory(userId: string): Promise<void> {
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
+  const { error } = await supabase.from("user_watch_history").delete().eq("user_id", userId);
+  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------

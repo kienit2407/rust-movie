@@ -2,9 +2,7 @@ import { DEFAULT_PLAYBACK_SEEK_SECONDS } from "../utils/playbackSeek";
 // Global app state: platform, settings, taxonomy cache, auth, favorites,
 // watch history, search history, command palette and toasts.
 //
-// UI rule: no optimistic state. Every mutation goes through the confirmed
-// local SQLite (Tauri) / localStorage response and the returned list is the
-// single source of truth written back into context.
+// Library mutations adopt confirmed storage results; guest and account scopes never merge.
 
 import {
   createContext,
@@ -14,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -48,11 +47,13 @@ import {
 } from "../services/tauriApi";
 import { useI18n, type LocaleCode } from "../i18n";
 import {
+  clearCloudWatchHistory,
   fetchCloudFavorites,
   fetchCloudWatchHistory,
   fetchProfile,
   getCurrentSession,
   onAuthStateChange,
+  removeCloudFavorites,
   removeCloudWatchHistory,
   signInWithGoogle as supabaseSignInWithGoogle,
   signOut as supabaseSignOut,
@@ -60,6 +61,8 @@ import {
   syncCloudFavorite,
   upsertCloudWatchHistory,
 } from "../services/supabaseService";
+import { createLibraryStore, type LibraryStatus } from "./libraryStore";
+import { watchTrail } from "../utils/watchTrail";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -90,13 +93,18 @@ export interface AppContextValue {
   refreshProfile: () => Promise<void>;
   favorites: LocalFavorite[];
   isFavorite: (slug: string) => boolean;
-  toggleFavorite: (movie: FavoriteSource) => Promise<boolean>;
-  removeFavorites: (slugs: string[]) => Promise<void>;
+  toggleFavorite: (movie: FavoriteSource) => Promise<boolean | null>;
+  removeFavorites: (slugs: string[]) => Promise<boolean>;
   watchHistory: LocalWatchHistory[];
   getProgressForMovie: (slug: string) => LocalWatchHistory | undefined;
-  saveWatchProgress: (entry: LocalWatchHistory) => Promise<void>;
-  removeWatchHistory: (slug: string) => Promise<void>;
-  clearWatchHistory: () => Promise<void>;
+  readWatchProgress: (slug: string) => Promise<LocalWatchHistory | undefined>;
+  saveWatchProgress: (entry: LocalWatchHistory) => Promise<boolean>;
+  removeWatchHistory: (slug: string) => Promise<boolean>;
+  clearWatchHistory: () => Promise<boolean>;
+  libraryEpoch: number;
+  favoritesStatus: LibraryStatus;
+  watchHistoryStatus: LibraryStatus;
+  refreshLibrary: () => void;
   searchHistory: LocalSearchHistoryItem[];
   addSearchHistory: (keyword: string) => Promise<void>;
   removeSearchHistory: (keyword: string) => Promise<void>;
@@ -182,8 +190,22 @@ export function AppProvider({ children }: AppProviderProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [favorites, setFavorites] = useState<LocalFavorite[]>([]);
-  const [watchHistory, setWatchHistory] = useState<LocalWatchHistory[]>([]);
+  const [library] = useState(() => createLibraryStore({
+    readFavorites: scope => scope === null ? listFavorites() : fetchCloudFavorites(scope),
+    readHistory: scope => scope === null ? listWatchHistory(null) : fetchCloudWatchHistory(scope, 100),
+    toggleFavorite: (scope, entry, adding) => scope === null ? apiToggleFavorite(entry) : syncCloudFavorite(scope, entry, adding),
+    removeFavorites: (scope, slugs) => scope === null ? apiRemoveFavorites(slugs) : removeCloudFavorites(scope, slugs),
+    saveHistory: (scope, entry) => scope === null ? upsertWatchHistory(entry) : upsertCloudWatchHistory(scope, entry),
+    removeHistory: (scope, slug) => scope === null ? apiRemoveWatchHistory(slug) : removeCloudWatchHistory(scope, slug),
+    clearHistory: scope => scope === null ? apiClearWatchHistory() : clearCloudWatchHistory(scope),
+  }));
+  const { epoch: libraryEpoch, favorites, watchHistory, favoritesStatus, watchHistoryStatus } =
+    useSyncExternalStore(library.subscribe, library.getSnapshot, library.getSnapshot);
+  const activateLibrary = useCallback((scope: string | null) => {
+    const changed = library.activate(scope);
+    if (changed) watchTrail.clear();
+    return changed;
+  }, [library]);
   const [searchHistory, setSearchHistory] = useState<LocalSearchHistoryItem[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -199,14 +221,12 @@ export function AppProvider({ children }: AppProviderProps) {
     let cancelled = false;
 
     void (async () => {
-      const [platformInfo, savedSettings, genreList, countryList, favs, history, searches] =
+      const [platformInfo, savedSettings, genreList, countryList, searches] =
         await Promise.all([
           getPlatformInfo().catch(() => DEFAULT_PLATFORM),
           getSettings().catch(() => DEFAULT_SETTINGS),
           getGenres().catch(() => [] as TaxonomyItem[]),
           getCountries().catch(() => [] as TaxonomyItem[]),
-          listFavorites().catch(() => [] as LocalFavorite[]),
-          listWatchHistory(null).catch(() => [] as LocalWatchHistory[]),
           listSearchHistory(null).catch(() => [] as LocalSearchHistoryItem[]),
         ]);
       if (cancelled) return;
@@ -216,8 +236,6 @@ export function AppProvider({ children }: AppProviderProps) {
       setLocale(savedSettings.language as LocaleCode);
       setGenres(genreList);
       setCountries(countryList);
-      setFavorites(favs);
-      setWatchHistory(history);
       setSearchHistory(searches);
     })();
 
@@ -229,68 +247,33 @@ export function AppProvider({ children }: AppProviderProps) {
   // --- Auth: initial session + live auth-state subscription ----------------
   useEffect(() => {
     let cancelled = false;
-
-    void getCurrentSession()
-      .then((session) => {
-        if (cancelled) return;
-        if (session?.user) {
-          setUser(toAuthUser(session.user));
-          void fetchProfile(session.user.id).then((p) => {
-            if (!cancelled) setProfile(p);
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setAuthLoading(false);
+    let version = 0;
+    const apply = (session: Awaited<ReturnType<typeof getCurrentSession>>) => {
+      const revision = ++version;
+      const next = session?.user ? toAuthUser(session.user) : null;
+      const changed = activateLibrary(next?.id ?? null);
+      setUser(next);
+      if (changed) setProfile(null);
+      setAuthLoading(false);
+      if (next) void fetchProfile(next.id).then(profile => {
+        if (!cancelled && version === revision) setProfile(profile);
       });
-
+    };
     const unsubscribe = onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
-        setUser(null);
-        setProfile(null);
-        return;
-      }
-      const nextUser = toAuthUser(session.user);
-      setUser(nextUser);
-      void fetchProfile(nextUser.id).then(setProfile);
+      if (!cancelled && !(event === "INITIAL_SESSION" && version > 0)) apply(session);
     });
-
+    const initialVersion = version;
+    void getCurrentSession().then(session => {
+      if (!cancelled && version === initialVersion) apply(session);
+    }).catch(() => {
+      // Unknown session is not a guest session. Do not touch device data.
+      if (!cancelled && version === initialVersion) setAuthLoading(false);
+    });
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, []);
-
-  // --- Cloud sync when signed in -----------------------------------------
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    void Promise.all([
-      fetchCloudFavorites(user.id),
-      fetchCloudWatchHistory(user.id, 100),
-    ]).then(([cloudFavs, cloudHistory]) => {
-      if (cancelled) return;
-      if (cloudFavs.length > 0) {
-        setFavorites((local) => {
-          const map = new Map<string, LocalFavorite>();
-          for (const item of cloudFavs) map.set(item.slug, item);
-          for (const item of local) if (!map.has(item.slug)) map.set(item.slug, item);
-          return Array.from(map.values());
-        });
-      }
-      if (cloudHistory.length > 0) {
-        setWatchHistory((local) => {
-          const map = new Map<string, LocalWatchHistory>();
-          for (const item of cloudHistory) map.set(item.slug, item);
-          for (const item of local) if (!map.has(item.slug)) map.set(item.slug, item);
-          return Array.from(map.values()).sort((a, b) => b.watchedAt - a.watchedAt);
-        });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  }, [activateLibrary]);
 
   // --- Global desktop shortcuts ---------------------------------------------
   useEffect(() => {
@@ -344,67 +327,25 @@ export function AppProvider({ children }: AppProviderProps) {
 
   const signInWithGoogle = useCallback((forcePicker = false) => supabaseSignInWithGoogle(forcePicker), []);
 
-  const signOut = useCallback(async () => {
-    await supabaseSignOut();
-    setUser(null);
-    setProfile(null);
-  }, []);
-
   const refreshProfile = useCallback(async () => {
     if (!user) {
       setProfile(null);
       return;
     }
+    const epoch = library.getSnapshot().epoch;
     const next = await fetchProfile(user.id);
-    setProfile(next);
-  }, [user]);
+    if (library.getSnapshot().epoch === epoch) setProfile(next);
+  }, [user, library]);
 
   const isFavorite = useCallback(
     (slug: string) => favorites.some((item) => item.slug === slug),
     [favorites],
   );
 
-  const toggleFavorite = useCallback(async (movie: FavoriteSource): Promise<boolean> => {
-    // The Rust/localStorage layer returns the confirmed list; adopt it wholesale.
-    const favEntry = toLocalFavorite(movie);
-    const next = await apiToggleFavorite(favEntry);
-    setFavorites(next);
-    const added = next.some((item) => item.slug === movie.slug);
-    if (user) void syncCloudFavorite(user.id, favEntry, added);
-    return added;
-  }, [user]);
-
-  const removeFavorites = useCallback(async (slugs: string[]) => {
-    const next = await apiRemoveFavorites(slugs);
-    setFavorites(next);
-    if (user) {
-      for (const s of slugs) {
-        void syncCloudFavorite(user.id, { slug: s } as LocalFavorite, false);
-      }
-    }
-  }, [user]);
-
   const getProgressForMovie = useCallback(
     (slug: string) => watchHistory.find((item) => item.slug === slug),
     [watchHistory],
   );
-
-  const saveWatchProgress = useCallback(async (entry: LocalWatchHistory) => {
-    const next = await upsertWatchHistory(entry);
-    setWatchHistory(next);
-    if (user) void upsertCloudWatchHistory(user.id, entry);
-  }, [user]);
-
-  const removeWatchHistory = useCallback(async (slug: string) => {
-    const next = await apiRemoveWatchHistory(slug);
-    setWatchHistory(next);
-    if (user) void removeCloudWatchHistory(user.id, slug);
-  }, [user]);
-
-  const clearWatchHistory = useCallback(async () => {
-    await apiClearWatchHistory();
-    setWatchHistory([]);
-  }, []);
 
   const addSearchHistory = useCallback(async (keyword: string) => {
     const trimmed = keyword.trim();
@@ -441,6 +382,57 @@ export function AppProvider({ children }: AppProviderProps) {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     setToast(null);
   }, []);
+
+  const signOut = useCallback(async () => {
+    const epoch = library.getSnapshot().epoch;
+    try {
+      await supabaseSignOut();
+      if (library.getSnapshot().epoch === epoch) {
+        activateLibrary(null);
+        setUser(null);
+        setProfile(null);
+      }
+    } catch {
+      showToast("Không đăng xuất được. Vui lòng thử lại.", "error");
+    }
+  }, [activateLibrary, library, showToast]);
+
+  const reportLibraryError = useCallback((message: string) => {
+    if (library.getSnapshot().epoch === libraryEpoch) showToast(message, "error");
+  }, [library, libraryEpoch, showToast]);
+  const refreshLibrary = useCallback(() => { void library.refresh(libraryEpoch); }, [library, libraryEpoch]);
+
+  useEffect(() => {
+    if (!authLoading && libraryEpoch === 0) reportLibraryError("Không xác định được phiên đăng nhập. Vui lòng tải lại.");
+    else if (favoritesStatus === "error" || watchHistoryStatus === "error") {
+      reportLibraryError("Không tải được thư viện. Vui lòng thử lại.");
+    }
+  }, [authLoading, libraryEpoch, favoritesStatus, watchHistoryStatus, reportLibraryError]);
+
+  const toggleFavorite = useCallback(async (movie: FavoriteSource): Promise<boolean | null> => {
+    try { return (await library.toggleFavorite(libraryEpoch, toLocalFavorite(movie))) ?? null; }
+    catch { reportLibraryError("Không lưu được phim yêu thích. Vui lòng thử lại."); return null; }
+  }, [library, libraryEpoch, reportLibraryError]);
+  const removeFavorites = useCallback(async (slugs: string[]) => {
+    try { return (await library.removeFavorites(libraryEpoch, slugs)) === true; }
+    catch { reportLibraryError("Không xóa được phim yêu thích. Vui lòng thử lại."); return false; }
+  }, [library, libraryEpoch, reportLibraryError]);
+  const readWatchProgress = useCallback(async (slug: string) => {
+    try { return await library.getProgress(libraryEpoch, slug); }
+    catch { reportLibraryError("Không tải được tiến độ xem. Vui lòng thử lại."); return undefined; }
+  }, [library, libraryEpoch, reportLibraryError]);
+  const saveWatchProgress = useCallback(async (entry: LocalWatchHistory) => {
+    try { return (await library.saveHistory(libraryEpoch, entry)) === true; }
+    catch { reportLibraryError("Không lưu được tiến độ xem. Vui lòng thử lại."); return false; }
+  }, [library, libraryEpoch, reportLibraryError]);
+  const removeWatchHistory = useCallback(async (slug: string) => {
+    try { return (await library.removeHistory(libraryEpoch, slug)) === true; }
+    catch { reportLibraryError("Không xóa được phim khỏi lịch sử. Vui lòng thử lại."); return false; }
+  }, [library, libraryEpoch, reportLibraryError]);
+  const clearWatchHistory = useCallback(async () => {
+    try { return (await library.clearHistory(libraryEpoch)) === true; }
+    catch { reportLibraryError("Không xóa được lịch sử xem. Vui lòng thử lại."); return false; }
+  }, [library, libraryEpoch, reportLibraryError]);
 
   // --- Network resilience: online/offline detection -------------------------
   useEffect(() => {
@@ -489,9 +481,14 @@ export function AppProvider({ children }: AppProviderProps) {
       removeFavorites,
       watchHistory,
       getProgressForMovie,
+      readWatchProgress,
       saveWatchProgress,
       removeWatchHistory,
       clearWatchHistory,
+      libraryEpoch,
+      favoritesStatus,
+      watchHistoryStatus,
+      refreshLibrary,
       searchHistory,
       addSearchHistory,
       removeSearchHistory,
@@ -522,9 +519,14 @@ export function AppProvider({ children }: AppProviderProps) {
       removeFavorites,
       watchHistory,
       getProgressForMovie,
+      readWatchProgress,
       saveWatchProgress,
       removeWatchHistory,
       clearWatchHistory,
+      libraryEpoch,
+      favoritesStatus,
+      watchHistoryStatus,
+      refreshLibrary,
       searchHistory,
       addSearchHistory,
       removeSearchHistory,
