@@ -61,10 +61,8 @@ export function PlayerSlider({
 
   const pointAt = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const rotated = event.currentTarget.closest('[data-player-mode="landscape"]:not(:fullscreen)') &&
-      window.matchMedia("(orientation: portrait)").matches;
-    const extent = Math.max(1, rotated ? rect.height : rect.width);
-    return { ratio: (rotated ? event.clientY - rect.top : event.clientX - rect.left) / extent, extent };
+    const extent = Math.max(1, rect.width);
+    return { ratio: (event.clientX - rect.left) / extent, extent };
   };
   const valueAtRatio = (ratio: number) => {
     if (ratio >= 1) return max;

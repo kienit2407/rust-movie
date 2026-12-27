@@ -82,10 +82,6 @@ const UI_HIDE_MS = 3000;
 const NEXT_EPISODE_GRACE_MS = 4_000;
 const NEXT_UP_WINDOW_MS = 20_000; // next-episode card in last 20s
 const HOLD_2X_MS = 300;
-const isRotatedPlayer = (target: Element) => Boolean(
-  target.closest('[data-player-mode="landscape"]:not(:fullscreen)') &&
-  window.matchMedia("(orientation: portrait)").matches,
-);
 const COMPACT_HUD_QUERY = "(max-width: 639px), (pointer: coarse)";
 const SLEEP_OPTIONS = [
   { value: 0, label: "Tắt" },
@@ -160,7 +156,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     onVideoElement?.(element);
   }, [onVideoElement]);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const mobileFullscreen = useRef<{ native: boolean } | null>(null);
+  const mobileFullscreen = useRef<{ native: boolean; kind: "element" | "video" } | null>(null);
   const miniGesture = useRef<{ id: number; x: number; y: number; rect: DOMRect; moved: boolean } | null>(null);
   const ignoreMiniClick = useRef(false);
   const [miniDrag, setMiniDrag] = useState<{ left: number; top: number } | null>(null);
@@ -878,49 +874,74 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const changeMobileView = async (view: MobilePlayerView) => {
     setSettingsOpen(false);
     setEpDrawerOpen(false);
-    onMobileView?.(view);
     setUiVisible(true);
-    const wrap = wrapRef.current;
+    const wrap = wrapRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitExitFullscreen?: () => void; webkitDisplayingFullscreen?: boolean }) | null;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
     if (!wrap) return;
     if (view !== "landscape") {
       mobileFullscreen.current = null;
-      if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
+      onMobileView?.(view);
+      try {
+        if (doc.fullscreenElement === wrap) await doc.exitFullscreen();
+        else if (doc.webkitFullscreenElement === wrap) await doc.webkitExitFullscreen?.();
+        else if (video?.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
+      } catch { /* Browser may already have exited. */ }
       unlockOrientation();
       return;
     }
-    const orientation = screen.orientation as OrientationLock | undefined;
-    if (!wrap.requestFullscreen || !orientation?.lock) return;
-    const request = { native: false };
+    if (mobileFullscreen.current) return;
+    const request: { native: boolean; kind: "element" | "video" } = { native: false, kind: "element" };
     mobileFullscreen.current = request;
-    let timeout: number | undefined;
-    const portrait = matchMedia("(orientation: portrait)");
-    let onResize: (() => void) | undefined;
-    try {
-      await wrap.requestFullscreen();
-      if (mobileFullscreen.current !== request || !wrap.isConnected) {
-        if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
+    const entered = () => {
+      if (mobileFullscreen.current !== request) return false;
+      request.native = true;
+      onMobileView?.("landscape");
+      return true;
+    };
+    const requestElementFullscreen = async () => {
+      if (typeof wrap.requestFullscreen === "function" && doc.fullscreenEnabled !== false) {
+        try { await wrap.requestFullscreen(); return doc.fullscreenElement === wrap; } catch { /* try WebKit */ }
+      }
+      if (wrap.webkitRequestFullscreen) {
+        try { await wrap.webkitRequestFullscreen(); return doc.webkitFullscreenElement === wrap; } catch { /* try native video */ }
+      }
+      return false;
+    };
+    // Invoke Safari video fullscreen synchronously when element fullscreen is
+    // unsupported: iOS requires the originating user gesture.
+    const elementSupported = (typeof wrap.requestFullscreen === "function" && doc.fullscreenEnabled !== false) || wrap.webkitRequestFullscreen;
+    if (elementSupported && await requestElementFullscreen()) {
+      if (!entered()) {
+        if (doc.fullscreenElement === wrap) await doc.exitFullscreen().catch(() => undefined);
+        else if (doc.webkitFullscreenElement === wrap) await doc.webkitExitFullscreen?.();
         return;
       }
-      // A resolved lock is not enough: some mobile browsers keep a portrait viewport.
-      request.native = await Promise.race([
-        new Promise<boolean>((resolve) => { timeout = window.setTimeout(() => resolve(false), 900); }),
-        orientation.lock("landscape").then(() => !portrait.matches || new Promise<boolean>((resolve) => {
-          if (mobileFullscreen.current !== request) { resolve(false); return; }
-          onResize = () => { if (!portrait.matches) resolve(true); };
-          portrait.addEventListener("change", onResize);
-        })),
-      ]);
-    } catch { /* CSS rotates the in-page player when native fullscreen isn't available. */ }
-    finally {
-      window.clearTimeout(timeout);
-      if (onResize) portrait.removeEventListener("change", onResize);
+      try {
+        await (screen.orientation as OrientationLock | undefined)?.lock?.("landscape");
+        if (mobileFullscreen.current !== request && !mobileFullscreen.current) unlockOrientation();
+      } catch { /* Stay fullscreen; the user can physically rotate the device. */ }
+      return;
     }
     if (mobileFullscreen.current !== request) return;
-    if (!request.native || document.fullscreenElement !== wrap) {
-      mobileFullscreen.current = null;
-      unlockOrientation();
-      if (document.fullscreenElement === wrap) await document.exitFullscreen().catch(() => undefined);
+    if (video?.webkitEnterFullscreen) {
+      try {
+        request.kind = "video";
+        video.webkitEnterFullscreen();
+        if (video.webkitDisplayingFullscreen) entered();
+        // A void WebKit method can be silently denied. Wait for the native
+        // begin event instead of faking fullscreen in the page.
+        window.setTimeout(() => {
+          if (mobileFullscreen.current === request && !request.native) {
+            mobileFullscreen.current = null;
+            showOsd("Trình duyệt không hỗ trợ toàn màn hình");
+          }
+        }, 1000);
+        return;
+      } catch { /* Unsupported or denied by the browser. */ }
     }
+    mobileFullscreen.current = null;
+    showOsd("Trình duyệt không hỗ trợ toàn màn hình");
   };
 
   useEffect(() => {
@@ -930,16 +951,36 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       const fs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
       setFullscreen(fs);
       wasFullscreenBeforeRemount = fs && !wrapRef.current?.hasAttribute("data-mobile-player");
-      if (!fs) {
+      const request = mobileFullscreen.current;
+      if (fs && request?.kind === "element" && (doc.fullscreenElement || doc.webkitFullscreenElement) === wrapRef.current) {
+        request.native = true;
+        onMobileView?.("landscape");
+      } else if (!fs && request?.kind !== "video") {
         unlockOrientation();
-        if (mobileFullscreen.current?.native) {
+        if (request?.native) {
           mobileFullscreen.current = null;
           onMobileView?.("inline");
         }
       }
     };
-    const onWebkitBegin = () => { setFullscreen(true); wasFullscreenBeforeRemount = true; };
-    const onWebkitEnd = () => { setFullscreen(false); wasFullscreenBeforeRemount = false; unlockOrientation(); };
+    const onWebkitBegin = () => {
+      setFullscreen(true);
+      const mobile = wrapRef.current?.hasAttribute("data-mobile-player");
+      wasFullscreenBeforeRemount = !mobile;
+      if (mobile && mobileFullscreen.current) {
+        mobileFullscreen.current.native = true;
+        onMobileView?.("landscape");
+      }
+    };
+    const onWebkitEnd = () => {
+      setFullscreen(false);
+      wasFullscreenBeforeRemount = false;
+      unlockOrientation();
+      if (mobileFullscreen.current) {
+        mobileFullscreen.current = null;
+        onMobileView?.("inline");
+      }
+    };
     document.addEventListener("fullscreenchange", onFs);
     document.addEventListener("webkitfullscreenchange", onFs);
     video?.addEventListener("webkitbeginfullscreen", onWebkitBegin);
@@ -1102,10 +1143,9 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     touchWasHiddenRef.current = !uiVisibleRef.current;
     const touch = e.touches[0];
     const rect = e.currentTarget.getBoundingClientRect();
-    const rotated = isRotatedPlayer(e.currentTarget);
-    const x = rotated ? touch.clientY : touch.clientX;
-    const y = rotated ? -touch.clientX : touch.clientY;
-    const half = (rotated ? x - rect.top < rect.height / 2 : x - rect.left < rect.width / 2) ? "left" : "right";
+    const x = touch.clientX;
+    const y = touch.clientY;
+    const half = x - rect.left < rect.width / 2 ? "left" : "right";
     const video = videoRef.current;
     const letterbox = mobileView === "portrait" && isVideoLetterbox(video, touch.clientY) === true;
     swipeRef.current = { x, y, half, active: false, moved: false, letterbox,
@@ -1118,9 +1158,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     const gesture = swipeRef.current;
     if (!gesture || e.touches.length !== 1) return;
     const touch = e.touches[0];
-    const rotated = isRotatedPlayer(e.currentTarget);
-    const dx = (rotated ? touch.clientY : touch.clientX) - gesture.x;
-    const dy = (rotated ? -touch.clientX : touch.clientY) - gesture.y;
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
     if (!gesture.moved && Math.hypot(dx, dy) >= 10) {
       gesture.moved = true;
       gesture.active = Math.abs(dy) > Math.abs(dx);
@@ -1177,9 +1216,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       lastTapRef.current = 0;
       if (tapTimer.current) { window.clearTimeout(tapTimer.current); tapTimer.current = null; }
       const rect = wrap.getBoundingClientRect();
-      const rotated = isRotatedPlayer(wrap);
       const ratio = touch && rect.width > 0
-        ? rotated ? (touch.clientY - rect.top) / rect.height : (touch.clientX - rect.left) / rect.width
+        ? (touch.clientX - rect.left) / rect.width
         : 0.5;
       if (ratio < 0.4) seekTap("left");
       else if (ratio > 0.6) seekTap("right");
@@ -1380,7 +1418,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     className="watch-control"><Gear /></Button>;
   const miniButton = watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" className="watch-control"
     onClick={() => { void changeMobileView("inline"); watchLayer.minimize(); }}><MiniPlayerIcon /></Button>;
-  const rotateButton = <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát màn hình ngang" : "Xoay màn hình ngang"}
+  const rotateButton = <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát toàn màn hình" : "Toàn màn hình"}
     className="watch-control" onClick={() => void changeMobileView(mobileView === "landscape" ? "inline" : "landscape")}>
       {mobileView === "landscape" ? <Minimize /> : <Maximize />}
     </Button>;
