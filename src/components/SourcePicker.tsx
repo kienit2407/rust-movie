@@ -76,7 +76,7 @@ export function SourcePicker({ names, selectedIndex, onSelect, posterUrl, movieT
           const Icon = sourceTypeIcon[kind];
           return (
             <Button key={index} type="button" role={directPlay ? undefined : "radio"} aria-checked={directPlay ? undefined : selected} tabIndex={directPlay ? 0 : selected ? 0 : -1}
-              data-source-index={index} data-source-kind={kind} data-source-action={action} className="watch-source-chip" title={label} aria-label={label}
+              data-route-preload={directPlay ? "xem-phim" : undefined} data-source-index={index} data-source-kind={kind} data-source-action={action} className="watch-source-chip" title={label} aria-label={label}
               disabled={!directPlay && single} onClick={() => { if (directPlay || !selected) onSelect(index); }} onKeyDown={directPlay ? undefined : (event) => move(event, index)}>
               {!compact && posterUrl && <img className="watch-source-art" src={posterUrl} alt="" decoding="async" loading="lazy"
                 draggable={false} onError={(event) => { event.currentTarget.hidden = true; }} key={posterUrl} />}

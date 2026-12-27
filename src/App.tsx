@@ -40,20 +40,49 @@ import { useDesktopUpdate } from "./hooks/useDesktopUpdate";
 import { DesktopUpdateHeaderAction, DesktopUpdateNotice } from "./components/DesktopUpdateNotice";
 
 import HomePage from "./pages/HomePage";
-import ExplorePage from "./pages/ExplorePage";
-import SearchPage from "./pages/SearchPage";
-import MovieDetailPage from "./pages/MovieDetailPage";
-import WatchPage from "./pages/WatchPage";
-import LibraryPage from "./pages/LibraryPage";
-import ProfilePage from "./pages/ProfilePage";
-import NotificationsPage from "./pages/NotificationsPage";
-import SettingsPage from "./pages/SettingsPage";
 import { isPartyCode } from "./services/watchParty";
 
 const MOBILE_WATCH = "(pointer: coarse)";
 const ROOT_LOCATION: Location = { pathname: "/", search: "", hash: "", state: null, key: "watch-underlay" };
 
-const WatchPartyPage = lazy(() => import("./pages/WatchPartyPage"));
+const loadExplorePage = () => import("./pages/ExplorePage");
+const ExplorePage = lazy(loadExplorePage);
+const loadSearchPage = () => import("./pages/SearchPage");
+const SearchPage = lazy(loadSearchPage);
+const loadMovieDetailPage = () => import("./pages/MovieDetailPage");
+const MovieDetailPage = lazy(loadMovieDetailPage);
+const loadWatchPage = () => import("./pages/WatchPage");
+const WatchPage = lazy(loadWatchPage);
+const loadLibraryPage = () => import("./pages/LibraryPage");
+const LibraryPage = lazy(loadLibraryPage);
+const loadProfilePage = () => import("./pages/ProfilePage");
+const ProfilePage = lazy(loadProfilePage);
+const loadNotificationsPage = () => import("./pages/NotificationsPage");
+const NotificationsPage = lazy(loadNotificationsPage);
+const loadSettingsPage = () => import("./pages/SettingsPage");
+const SettingsPage = lazy(loadSettingsPage);
+const loadWatchPartyPage = () => import("./pages/WatchPartyPage");
+const WatchPartyPage = lazy(loadWatchPartyPage);
+const routeLoaders: Record<string, () => Promise<unknown>> = {
+  "kham-pha": loadExplorePage,
+  "tim-kiem": loadSearchPage,
+  phim: loadMovieDetailPage,
+  "xem-phim": loadWatchPage,
+  "thu-vien": loadLibraryPage,
+  "ho-so": loadProfilePage,
+  "thong-bao": loadNotificationsPage,
+  "cai-dat": loadSettingsPage,
+  "xem-chung": loadWatchPartyPage,
+};
+
+function preloadRoute(target: EventTarget | null) {
+  if (!(target instanceof Element)) return;
+  const source = target.closest<HTMLElement>("[data-route-preload], a[href^='#/']");
+  const route = source?.dataset.routePreload ?? source?.getAttribute("href")?.slice(2).split(/[/?]/)[0];
+  if (route && Object.hasOwn(routeLoaders, route)) void routeLoaders[route]().catch(() => undefined);
+}
+
+const routeFallback = <div className="grid min-h-[75dvh] place-items-center"><CrabLoading compact label="Đang tải…" /></div>;
 
 function AppShell() {
   const location = useLocation();
@@ -222,6 +251,8 @@ function AppShell() {
       data-desktop-chrome-overlay={desktopChromeOverlay || undefined}
       data-watch-chrome-overlay={watchChromeOverlay || undefined}
       data-window-scrolled={scrolled || undefined}
+      onPointerOver={(event) => { if (event.pointerType === "mouse") preloadRoute(event.target); }}
+      onFocus={(event) => preloadRoute(event.target)}
       className={`relative flex ${partyRoute ? "h-dvh" : "h-screen"} w-screen flex-col overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]`}>
       {windowsDesktop && !desktopChromeOverlay && <WindowsTitleBar />}
       {isMacWebView && <div className="mac-titlebar-glass" data-mac-titlebar-solo={theater || undefined} data-tauri-drag-region aria-hidden="true" />}
@@ -251,7 +282,7 @@ function AppShell() {
             transition={{ duration: 0.24, ease: "easeOut" }}
           >
             <ErrorBoundary region="routes">
-              <WatchLayerCovered.Provider value={layeredWatch}><Routes location={background}>
+              <Suspense fallback={routeFallback}><WatchLayerCovered.Provider value={layeredWatch}><Routes location={background}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/kham-pha/:filterType/:slug" element={<ExplorePage />} />
                 <Route path="/tim-kiem" element={<SearchPage />} />
@@ -265,7 +296,7 @@ function AppShell() {
                 <Route path="/thong-bao" element={<NotificationsPage />} />
                 <Route path="/cai-dat" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes></WatchLayerCovered.Provider>
+              </Routes></WatchLayerCovered.Provider></Suspense>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
@@ -277,7 +308,7 @@ function AppShell() {
 
       {watchLocation && <section ref={watchScrollRef} id="watch-scroll-container" data-overlay-scroll={!mini || undefined} data-watch-layer={mini ? "mini" : "full"} aria-label="Trình xem phim">
         <ErrorBoundary region="watch">
-          <Routes location={watchLocation}>
+          <Suspense fallback={routeFallback}><Routes location={watchLocation}>
             <Route path="/xem-phim/:slug" element={<WatchPage layered={{
               mini,
               touch: mobile,
@@ -286,7 +317,7 @@ function AppShell() {
               close: () => setMiniLocation(null),
               updateMiniSearch,
             }} />} />
-          </Routes>
+          </Routes></Suspense>
         </ErrorBoundary>
       </section>}
       {layeredWatch && <OverlayScrollbar scrollRef={watchScrollRef} layer />}

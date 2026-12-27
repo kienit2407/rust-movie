@@ -166,7 +166,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     recordedRef.current = false;
     resumedRef.current = false;
     lastSaveRef.current = null;
-    getMovieDetail(slug)
+    getMovieDetail(slug, { fresh: loadAttempt > 0 })
       .then(async (d) => {
         if (cancelled) return;
         if (!recordedRef.current) {
@@ -206,10 +206,10 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
         setLoaded({ slug, targetId, movie: d });
         const firstCat = d.category?.[0];
         if (firstCat) {
-          void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: 10 })
+          void getMoviesByFilter("genre", firstCat.slug, { page: 1, limit: isTauriRuntime() ? 10 : 20 })
             .then((res) => {
               // Never recommend the movie currently being watched.
-              if (!cancelled) setRecommendations(res.items.filter((m) => m.slug !== d.slug));
+              if (!cancelled) setRecommendations(res.items.slice(0, 10).filter((m) => m.slug !== d.slug));
             })
             .catch(() => undefined);
         }

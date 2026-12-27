@@ -91,6 +91,7 @@ function CardQuickActions({
     <span data-motion-quick-actions className="hover-card-actions absolute left-2 top-2 z-10 flex items-center gap-1.5">
       <button
         type="button"
+        data-route-preload="xem-phim"
         aria-label={`Phát ${movie.name}`}
         onClick={(e) => {
           e.preventDefault();

@@ -56,14 +56,14 @@ export default function MovieDetailPage() {
   const [epQuery, setEpQuery] = useState("");
   const [epGroup, setEpGroup] = useState(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     setLoading(true);
     setError(null);
     setServerChoice(null);
     setEpQuery("");
     setEpGroup(0);
     try {
-      const detail = await getMovieDetail(slug);
+      const detail = await getMovieDetail(slug, { fresh });
       setMovie(detail);
       void recordMovieView(detail.slug).catch(() => undefined);
 
@@ -137,7 +137,7 @@ export default function MovieDetailPage() {
   if (error || !movie) {
     return (
       <div className="pt-24">
-        <ErrorState message={error ?? ""} onRetry={load} />
+        <ErrorState message={error ?? ""} onRetry={() => void load(true)} />
       </div>
     );
   }
@@ -230,6 +230,7 @@ export default function MovieDetailPage() {
               <div data-detail-actions className="mt-6 flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
+                  data-route-preload="xem-phim"
                   onClick={() => navigate(watchTarget, { state: watchOrigin })}
                   className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-4 sm:h-12 sm:px-7 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97]"
                 >
@@ -452,6 +453,7 @@ export default function MovieDetailPage() {
                         <button
                           key={ep.name + globalIdx}
                           type="button"
+                          data-route-preload="xem-phim"
                           onClick={() =>
                             navigate(`/xem-phim/${movie.slug}?server=${serverIdx}&ep=${globalIdx}`, { state: watchOrigin })
                           }

@@ -72,48 +72,39 @@ export default function HomePage() {
   const { watchHistory, removeWatchHistory } = useApp();
   const { t } = useI18n();
 
-  const [rails, setRails] = useState<RailData>(EMPTY_RAIL);
-  const [loading, setLoading] = useState(true);
-  const [allFailed, setAllFailed] = useState(false);
+  const [results, setResults] = useState<Partial<Record<keyof RailData, PromiseSettledResult<MovieListResponse>>>>({});
 
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      setAllFailed(false);
-      const [latest, singleMovies, seriesMovies, animeMovies, koreaMovies, chinaMovies, usukMovies] =
-        await Promise.allSettled([
-          getLatestMovies(1, 18),
-          getMoviesByFilter("list", "phim-le", "page=1&limit=16"),
-          getMoviesByFilter("list", "phim-bo", "page=1&limit=16"),
-          getMoviesByFilter("list", "hoat-hinh", "page=1&limit=16"),
-          getMoviesByFilter("country", "han-quoc", "page=1&limit=12"),
-          getMoviesByFilter("country", "trung-quoc", "page=1&limit=12"),
-          getMoviesByFilter("country", "au-my", "page=1&limit=12"),
-        ]);
-      if (cancelled) return;
-      const unwrap = (r: PromiseSettledResult<MovieListResponse>): MovieSummary[] =>
-        r.status === "fulfilled" ? r.value.items : [];
-      const next: RailData = {
-        latest: unwrap(latest),
-        singleMovies: unwrap(singleMovies),
-        seriesMovies: unwrap(seriesMovies),
-        animeMovies: unwrap(animeMovies),
-        koreaMovies: unwrap(koreaMovies),
-        chinaMovies: unwrap(chinaMovies),
-        usukMovies: unwrap(usukMovies),
+    const requests: Record<keyof RailData, Promise<MovieListResponse>> = {
+      latest: getLatestMovies(1, 18),
+      singleMovies: getMoviesByFilter("list", "phim-le", "page=1&limit=16"),
+      seriesMovies: getMoviesByFilter("list", "phim-bo", "page=1&limit=16"),
+      animeMovies: getMoviesByFilter("list", "hoat-hinh", "page=1&limit=16"),
+      koreaMovies: getMoviesByFilter("country", "han-quoc", "page=1&limit=12"),
+      chinaMovies: getMoviesByFilter("country", "trung-quoc", "page=1&limit=12"),
+      usukMovies: getMoviesByFilter("country", "au-my", "page=1&limit=12"),
+    };
+    for (const key of Object.keys(requests) as (keyof RailData)[]) {
+      const settle = (result: PromiseSettledResult<MovieListResponse>) => {
+        if (!cancelled) setResults(previous => ({ ...previous, [key]: result }));
       };
-      const failed = [latest, singleMovies, seriesMovies, animeMovies, koreaMovies, chinaMovies, usukMovies]
-        .every((r) => r.status === "rejected");
-      setRails(next);
-      setAllFailed(failed);
-      setLoading(false);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
+      void requests[key].then(value => settle({ status: "fulfilled", value }), reason => settle({ status: "rejected", reason }));
+    }
+    return () => { cancelled = true; };
   }, []);
+
+  const loading = (key: keyof RailData) => !results[key];
+  const allFailed = Object.keys(results).length === Object.keys(EMPTY_RAIL).length &&
+    Object.values(results).every(result => result.status === "rejected");
+  const rails = useMemo(() => {
+    const next = { ...EMPTY_RAIL };
+    for (const key of Object.keys(results) as (keyof RailData)[]) {
+      const result = results[key];
+      if (result?.status === "fulfilled") next[key] = result.value.items;
+    }
+    return next;
+  }, [results]);
 
   // Top 10 comes from the latest feed; every rail below is deduped against it
   // (and against earlier rails) so the home page never repeats a poster twice.
@@ -134,7 +125,7 @@ export default function HomePage() {
 
   return (
     <div className="pb-16">
-      <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading} />
+      <HeroSpotlight movies={rails.latest.slice(0, 10)} loading={loading("latest")} />
 
       <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 mobile-page-gutter sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}
@@ -191,7 +182,7 @@ export default function HomePage() {
 
           <section aria-label="Top 10" data-motion-item>
             <HorizontalRail title={t("home.top10") ?? "Top 10 Phim Nổi Bật"}>
-              {loading ? (
+              {loading("latest") ? (
                 <Top10RailSkeleton />
               ) : top10.map((m, i) => (
                 <MovieCardTop10 key={m.slug} movie={m} rank={i + 1} />
@@ -202,7 +193,7 @@ export default function HomePage() {
           {/* Country rails sit directly on the seamless dark canvas — no box. */}
           <section aria-label="Country spotlight" className="space-y-10 sm:space-y-12">
             <div>
-              {loading ? (
+              {loading("koreaMovies") ? (
                 <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
@@ -216,7 +207,7 @@ export default function HomePage() {
               )}
             </div>
             <div>
-              {loading ? (
+              {loading("chinaMovies") ? (
                 <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
@@ -230,7 +221,7 @@ export default function HomePage() {
               )}
             </div>
             <div>
-              {loading ? (
+              {loading("usukMovies") ? (
                 <PortraitRailSkeleton />
               ) : (
                 <HorizontalRail
@@ -246,7 +237,7 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Single movies" data-motion-item>
-            {loading ? (
+            {loading("singleMovies") ? (
               <PortraitRailSkeleton />
             ) : (
               <HorizontalRail
@@ -261,7 +252,7 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Series movies" data-motion-item>
-            {loading ? (
+            {loading("seriesMovies") ? (
               <PortraitRailSkeleton />
             ) : (
               <HorizontalRail
@@ -276,7 +267,7 @@ export default function HomePage() {
           </section>
 
           <section aria-label="Anime" data-motion-item>
-            {loading ? (
+            {loading("animeMovies") ? (
               <PortraitRailSkeleton />
             ) : (
               <HorizontalRail

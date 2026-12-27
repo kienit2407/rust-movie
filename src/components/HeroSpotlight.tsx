@@ -200,6 +200,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
           >
             <button
               type="button"
+              data-route-preload="xem-phim"
               onClick={() => navigate(`/xem-phim/${movie.slug}`)}
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white px-4 text-sm font-bold text-black transition-transform duration-200 ease-[var(--ease-cinema)] hover:scale-[1.03] active:scale-[0.97] sm:h-12 sm:px-7 sm:text-[15px]"
             >
@@ -209,6 +210,7 @@ export function HeroSpotlight({ movies, loading = false }: HeroSpotlightProps) {
 
             <button
               type="button"
+              data-route-preload="phim"
               onClick={() => navigate(`/phim/${movie.slug}`)}
               aria-label="Thông tin chi tiết"
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-white/[0.16] px-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.26] sm:h-12 sm:px-6 sm:text-[15px]"

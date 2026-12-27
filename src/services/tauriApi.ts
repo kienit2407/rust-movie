@@ -6,6 +6,7 @@ import { DEFAULT_PLAYBACK_SEEK_SECONDS, normalizePlaybackSeekSeconds } from "../
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { createRequestCache } from "./requestCache";
 
 import type {
   AppSettings,
@@ -343,7 +344,7 @@ function filterToQueryString(query?: FilterQuery | string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Network resilience: timeout + retry (exponential backoff) + SWR cache
+// Network resilience: timeout + retry (exponential backoff) + short-lived cache
 // ---------------------------------------------------------------------------
 
 const FETCH_TIMEOUT_MS = 12_000;
@@ -360,7 +361,7 @@ async function fetchWithTimeout(url: string, ms = FETCH_TIMEOUT_MS): Promise<Res
   }
 }
 
-async function kkphimFetch(path: string): Promise<RawListResponse> {
+async function fetchList(path: string): Promise<RawListResponse> {
   let lastError: unknown = null;
   for (let attempt = 0; attempt <= FETCH_RETRIES; attempt++) {
     try {
@@ -369,7 +370,6 @@ async function kkphimFetch(path: string): Promise<RawListResponse> {
         throw new Error(`KKPhim request failed (${response.status}) for ${path}`);
       }
       const raw = (await response.json()) as RawListResponse;
-      writeListCache(path, raw);
       return raw;
     } catch (e) {
       lastError = e;
@@ -384,38 +384,15 @@ async function kkphimFetch(path: string): Promise<RawListResponse> {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-// --- Lightweight SWR cache for list endpoints -------------------------------
-// Back-navigation (or remount) shows cached data instantly, then silently
-// revalidates in the background. Bounded to 40 entries, 10-minute TTL.
+// Brief in-memory reuse for navigation, without writing catalog or stream data to disk.
+const cachedList = createRequestCache<RawListResponse>(40, 30_000);
+const kkphimFetch = (path: string) => cachedList(path, () => fetchList(path));
 
-interface CacheEntry {
-  data: RawListResponse;
-  ts: number;
-}
-
-const LIST_CACHE = new Map<string, CacheEntry>();
-const LIST_CACHE_MAX = 40;
-const LIST_CACHE_TTL_MS = 10 * 60_000;
-
-/** Synchronous cache read for stale-while-revalidate UIs. */
-export function readListCache(key: string): RawListResponse | null {
-  const hit = LIST_CACHE.get(key);
-  if (!hit) return null;
-  if (Date.now() - hit.ts > LIST_CACHE_TTL_MS) {
-    LIST_CACHE.delete(key);
-    return null;
-  }
-  return hit.data;
-}
-
-function writeListCache(key: string, data: RawListResponse): void {
-  if (LIST_CACHE.size >= LIST_CACHE_MAX) {
-    // Drop the oldest entry (Map iterates in insertion order).
-    const oldest = LIST_CACHE.keys().next().value;
-    if (oldest !== undefined) LIST_CACHE.delete(oldest);
-  }
-  LIST_CACHE.set(key, { data, ts: Date.now() });
-}
+// Detail contains playback URLs: keep only a short navigation window, and never
+// retain URLs with query/hash credentials (they may expire independently).
+const cachedDetail = createRequestCache<MovieDetail>(20, 15_000, detail =>
+  detail.episodes.every(server => server.serverData.every(episode =>
+    !/[?#]/.test(episode.linkM3u8) && !/[?#]/.test(episode.linkEmbed))));
 
 // ---------------------------------------------------------------------------
 // localStorage helpers (web fallback)
@@ -464,7 +441,7 @@ export function getLatestMovies(page: number, limit: number): Promise<MovieListR
 
 export function getMovieDetail(slug: string, { fresh = false } = {}): Promise<MovieDetail> {
   if (!isTauriRuntime()) {
-    return fetch(`${KKPHIM_API}/phim/${encodeURIComponent(slug)}`, {
+    return cachedDetail(slug, () => fetch(`${KKPHIM_API}/phim/${encodeURIComponent(slug)}`, {
       cache: fresh ? "no-store" : "default",
       headers: { Accept: "application/json" },
     })
@@ -477,7 +454,7 @@ export function getMovieDetail(slug: string, { fresh = false } = {}): Promise<Mo
         };
         if (!raw.movie) throw new Error(`KKPhim detail missing movie for ${slug}`);
         return toDetail(raw.movie, raw.episodes, raw.APP_DOMAIN_CDN_IMAGE);
-      });
+      }), fresh);
   }
   return invoke<MovieDetail>("get_movie_detail", { slug });
 }
