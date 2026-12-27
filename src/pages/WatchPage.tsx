@@ -70,7 +70,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const desktopTheater = theaterAvailable && theaterRequested;
   const localDesktopPreview = import.meta.env.DEV && import.meta.env.VITE_RUSTMOVIE_LOCAL_THEATER === "1" && !layered?.touch;
   const desktopNative = (!layered && isTauriRuntime()) || localDesktopPreview;
-  const [strongPull, setStrongPull] = useState(false);
+  const [portraitTransition, setPortraitTransition] = useState(false);
   const [miniDock, setMiniDock] = useState<MiniPlayerDock | null>(null);
   const [ambientSettings, setAmbientSettings] = useState(() => {
     try { return readVideoAmbientSettings(localStorage.getItem(VIDEO_AMBIENT_STORAGE)); }
@@ -107,16 +107,17 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     const travel = start.action === "collapse" ? Math.abs(dy) : dy;
     if (travel < 55 || Math.abs(clientX - start.x) > travel * .58) return;
     if (start.action === "collapse") {
-      setStrongPull(false);
+      setPortraitTransition(!matchMedia("(prefers-reduced-motion: reduce)").matches);
       setMobileView("inline");
       watchPageRef.current?.closest("[data-watch-layer]")?.scrollTo({ top: 0 });
       return true;
     }
     if (start.action === "mini") {
+      setPortraitTransition(false);
       layered.minimize();
       return true;
     }
-    setStrongPull(dy > 110 || dy / Math.max(1, performance.now() - start.time) > .65);
+    setPortraitTransition(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     setMobileView("portrait");
     return true;
   };
@@ -473,6 +474,11 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
 
   return (
     <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={desktopTheater || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
+      onTransitionEnd={(event) => {
+        if (event.propertyName === "height" && (event.target as HTMLElement).hasAttribute("data-mobile-player")) {
+          setPortraitTransition(false);
+        }
+      }}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         const grip = target.closest<HTMLElement>("[data-watch-header], [data-portrait-letterbox]");
@@ -553,8 +559,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                   hasNextEpisode={nextEpisodeIndex >= 0}
                   watchLayer={layered ? { ...layered, dock: miniDock, setDock: setMiniDock } : undefined}
                   mobileView={mobileView}
-                  onMobileView={(view) => { setStrongPull(false); setMobileView(view); }}
-                  strongPull={strongPull}
+                  onMobileView={(view) => { setPortraitTransition(false); setMobileView(view); }}
+                  portraitTransition={portraitTransition}
                   onVideoElement={setAmbientVideo}
                   ambient={{ settings: ambientSettings, onChange: setAmbientSettings, usingVideo: useAmbientBackdrop }}
                   desktopTheater={desktopTheater}

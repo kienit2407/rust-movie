@@ -42,7 +42,7 @@ export interface VideoPlayerProps {
   };
   mobileView?: MobilePlayerView;
   onMobileView?: (view: MobilePlayerView) => void;
-  strongPull?: boolean;
+  portraitTransition?: boolean;
   returnToDetails?: ReactNode;
   onVideoElement?: (video: HTMLVideoElement | null) => void;
   ambient?: { settings: VideoAmbientSettings; onChange: (next: VideoAmbientSettings) => void; usingVideo: boolean };
@@ -134,7 +134,7 @@ let wasFullscreenBeforeRemount = false;
 export default function VideoPlayer(props: VideoPlayerProps) {
   const {
     m3u8Url, embedUrl, posterUrl, title, episodeLabel, initialPositionMs,
-    watchLayer, mobileView = "inline", onMobileView, strongPull, returnToDetails,
+    watchLayer, mobileView = "inline", onMobileView, portraitTransition, returnToDetails,
     desktopTheater, onToggleDesktopTheater, onVideoElement, ambient,
     hasNextEpisode, onNextEpisode, onAutoAdvance, previousMovie, nextMovie, onProgress, onPlaybackPosition,
     episodeNames, currentEpisodeIdx, onSelectEpisode,
@@ -1499,7 +1499,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         style={mobileView === "portrait" && !miniPlayer && aspect === "contain" && pictureRatio > 0
           ? ({ "--picture-height": `${100 / pictureRatio}cqw`, "--picture-width": `${100 * pictureRatio}dvh` } as CSSProperties)
           : miniStyle}
-        data-strong-pull={strongPull || undefined}
+        data-portrait-transition={portraitTransition || undefined}
         data-history-gesture-ignore={fullscreen ? '' : undefined}
         onClick={onSurfaceClick}
         onMouseMove={() => { if (Date.now() - lastTouchRef.current > 700) pokeUi(); }}
