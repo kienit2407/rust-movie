@@ -16,6 +16,7 @@ export interface LibrarySnapshot {
 export interface LibraryBackend {
   readFavorites(scope: Scope): Promise<LocalFavorite[]>;
   readHistory(scope: Scope): Promise<LocalWatchHistory[]>;
+  readProgress?(scope: string, slug: string): Promise<LocalWatchHistory | undefined>;
   toggleFavorite(scope: Scope, entry: LocalFavorite, adding: boolean): Promise<LocalFavorite[] | void>;
   removeFavorites(scope: Scope, slugs: string[]): Promise<LocalFavorite[] | void>;
   saveHistory(scope: Scope, entry: LocalWatchHistory): Promise<LocalWatchHistory[] | void>;
@@ -98,7 +99,10 @@ export function createLibraryStore(backend: LibraryBackend) {
     async getProgress(epoch: number, slug: string) {
       return enqueue(epoch, "watchHistory", async scope => {
         if (!await ensureReady(epoch, scope, "watchHistory")) return undefined;
-        return state.watchHistory.find(item => item.slug === slug);
+        const cached = state.watchHistory.find(item => item.slug === slug);
+        // The visible account history is capped at 100, so older films need one exact read.
+        if (!cached && scope !== null && state.watchHistory.length >= 100) return backend.readProgress?.(scope, slug);
+        return cached;
       });
     },
     toggleFavorite(epoch: number, entry: LocalFavorite) {

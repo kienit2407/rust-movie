@@ -108,6 +108,8 @@ export default function SettingsPage() {
     watchHistory,
     clearWatchHistory,
     libraryEpoch,
+    favoritesStatus,
+    watchHistoryStatus,
     clearSearchHistory,
     platform,
     showToast,
@@ -261,12 +263,12 @@ export default function SettingsPage() {
             <p className="mt-1 text-xs text-[var(--text-secondary)]">Mục trong memory cache</p>
           </div>
           <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
-            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favorites.length}</p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">Phim yêu thích</p>
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{favoritesStatus === 'ready' ? favorites.length : '—'}</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">{user ? 'Phim yêu thích (tài khoản)' : 'Phim yêu thích'}</p>
           </div>
           <div data-glass-tile className="rounded-xl border border-white/10 bg-[var(--bg-elevated)] p-4">
-            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{watchHistory.length}</p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">Lượt đã xem</p>
+            <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)]">{watchHistoryStatus === 'ready' ? watchHistory.length : '—'}</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">{user ? 'Lượt đã xem (tài khoản)' : 'Lượt đã xem'}</p>
           </div>
         </div>
 

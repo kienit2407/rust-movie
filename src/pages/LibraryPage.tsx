@@ -39,7 +39,7 @@ export default function LibraryPage() {
   const status = unknownSession ? 'error' : tab === 'favorites' ? favoritesStatus : watchHistoryStatus;
   const storageLabel = unknownSession ? 'Không xác định được phiên đăng nhập'
     : user ? storageError ? 'Không tải được dữ liệu tài khoản'
-      : accountReady ? 'Lưu trong tài khoản Google' : 'Đang tải dữ liệu tài khoản'
+      : accountReady ? 'Lưu trong tài khoản Rust Movie' : 'Đang tải dữ liệu tài khoản'
     : authLoading || favoritesStatus === 'loading' || watchHistoryStatus === 'loading' ? 'Đang tải thư viện'
     : storageError ? 'Không tải được thư viện cục bộ'
     : isTauriRuntime() ? 'Đã lưu cục bộ trong Rust SQLite' : 'Đã lưu cục bộ trên trình duyệt';
@@ -108,10 +108,7 @@ export default function LibraryPage() {
           onClick={() => setTab('favorites')}
           className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
-          {status === 'loading' && <CrabLoading label="Đang tải thư viện…" />}
-      {status === 'error' && <ErrorState message="Không tải được thư viện. Vui lòng thử lại."
-        onRetry={unknownSession ? () => window.location.reload() : refreshLibrary} />}
-      {status === 'ready' && tab === 'favorites' && (
+          {tab === 'favorites' && (
             <motion.span
               layoutId="library-tab-pill"
               className="absolute inset-0 rounded-full bg-white/15"
@@ -131,7 +128,7 @@ export default function LibraryPage() {
           onClick={() => setTab('history')}
           className="relative min-h-11 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition sm:px-5 sm:py-2 sm:text-sm"
         >
-          {status === 'ready' && tab === 'history' && (
+          {tab === 'history' && (
             <motion.span
               layoutId="library-tab-pill"
               className="absolute inset-0 rounded-full bg-white/15"

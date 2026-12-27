@@ -151,6 +151,18 @@ describe("account-scoped library", () => {
     expect(store.getSnapshot().watchHistory).toEqual([history("history-A")]);
   });
 
+  it("looks up older account progress beyond the visible 100 and never reads guest instead", async () => {
+    const { backend, store, histories, loaded } = setup();
+    histories.set("A", Array.from({ length: 100 }, (_, i) => history(`recent-${i}`)));
+    backend.readProgress = vi.fn(async () => history("old-cloud", 83));
+    store.activate("A"); await loaded();
+    const epoch = store.getSnapshot().epoch;
+    expect(await store.getProgress(epoch, "recent-0")).toEqual(history("recent-0"));
+    expect(backend.readProgress).not.toHaveBeenCalled();
+    expect(await store.getProgress(epoch, "old-cloud")).toEqual(history("old-cloud", 83));
+    expect(backend.readProgress).toHaveBeenCalledExactlyOnceWith("A", "old-cloud");
+  });
+
   it("clears only current account history, preserves later progress and guest/B stores", async () => {
     const { backend, store, histories, loaded } = setup();
     store.activate("A"); await loaded();

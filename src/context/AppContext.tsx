@@ -50,6 +50,7 @@ import {
   clearCloudWatchHistory,
   fetchCloudFavorites,
   fetchCloudWatchHistory,
+  fetchCloudWatchProgress,
   fetchProfile,
   getCurrentSession,
   onAuthStateChange,
@@ -193,6 +194,7 @@ export function AppProvider({ children }: AppProviderProps) {
   const [library] = useState(() => createLibraryStore({
     readFavorites: scope => scope === null ? listFavorites() : fetchCloudFavorites(scope),
     readHistory: scope => scope === null ? listWatchHistory(null) : fetchCloudWatchHistory(scope, 100),
+    readProgress: fetchCloudWatchProgress,
     toggleFavorite: (scope, entry, adding) => scope === null ? apiToggleFavorite(entry) : syncCloudFavorite(scope, entry, adding),
     removeFavorites: (scope, slugs) => scope === null ? apiRemoveFavorites(slugs) : removeCloudFavorites(scope, slugs),
     saveHistory: (scope, entry) => scope === null ? upsertWatchHistory(entry) : upsertCloudWatchHistory(scope, entry),

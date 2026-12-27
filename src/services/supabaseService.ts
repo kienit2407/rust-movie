@@ -370,6 +370,13 @@ export async function fetchCloudWatchHistory(
     .map(toLocalHistoryFromRow);
 }
 
+export async function fetchCloudWatchProgress(userId: string, slug: string): Promise<LocalWatchHistory | undefined> {
+  if (!supabase) throw new Error("Chưa cấu hình lưu trữ tài khoản.");
+  const { data, error } = await supabase.from("user_watch_history").select("*").eq("user_id", userId).eq("movie_slug", slug).maybeSingle();
+  if (error) throw error;
+  return data ? toLocalHistoryFromRow(data as RawHistoryRow) : undefined;
+}
+
 export async function upsertCloudWatchHistory(
   userId: string,
   entry: LocalWatchHistory,
