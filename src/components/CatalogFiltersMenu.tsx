@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FilterIcon, RotateCcw, X } from './Icon';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, FilterIcon, RotateCcw, X } from './Icon';
 import { Button } from './reui/watch-primitives';
 
 export interface CatalogFilter<K extends string> {
@@ -22,6 +22,8 @@ interface Props<K extends string> {
 export function CatalogFiltersMenu<K extends string>({ filters, onChange, onReset, hasFilters, className = '' }: Props<K>) {
   const [open, setOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<K | null>(null);
+  const [expanded, setExpanded] = useState<K[]>([]);
+  const sectionId = useId();
   const [mobile, setMobile] = useState(() => matchMedia('(width < 640px)').matches);
   const [position, setPosition] = useState({ left: 0, top: 0, maxHeight: 420 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -63,7 +65,10 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
 
   return <Dialog.Root open={open} modal={mobile} onOpenChange={(next) => {
     setOpen(next);
-    if (!next) setActiveFilter(null);
+    if (!next) {
+      setActiveFilter(null);
+      setExpanded([]);
+    }
   }}>
     <Dialog.Trigger asChild>
       <button ref={trigger} type="button" aria-label={count ? `Bộ lọc (${count} đang áp dụng)` : 'Bộ lọc'}
@@ -78,7 +83,7 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
       <Dialog.Content ref={content} data-catalog-filter-menu={mobile ? 'sheet' : 'popover'}
         style={mobile ? undefined : position}
         className={`fixed z-[101] flex flex-col overflow-hidden border border-white/15 bg-[var(--bg-elevated)] p-4 text-white shadow-2xl ${mobile
-          ? 'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]'
+          ? 'inset-x-0 bottom-0 h-[82dvh] max-h-[720px] rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]'
           : 'w-[min(420px,calc(100vw-16px))] rounded-2xl'}`}>
         {mobile && <div aria-hidden className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-white/25" />}
         <div className="flex shrink-0 items-center justify-between gap-2">
@@ -86,7 +91,35 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
           <Dialog.Close asChild><Button aria-label="Đóng bộ lọc" className="grid size-11 min-h-11 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"><X size={18} /></Button></Dialog.Close>
         </div>
         <Dialog.Description className="sr-only">Chọn bộ lọc để áp dụng ngay vào kết quả.</Dialog.Description>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
+        {mobile ? <div data-filter-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 -mx-1">
+          <div className="divide-y divide-white/10">
+            {filters.map((filter) => {
+              const isExpanded = expanded.includes(filter.key);
+              const selected = filter.options.find((option) => option.value === filter.value);
+              const id = `${sectionId}-${filter.key}`;
+              return <section key={filter.key}>
+                <button type="button" aria-label={filter.name} aria-expanded={isExpanded} aria-controls={id}
+                  onClick={() => setExpanded((current) => current.includes(filter.key) ? current.filter((key) => key !== filter.key) : [...current, filter.key])}
+                  className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white">{filter.name}</span>
+                    <span className={`block break-words text-xs ${active(filter) ? 'text-[var(--accent-bright)]' : 'text-white/60'}`}>{selected?.label ?? filter.name}</span>
+                  </span>
+                  <ChevronDown size={18} className={`shrink-0 text-white/65 transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} aria-hidden />
+                </button>
+                <div id={id} hidden={!isExpanded} role="group" aria-label={`Chọn ${filter.name.toLowerCase()}`}>
+                  {isExpanded && <div className="flex flex-wrap gap-2 pb-4 pt-1">
+                    {filter.options.map((option) => <Button key={option.value} type="button" aria-pressed={option.value === filter.value}
+                      onClick={() => onChange(filter.key, option.value)}
+                      className={`${chip} ${option.value === filter.value ? 'border-white bg-white text-black hover:bg-white/90' : 'border-white/12 text-white/80'}`}>
+                      <span className="truncate">{option.label}</span>
+                    </Button>)}
+                  </div>}
+                </div>
+              </section>;
+            })}
+          </div>
+        </div> : <div className="min-h-0 overflow-y-auto overscroll-contain">
           <div role="group" aria-label="Bộ lọc phim" className="mt-2 flex flex-wrap items-center gap-2">
             {filters.map((filter) => {
               const selected = filter.options.find((option) => option.value === filter.value);
@@ -107,8 +140,8 @@ export function CatalogFiltersMenu<K extends string>({ filters, onChange, onRese
               </Button>)}
             </div>
           </div>}
-        </div>
-        <footer className="mt-3 flex shrink-0 items-center justify-between gap-2">
+        </div>}
+        <footer className={`mt-3 flex shrink-0 ${mobile ? 'border-t border-white/10 pt-3' : ''} items-center justify-between gap-2`}>
           <Button type="button" disabled={!(hasFilters ?? count > 0)} className="min-h-11 gap-2 px-3 text-white/75" onClick={() => { onReset(); setActiveFilter(null); }}>
             <RotateCcw size={16} /> Đặt lại
           </Button>
