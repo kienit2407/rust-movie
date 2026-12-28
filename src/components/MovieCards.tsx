@@ -1,3 +1,4 @@
+import { getBrowseScroller } from "../utils/browseScroll";
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { MovieSummary, LocalWatchHistory } from '../types/movie';
@@ -42,7 +43,7 @@ export function HorizontalRail({
       event.preventDefault();
       const unit = deltaMode === 1 ? (parseFloat(getComputedStyle(page).lineHeight) || 16)
         : deltaMode === 2 ? page.clientHeight : 1;
-      page.scrollBy({ top: deltaY * unit, behavior: "instant" });
+      (getBrowseScroller() ?? page).scrollBy({ top: deltaY * unit, behavior: "instant" });
     };
     rail.addEventListener("wheel", forwardVertical, { passive: false });
     return () => rail.removeEventListener("wheel", forwardVertical);

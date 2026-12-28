@@ -29,3 +29,9 @@
 .mobile-bottom-nav__tab[data-active] svg { color: #ffae86; }
 .mobile-bottom-nav__pill { border: 1px solid #97654f; background: #413037; }
 .mobile-bottom-nav__tab:focus-visible { outline: 2px solid #ffae86; outline-offset: -2px; }
+
+/* When browsing with Safari's native document scroll, keep the dock closer to
+   the browser chrome without reducing its safe-area protection. */
+html[data-browse-document-scroll] .mobile-bottom-nav {
+  bottom: max(.375rem, env(safe-area-inset-bottom));
+}

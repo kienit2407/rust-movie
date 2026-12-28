@@ -1,3 +1,4 @@
+import { getBrowseScroller } from "../utils/browseScroll";
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Film, RotateCcw } from '../components/Icon';
@@ -77,7 +78,7 @@ function resolvePageTitle(
 }
 
 function scrollCanvasTop() {
-  document.getElementById('app-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+  getBrowseScroller()?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export default function ExplorePage() {

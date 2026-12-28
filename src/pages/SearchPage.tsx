@@ -1,3 +1,4 @@
+import { getBrowseScroller } from "../utils/browseScroll";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search, SearchX, X } from '../components/Icon';
@@ -113,7 +114,7 @@ export default function SearchPage() {
     const next = new URLSearchParams(searchParams);
     next.set('page', String(p));
     setSearchParams(next);
-    document.getElementById('app-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+    getBrowseScroller()?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const filters: {

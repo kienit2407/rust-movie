@@ -18,6 +18,34 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Only the mobile browse routes use Safari's native document scroll. */
+html[data-browse-document-scroll] {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+}
+html[data-browse-document-scroll] :is(body, #root) {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+html[data-browse-document-scroll] [data-app-shell] {
+  height: auto;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: clip;
+}
+html[data-browse-document-scroll] #app-scroll-container {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+html[data-browse-document-scroll] .page-mesh-light {
+  position: fixed;
+  overflow: clip;
+}
+
 /* Preserve the browser's native horizontal history navigation on the page.
    Only explicit horizontal controls and the native WebView fallback contain it. */
 html.mac-webview-history,

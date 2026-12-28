@@ -23,6 +23,7 @@ import { I18nProvider } from "./i18n";
 import { AppProvider, useApp } from "./context/AppContext";
 import { isTauriRuntime } from "./services/tauriApi";
 import { createHistoryGesture, ownsWheel } from "./utils/historyGesture";
+import { getBrowseScroller } from "./utils/browseScroll";
 
 import { AppHeader, MobileBottomNav } from "./components/DesktopChrome";
 import AppFooter from "./components/AppFooter";
@@ -215,9 +216,30 @@ function AppShell() {
 
   useWebAutoUpdate(location.pathname === "/" && !watchLocation && !authLoading && !authModalOpen && !commandPaletteOpen);
 
-  // Scroll the content pane to top on every route change.
+  // Mobile browsing uses the document so Safari can collapse its browser chrome.
+  // Keep the existing pane in Watch (including mini), rooms and native desktop.
+  const documentBrowseScroll = mobile && !isTauriRuntime() && !isWatchPage && !watchLocation &&
+    (location.pathname === "/" || location.pathname.startsWith("/kham-pha/") || location.pathname === "/tim-kiem");
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const wasDocumentScroll = html.hasAttribute("data-browse-document-scroll");
+    if (wasDocumentScroll === documentBrowseScroll) return;
+    const top = getBrowseScroller()?.scrollTop ?? 0;
+    html.toggleAttribute("data-browse-document-scroll", documentBrowseScroll);
+    getBrowseScroller()?.scrollTo({ top, behavior: "instant" });
+    setScrolled(top > 24);
+  }, [documentBrowseScroll]);
+  useEffect(() => () => document.documentElement.removeAttribute("data-browse-document-scroll"), []);
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
+    if (!documentBrowseScroll) return;
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [documentBrowseScroll]);
+
+  // Scroll the active content canvas to top on every route change.
+  useEffect(() => {
+    getBrowseScroller()?.scrollTo({ top: 0 });
     setScrolled(false);
   }, [background.pathname]);
 
@@ -301,7 +323,7 @@ function AppShell() {
   }, [isMacWebView, navigate, watchSlug, authModalOpen, commandPaletteOpen]);
 
   return (
-    <div data-mac-desktop={isMacWebView || undefined} data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
+    <div data-app-shell data-mac-desktop={isMacWebView || undefined} data-windows-desktop={windowsDesktop || undefined} data-page-mesh={theater ? undefined : ""}
       data-desktop-chrome-overlay={desktopChromeOverlay || undefined}
       data-watch-chrome-overlay={watchChromeOverlay || undefined}
       data-window-scrolled={scrolled || undefined}
@@ -323,7 +345,7 @@ function AppShell() {
         id="app-scroll-container" data-overlay-scroll
         inert={layeredWatch} data-watch-covered={layeredWatch || undefined}
         ref={scrollRef}
-        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 24)}
+        onScroll={(e) => { if (!documentBrowseScroll) setScrolled(e.currentTarget.scrollTop > 24); }}
         className={`min-h-0 flex-1 ${partyLobby ? "overflow-clip max-[900px]:overflow-y-auto max-[900px]:overflow-x-hidden" : "overflow-y-auto overflow-x-hidden"}`}
       >
         <AnimatePresence mode="wait">
