@@ -7,6 +7,8 @@ import { SUPPORTED_LOCALES, useI18n, type LocaleCode } from '../i18n';
 import { FEEDBACK_EMAIL, isTauriRuntime, openExternalUrl, openFeedbackGmail } from '../services/tauriApi';
 
 import { ChristmasLights } from './ChristmasAtmosphere';
+import { FestivalGarland } from './FestivalAtmosphere';
+import type { FestivalTheme } from '../utils/festivalTheme';
 
 const GITHUB_URL = 'https://github.com/kienit2407/rust-movie';
 declare const __RUST_MOVIE_BUILD__: { label: string } | null;
@@ -15,14 +17,15 @@ declare const __RUST_MOVIE_BUILD__: { label: string } | null;
  * Static cinematic footer at the end of the scroll content — no fixed bar,
  * no fixed overlays eating the viewing area.
  */
-export default function AppFooter({ christmas = false }: { christmas?: boolean }): JSX.Element {
+export default function AppFooter({ christmas = false, festival = "none" }: { christmas?: boolean; festival?: FestivalTheme }): JSX.Element {
   const { locale, setLocale, t } = useI18n();
   const { showToast } = useApp();
   const version = useAppVersion();
 
   return (
-    <footer className="relative isolate mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]" data-christmas-footer={christmas || undefined}>
+    <footer className="relative isolate mt-16 border-t border-white/[0.06] bg-[var(--bg-void)]" data-christmas-footer={christmas || undefined} data-festival-footer={festival === "new_year" || festival === "lunar_new_year" ? festival : undefined}>
       {christmas && <ChristmasLights placement="footer" />}
+      {(festival === "new_year" || festival === "lunar_new_year") && <FestivalGarland festival={festival} placement="footer" />}
       <div className="mx-auto flex max-w-[1680px] flex-col gap-4 px-5 pt-6 pb-20 sm:px-8 md:gap-5 md:py-10 lg:px-10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
           <div className="flex items-center gap-2.5">

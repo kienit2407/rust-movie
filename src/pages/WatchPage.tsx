@@ -1,6 +1,6 @@
 import { isVideoLetterbox } from "../utils/videoLetterbox";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { Link, useLocation, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { CaretDownIcon, CaretRightIcon, FlagIcon, HeartIcon, CaretLeftIcon, TicketIcon, Share2 as ShareIcon } from "../components/Icon";
 import { useApp } from "../context/AppContext";
@@ -56,7 +56,9 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   const [trailId, setTrailId] = useState<number>();
   const watchPageRef = useRef<HTMLDivElement>(null);
   const restoreDrawerFocus = useRef(false);
-  const pull = useRef<{ x: number; y: number; time: number; action: "expand" | "collapse" | "mini"; pointerId?: number } | null>(null);
+  const pull = useRef<{ x: number; y: number; time: number; action: "expand" | "collapse" | "mini"; pointerId?: number; miniClaimed?: boolean; miniBounds?: { from: DOMRect; to: DOMRect } } | null>(null);
+  const miniReturn = useRef<Animation[]>([]);
+  const miniSettle = useRef<Animation[]>([]);
   const [mobileView, setMobileView] = useState<MobilePlayerView>("inline");
   const [theaterRequested, setDesktopTheater] = useState(false);
   const [desktopViewport, setDesktopViewport] = useState(() => matchMedia("(min-width: 1024px) and (pointer: fine)").matches);
@@ -87,34 +89,136 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
     try { localStorage.setItem(VIDEO_AMBIENT_STORAGE, JSON.stringify(ambientSettings)); }
     catch { /* Ambient still works for the current page when storage is blocked. */ }
   }, [ambientSettings]);
+  const clearMiniMotion = useCallback(() => {
+    const page = watchPageRef.current;
+    for (const animation of [...miniReturn.current, ...miniSettle.current]) {
+      animation.onfinish = null;
+      animation.cancel();
+    }
+    miniReturn.current = [];
+    miniSettle.current = [];
+    for (const attribute of ["data-watch-dragging", "data-watch-preparing", "data-watch-returning", "data-watch-settling"]) page?.removeAttribute(attribute);
+  }, []);
+  useLayoutEffect(() => {
+    if (layered?.mini) clearMiniMotion();
+  }, [layered?.mini, clearMiniMotion]);
+  useEffect(() => clearMiniMotion, [clearMiniMotion]);
+  const previewMini = useCallback((x: number, y: number) => {
+    const start = pull.current;
+    const page = watchPageRef.current;
+    if (!page || start?.action !== "mini" || !start.miniBounds) return;
+    const dy = Math.max(0, y - start.y);
+    const dx = x - start.x;
+    if (!start.miniClaimed) {
+      if (dy < 3 || dy < Math.abs(dx)) return;
+      start.miniClaimed = true;
+      page.style.setProperty("--watch-drag-origin", "top left");
+      page.setAttribute("data-watch-dragging", "");
+    }
+    const { from, to } = start.miniBounds;
+    const progress = Math.min(1, Math.max(0, dy - 3) / Math.max(160, to.y - from.y - 3));
+    const scale = 1 + (to.width / from.width - 1) * progress;
+    page.style.setProperty("--watch-drag-transform", `translate(${(to.x - from.x) * progress}px, ${(to.y - from.y) * progress}px) scale(${scale})`);
+    page.style.setProperty("--watch-drag-opacity", String(1 - progress));
+  }, []);
+  const returnMiniPreview = useCallback(() => {
+    const page = watchPageRef.current;
+    if (page?.hasAttribute("data-watch-settling")) return;
+    page?.removeAttribute("data-watch-preparing");
+    if (!page?.hasAttribute("data-watch-dragging")) return;
+    const player = page.querySelector<HTMLElement>("[data-layer-player]");
+    const body = page.querySelector<HTMLElement>("[data-watch-scroll-body]");
+    const transform = page.style.getPropertyValue("--watch-drag-transform");
+    const origin = page.style.getPropertyValue("--watch-drag-origin");
+    const opacity = Number(page.style.getPropertyValue("--watch-drag-opacity"));
+    page.removeAttribute("data-watch-dragging");
+    if (!player || !body || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    page.setAttribute("data-watch-returning", "");
+    const options = { duration: 220, easing: "cubic-bezier(.2,.75,.25,1)" };
+    const motion = player.animate([{ transform, transformOrigin: origin }, { transform: "none", transformOrigin: origin }], options);
+    miniReturn.current = [motion, body.animate([{ opacity }, { opacity: 1 }], options)];
+    motion.onfinish = () => { page.removeAttribute("data-watch-returning"); miniReturn.current = []; };
+  }, []);
+  const settleMiniPreview = (bounds: { from: DOMRect; to: DOMRect }, minimize: () => void) => {
+    const page = watchPageRef.current;
+    const player = page?.querySelector<HTMLElement>("[data-layer-player]");
+    const body = page?.querySelector<HTMLElement>("[data-watch-scroll-body]");
+    if (!page || !player || !body || typeof player.animate !== "function") {
+      clearMiniMotion();
+      minimize();
+      return;
+    }
+    const { from, to } = bounds;
+    const dragging = page.hasAttribute("data-watch-dragging");
+    const transform = dragging ? page.style.getPropertyValue("--watch-drag-transform") : "none";
+    const opacity = dragging ? Number(page.style.getPropertyValue("--watch-drag-opacity")) : 1;
+    const scale = Math.min(to.width / from.width, to.height / from.height);
+    const target = `translate(${to.x + (to.width - from.width * scale) / 2 - from.x}px, ${to.y + (to.height - from.height * scale) / 2 - from.y}px) scale(${scale})`;
+    const options = { duration: 300, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" } as const;
+    page.setAttribute("data-watch-settling", "");
+    // Move first, then navigate. Keep the final frame until the mini layout commits.
+    const motion = player.animate([{ transform, transformOrigin: "top left" }, { transform: target, transformOrigin: "top left" }], options);
+    const content = getComputedStyle(body).display === "contents"
+      ? [...Array.from(body.children), ...page.querySelectorAll("[data-watch-header]")] : [body];
+    miniSettle.current = [motion, ...content.map(element => element.animate([{ opacity }, { opacity: 0 }], options))];
+    motion.onfinish = () => { if (page.isConnected && page.hasAttribute("data-watch-settling")) minimize(); };
+  };
+  const minimizeFromControl = () => {
+    if (!layered || layered.mini || watchPageRef.current?.hasAttribute("data-watch-settling")) return;
+    if (layered.touch) setMiniDock(null);
+    if (!layered.touch && !document.fullscreenElement && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const page = watchPageRef.current;
+      const from = page?.querySelector("[data-layer-player]")?.getBoundingClientRect();
+      const to = page?.querySelector(".player-mini-dock-probe")?.getBoundingClientRect();
+      if (from?.width && from.height && to?.width && to.height) {
+        clearMiniMotion();
+        setMiniDock(null);
+        settleMiniPreview({ from, to }, layered.minimize);
+        return;
+      }
+    }
+    layered.minimize();
+  };
   const beginPull = (target: HTMLElement, x: number, y: number, pointerId?: number) => {
-    if (!layered?.touch || layered.mini || mobileView === "landscape") return false;
+    if (!layered?.touch || layered.mini || mobileView === "landscape" || watchPageRef.current?.hasAttribute("data-watch-settling")) return false;
     if (target.closest('button, a, input, [role="slider"], .player-slider, [data-player-settings], .film-discussion-sheet')) return false;
     const collapse = mobileView === "portrait";
     if (collapse) {
       const video = target.closest("[data-theater]")?.querySelector("video") ?? null;
       if (!(isVideoLetterbox(video, y) ?? Boolean(target.closest("[data-portrait-letterbox]")))) return false;
-    } else if ((target.closest("[data-watch-layer]")?.scrollTop ?? 0) > 1) return false;
+    } else if ((target.closest("[data-watch-scroll-body]")?.scrollTop ?? 0) > 1) return false;
     const action = collapse ? "collapse" : target.closest("[data-gesture-surface]") ? "mini" : "expand";
+    clearMiniMotion();
+    const page = watchPageRef.current;
     pull.current = { x, y, time: performance.now(), action, pointerId };
+    if (action === "mini" && page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const from = page.querySelector("[data-layer-player]")?.getBoundingClientRect();
+      const to = page.querySelector(".player-mini-dock-probe")?.getBoundingClientRect();
+      if (from?.width && from.height && to?.width && to.height) {
+        pull.current.miniBounds = { from, to };
+        page.setAttribute("data-watch-preparing", "");
+      }
+    }
     return true;
   };
   const endPull = (clientX: number, clientY: number) => {
     const start = pull.current;
     pull.current = null;
-    if (!start || !layered || mobileView !== (start.action === "collapse" ? "portrait" : "inline")) return;
+    if (!start || !layered || mobileView !== (start.action === "collapse" ? "portrait" : "inline")) { returnMiniPreview(); return; }
     const dy = clientY - start.y;
     const travel = start.action === "collapse" ? Math.abs(dy) : dy;
-    if (travel < 55 || Math.abs(clientX - start.x) > travel * .58) return;
+    if (travel < 55 || (!start.miniClaimed && Math.abs(clientX - start.x) > travel * .58)) { returnMiniPreview(); return; }
     if (start.action === "collapse") {
       setPortraitTransition(!matchMedia("(prefers-reduced-motion: reduce)").matches);
       setMobileView("inline");
-      watchPageRef.current?.closest("[data-watch-layer]")?.scrollTo({ top: 0 });
+      watchPageRef.current?.querySelector("[data-watch-scroll-body]")?.scrollTo({ top: 0 });
       return true;
     }
     if (start.action === "mini") {
       setPortraitTransition(false);
-      layered.minimize();
+      setMiniDock(null);
+      if (start.miniClaimed && start.miniBounds && !matchMedia("(prefers-reduced-motion: reduce)").matches) settleMiniPreview(start.miniBounds, layered.minimize);
+      else { clearMiniMotion(); layered.minimize(); }
       return true;
     }
     setPortraitTransition(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -131,11 +235,13 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       if (!start || !touch) return;
       const delta = touch.clientY - start.y;
       const dy = start.action === "collapse" ? Math.abs(delta) : delta;
-      if (dy > 8 && dy > Math.abs(touch.clientX - start.x) && event.cancelable) event.preventDefault();
+      const dragging = page?.hasAttribute("data-watch-dragging");
+      if ((dragging || (dy > 8 && dy > Math.abs(touch.clientX - start.x))) && event.cancelable) event.preventDefault();
+      if (start.action === "mini" && start.pointerId == null) previewMini(touch.clientX, touch.clientY);
     };
     page?.addEventListener("touchmove", keepPullGesture, { passive: false });
     return () => page?.removeEventListener("touchmove", keepPullGesture);
-  }, [mobileView, layered?.touch]);
+  }, [mobileView, layered?.touch, previewMini]);
 
   const { isFavorite, toggleFavorite, readWatchProgress, libraryEpoch, authLoading, saveWatchProgress, settings, updateSettings, showToast } =
     useApp();
@@ -473,7 +579,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
   );
 
   return (
-    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={desktopTheater || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
+    <div className="watch-page watch-film-theme min-h-screen" data-film-theme="" data-native-watch={desktopNative || undefined} data-desktop-theater={desktopTheater || undefined} data-watch-fixed={(layered?.touch && currentEp != null) || undefined} data-watch-portrait={(layered?.touch && !layered.mini && mobileView === "portrait") || undefined} ref={watchPageRef}
       onTransitionEnd={(event) => {
         if (event.propertyName === "height" && (event.target as HTMLElement).hasAttribute("data-mobile-player")) {
           setPortraitTransition(false);
@@ -482,29 +588,34 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         const grip = target.closest<HTMLElement>("[data-watch-header], [data-portrait-letterbox]");
-        if (event.isPrimary && (grip || event.pointerType === "mouse" || mobileView === "portrait") &&
+        const surface = target.closest<HTMLElement>("[data-gesture-surface]");
+        if (event.isPrimary && (grip || surface || event.pointerType === "mouse" || mobileView === "portrait") &&
           beginPull(target, event.clientX, event.clientY, event.pointerId)) {
-          (grip ?? event.currentTarget).setPointerCapture(event.pointerId);
+          (grip ?? surface ?? event.currentTarget).setPointerCapture(event.pointerId);
         }
+      }}
+      onPointerMoveCapture={(event) => {
+        if (pull.current?.pointerId === event.pointerId) previewMini(event.clientX, event.clientY);
       }}
       onPointerUpCapture={(event) => {
         if (pull.current?.pointerId === event.pointerId && endPull(event.clientX, event.clientY)) event.preventDefault();
       }}
       onPointerCancelCapture={(event) => {
-        if (pull.current?.pointerId === event.pointerId) pull.current = null;
+        if (pull.current?.pointerId === event.pointerId) { pull.current = null; returnMiniPreview(); }
       }}
       onTouchStartCapture={(event: TouchEvent<HTMLDivElement>) => {
-        if (event.touches.length !== 1) { pull.current = null; return; }
+        if (event.touches.length !== 1) { pull.current = null; returnMiniPreview(); return; }
         if (pull.current?.pointerId != null) return;
         const { clientX, clientY } = event.touches[0];
         beginPull(event.target as HTMLElement, clientX, clientY);
       }}
       onTouchEndCapture={(event: TouchEvent<HTMLDivElement>) => {
-        if (pull.current?.pointerId != null) return;
+        if (!pull.current || pull.current.pointerId != null) return;
         const touch = event.changedTouches[0];
         if (touch && endPull(touch.clientX, touch.clientY)) event.preventDefault();
       }}
-      onTouchCancelCapture={() => { if (pull.current?.pointerId == null) pull.current = null; }}>
+      onTouchCancelCapture={() => { if (pull.current && pull.current.pointerId == null) { pull.current = null; returnMiniPreview(); } }}>
+      {layered && <div className="player-mini-dock-probe" aria-hidden="true" />}
       {prompt && <Dialog.Root open onOpenChange={(open) => {
         if (!open) navigate(`/phim/${encodeURIComponent(slug)}`, { replace: true });
       }}>
@@ -544,9 +655,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
           </span>}
         </header>}
         {/* The sidebar may be much taller; its height belongs below the film info, not inside that row. */}
-        <div className="watch-film-layout grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_calc(20rem+10px)] lg:grid-rows-[max-content_minmax(0,1fr)] lg:items-start xl:grid-cols-[minmax(0,1fr)_calc(22rem+10px)]">
-          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <div className="watch-film-video overflow-hidden rounded-[10px] bg-black">
+        <div className="watch-film-layout grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_calc(20rem+10px)] lg:grid-rows-[max-content_max-content_minmax(0,1fr)] lg:items-start xl:grid-cols-[minmax(0,1fr)_calc(22rem+10px)]">
+          <div className="watch-film-video min-w-0 overflow-hidden rounded-[10px] bg-black lg:col-start-1 lg:row-start-1">
               {prompt ? <div aria-hidden className="aspect-video bg-black" /> : currentEp ? (
                 <VideoPlayer
                   key={`${slug}-${serverIdx}-${playerMountEpoch}`}
@@ -557,7 +667,7 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                   episodeLabel={currentEpLabel}
                   initialPositionMs={resumeMs}
                   hasNextEpisode={nextEpisodeIndex >= 0}
-                  watchLayer={layered ? { ...layered, dock: miniDock, setDock: setMiniDock } : undefined}
+                  watchLayer={layered ? { ...layered, minimize: minimizeFromControl, dock: miniDock, setDock: setMiniDock } : undefined}
                   mobileView={mobileView}
                   onMobileView={(view) => { setPortraitTransition(false); setMobileView(view); }}
                   portraitTransition={portraitTransition}
@@ -583,8 +693,9 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
               ) : (
                 <div className="grid aspect-video place-items-center px-4 text-center text-sm text-white/75">Nguồn phát này chưa có tập.</div>
               )}
-            </div>
-            <section data-motion-group="panel" className="watch-film-meta mobile-page-gutter sm:px-4 pb-4 pt-4 lg:px-0" aria-label="Thông tin đang xem">
+          </div>
+          <div data-watch-scroll-body className="watch-film-scroll-body" inert={mini || undefined}>
+            <section data-motion-group="panel" className="watch-film-meta min-w-0 mobile-page-gutter sm:px-4 pb-4 pt-4 lg:col-start-1 lg:row-start-2 lg:px-0" aria-label="Thông tin đang xem">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                 {currentEpLabel && <Badge variant="info" data-film-badge="episode">{currentEpLabel}</Badge>}
                 {movie.year != null && <span>{movie.year}</span>}
@@ -613,9 +724,8 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
                 </Button>
               </div>
             </section>
-          </div>
-          {(showEpisodeControls || showSource || (!desktopTheater && recommendations.length > 0)) && <aside className="watch-film-sidebar min-w-0 mobile-page-gutter sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:px-0" aria-label="Nguồn phát và danh sách tập">
-            {(showEpisodeControls || showSource) && <div data-motion-item className="watch-episode-panel">
+          {(showEpisodeControls || showSource || (!desktopTheater && recommendations.length > 0)) && <aside className="watch-film-sidebar min-w-0 mobile-page-gutter sm:px-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:px-0" aria-label="Nguồn phát và danh sách tập">
+            {(showEpisodeControls || showSource) && <div data-motion-item className={layered?.touch && !showEpisodeControls ? "watch-source-only" : "watch-episode-panel"}>
               {showEpisodeControls && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 className="text-base font-semibold">Danh sách tập</h2>
                 {(!layered?.touch || !currentEp) && <Button role="switch" aria-checked={settings.autoNextEpisode} className="watch-auto-switch"
@@ -646,11 +756,12 @@ export default function WatchPage({ layered }: { layered?: WatchLayer }) {
             {!desktopTheater && !layered?.touch && recommendationsSection}
           </aside>}
 
-          <div className={`watch-film-comments min-w-0 mobile-page-gutter pt-3 sm:px-4 lg:col-start-1 lg:row-start-2 lg:px-0 lg:pt-0 ${layered?.touch && mobileView === "inline" ? "pb-2" : "pb-16"}`}>
-            <CommentsSection movieSlug={movie.slug} watchMobile={Boolean(layered?.touch && !layered.mini && mobileView === "inline")} />
+          <div className={`watch-film-comments min-w-0 mobile-page-gutter pt-3 sm:px-4 lg:col-start-1 lg:row-start-3 lg:px-0 lg:pt-0 ${layered?.touch && mobileView === "inline" ? "pb-2" : "pb-16"}`}>
+            <CommentsSection movieSlug={movie.slug} watchMobile={Boolean(layered?.touch && mobileView === "inline")} watchInactive={Boolean(mini)} />
           </div>
           {layered?.touch && recommendationsSection && <div className="mobile-page-gutter pb-16 sm:px-4">{recommendationsSection}</div>}
           {desktopTheater && recommendationsSection && <div className="watch-theater-recommendations mobile-page-gutter sm:px-4 lg:px-0">{recommendationsSection}</div>}
+          </div>
         </div>
         </div> : (
           <div className="watch-film-loading grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">

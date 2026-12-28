@@ -5,6 +5,8 @@ import { useI18n } from "../i18n";
 import { getLatestMovies, getMoviesByFilter } from "../services/tauriApi";
 import type { MovieListResponse, MovieSummary } from "../types/movie";
 import { HeroSpotlight } from "../components/HeroSpotlight";
+import { TetHomecoming } from "../components/FestivalAtmosphere";
+import type { FestivalTheme } from "../utils/festivalTheme";
 import { CommunityBoard } from "../components/CommunityBoard";
 import {
   HorizontalRail,
@@ -69,7 +71,7 @@ function dedupeRail(items: MovieSummary[]): MovieSummary[] {
   return out;
 }
 
-export default function HomePage() {
+export default function HomePage({ festival = "none" }: { festival?: FestivalTheme }) {
   const { watchHistory, removeWatchHistory } = useApp();
   const { t } = useI18n();
 
@@ -120,6 +122,7 @@ export default function HomePage() {
   return (
     <div className="pb-16">
       <HeroSpotlight movies={top10} loading={loading("latest")} />
+      {festival === "lunar_new_year" && <TetHomecoming />}
 
       <div className="relative z-10 mx-auto max-w-[1680px] space-y-10 mobile-page-gutter sm:space-y-12 sm:px-6 lg:px-10">
         {/* 3D Pop-Out Character Category Row */}

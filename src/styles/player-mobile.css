@@ -33,12 +33,18 @@
   padding: 0 max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
   border-radius: 18px 18px 0 0;
   color: #f5f5f7;
-  background: rgb(25 25 30 / .82);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
-  backdrop-filter: blur(20px) saturate(120%);
+  /* Avoid re-sampling a playing video and background during the slide. */
+  background: #19191e;
   box-shadow: 0 -12px 48px rgb(0 0 0 / .34);
-  animation: player-sheet-in 190ms ease-out both;
+  will-change: transform;
 }
+.player-settings-sheet[data-state="open"] { animation: player-sheet-in 300ms cubic-bezier(.2,.75,.25,1) both; }
+.player-settings-sheet[data-state="closed"] {
+  pointer-events: none;
+  animation: player-sheet-out 230ms cubic-bezier(.55,0,.85,.4) both;
+}
+.player-settings-shade[data-state="open"] { animation: player-sheet-shade-in 300ms ease both; }
+.player-settings-shade[data-state="closed"] { animation: player-sheet-shade-out 230ms ease both; }
 .player-settings-heading {
   position: relative;
   display: flex;
@@ -61,6 +67,9 @@
 }
 .player-settings-options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-block: .25rem; }
 @keyframes player-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes player-sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes player-sheet-shade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes player-sheet-shade-out { from { opacity: 1; } to { opacity: 0; } }
 
 @media (max-width: 639px), (pointer: coarse) {
   .player-hud-transport { grid-template-columns: repeat(3, 50px); gap: 4px; }
@@ -107,7 +116,7 @@
   .player-hud-bottom .player-slider[data-timeline] .player-slider__thumb { width: 10px; height: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .player-settings-sheet { animation: none; }
+  :is(.player-settings-sheet, .player-settings-shade)[data-state] { animation: none; }
   .player-edge-progress { transition: none; }
 }
 
@@ -129,25 +138,103 @@
 }
 /* Expanded Motion content sets its own inline visibility. In mini mode only
    the player subtree may paint or receive focus, even during a disclosure animation. */
-[data-watch-layer="mini"] :where(:not([data-player-mode="mini"], [data-player-mode="mini"] *)) {
+[data-watch-layer="mini"]:not([data-watch-morph="shrink"]) :where(:not([data-player-mode="mini"], [data-player-mode="mini"] *)),
+[data-watch-layer="mini"][data-watch-morph="shrink"] :where(:not([data-player-mode="mini"], [data-player-mode="mini"] *, [data-watch-scroll-body], [data-watch-scroll-body] *)) {
   visibility: hidden !important;
 }
 
 [data-watch-covered] :where(*, *::before, *::after) { animation-play-state: paused !important; }
 [data-watch-layer] .watch-page { min-height: 100dvh; }
 
-[data-layer-player][data-player-mode="mini"] {
-  visibility: visible;
-  pointer-events: auto;
+.watch-film-scroll-body { display: contents; }
+
+/* The mobile player stays mounted above its independently scrolling content. */
+[data-watch-layer] .watch-page[data-watch-fixed] {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+[data-watch-fixed] :is(.watch-film-content, .watch-film-enter, .watch-film-layout) { height: 100%; }
+[data-watch-fixed] .watch-film-layout {
+  display: flex;
+  flex-direction: column;
+}
+[data-watch-fixed] .watch-film-video { flex: none; position: relative; z-index: 2; }
+[data-watch-fixed] .watch-film-scroll-body {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+/* Keep the list in the same place while the player becomes fixed. */
+[data-watch-fixed] .watch-film-video:has(> [data-player-mode="mini"]) { aspect-ratio: 16 / 9; }
+[data-watch-layer="mini"][data-watch-morph="shrink"] [data-watch-scroll-body] {
+  visibility: visible !important;
+  pointer-events: none;
+  background: var(--bg-base);
+}
+[data-watch-preparing] [data-layer-player] { will-change: transform; }
+[data-watch-preparing] [data-watch-scroll-body] { will-change: opacity; }
+[data-watch-dragging] [data-layer-player] {
+  transform: var(--watch-drag-transform);
+  transform-origin: var(--watch-drag-origin);
+  will-change: transform;
+}
+[data-watch-dragging] [data-watch-scroll-body] {
+  opacity: var(--watch-drag-opacity);
+  will-change: opacity;
+}
+[data-watch-layer="full"]:has(.watch-page[data-watch-settling]) { background: transparent; }
+.watch-page[data-watch-settling] { background: transparent; pointer-events: none; }
+.watch-page[data-watch-settling]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: #0a0a0c;
+  animation: watch-settle-fade 300ms cubic-bezier(.2,.75,.25,1) both;
+}
+.watch-page[data-watch-settling] > :is(.film-ambient, .video-ambient) {
+  animation: watch-settle-fade 300ms cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes watch-settle-fade { from { opacity: 1; } to { opacity: 0; } }
+[data-watch-morph] [data-layer-player] { will-change: transform; }
+:is([data-watch-morph], [data-watch-settling]) .watch-film-video {
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+/* The wrapper only reserves layout space; the video's own backdrop travels with it. */
+:is([data-watch-dragging], [data-watch-settling], [data-watch-returning], [data-watch-morph]) .watch-film-video {
+  background: transparent;
+}
+[data-watch-morph] [data-watch-scroll-body] { will-change: opacity; }
+[data-watch-morph] .player-mini-controls { opacity: 0; }
+/* The mini-player morph carries the film, never the full-size control UI. */
+:is([data-watch-dragging], [data-watch-settling], [data-watch-returning], [data-watch-morph])
+  [data-layer-player] :is([data-player-hud], [data-player-mobile-progress], .player-edge-progress, [data-player-osd], [data-next-banner], .player-mobile-autoplay-toast),
+[data-layer-player][data-player-mode="mini"] :is([data-player-hud], [data-player-mobile-progress], .player-edge-progress, [data-player-osd], [data-next-banner], .player-mobile-autoplay-toast) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+
+
+:is([data-layer-player][data-player-mode="mini"], .player-mini-dock-probe) {
   position: fixed;
-  z-index: 1;
   --mini-width: min(48vw, 240px);
   --mini-edge: 10px;
   inset: auto max(var(--mini-edge), env(safe-area-inset-right)) calc(70px + env(safe-area-inset-bottom)) auto;
   width: var(--mini-width);
+}
+.player-mini-dock-probe { aspect-ratio: 16 / 9; visibility: hidden; pointer-events: none; }
+[data-layer-player][data-player-mode="mini"] {
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1;
   border-radius: 10px;
   box-shadow: 0 4px 24px rgb(0 0 0 / .58);
-  animation: rustmovie-mini-in 360ms cubic-bezier(.2, .9, .28, 1.17) both;
 }
 .player-mini-controls { position: absolute; z-index: 15; inset: 0; }
 .player-mini-controls button {
@@ -260,16 +347,12 @@
     max-height: 80%;
   }
 }
-@keyframes rustmovie-mini-in {
-  from { opacity: .55; transform: translateY(-17dvh) scale(1.22); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-layer-player]:is([data-player-mode="mini"], [data-player-mode="portrait"], [data-player-mode="landscape"]:not(:fullscreen)) { animation: none; }
 }
 
 @media (min-width: 900px) and (pointer: fine) {
-  [data-layer-player][data-player-mode="mini"] {
+  :is([data-layer-player][data-player-mode="mini"], .player-mini-dock-probe) {
     --mini-width: min(30vw, 320px);
     --mini-edge: 10px;
     bottom: 22px;
@@ -315,7 +398,7 @@
   visibility: hidden;
 }
 [data-volume-control] .watch-control[aria-label]::after { inset-inline: 0 auto; }
-[data-theater-toggle][data-control-tooltip]::after { content: attr(data-control-tooltip) / ""; }
+[data-theater-toggle][data-control-tooltip]::after, [data-player-control-cluster] [data-control-tooltip]::after { content: attr(data-control-tooltip) / ""; }
 :is([data-player-control-cluster] .watch-control, [data-volume-control] .watch-control, [data-theater-toggle])[aria-label]:focus-visible::after {
   opacity: 1;
   visibility: visible;

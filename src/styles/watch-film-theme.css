@@ -22,7 +22,7 @@
   [data-desktop-theater] :is(.watch-film-sidebar, .watch-theater-recommendations) { max-width: 55rem; }
   [data-desktop-theater] .watch-film-sidebar { margin-block-end: 16px; }
   [data-desktop-theater] .watch-film-comments { padding-bottom: 8px; }
-  [data-desktop-theater] .watch-film-video > .aspect-video:not(.fixed):not(:fullscreen) {
+  [data-desktop-theater] .watch-film-video > .aspect-video:not(.fixed):not(:fullscreen):not([data-player-mode="mini"]) {
     aspect-ratio: auto;
     height: var(--desktop-stage-height);
   }
@@ -110,9 +110,10 @@
   color: var(--watch-film-accent);
 }
 .watch-film-theme .watch-episode-panel {
-  border-color: color-mix(in srgb, var(--watch-film-rim) 38%, #252529);
-  background: #17171b;
-  background: color-mix(in srgb, var(--watch-film-accent) 6%, rgb(17 17 21 / .87));
+  border: 0;
+  box-shadow: none;
+  background: rgb(17 17 21 / .60);
+  background: color-mix(in srgb, var(--watch-film-accent) 5%, rgb(17 17 21 / .60));
 }
 .watch-film-theme .watch-film-meta [data-film-badge="episode"] {
   border-radius: 999px;

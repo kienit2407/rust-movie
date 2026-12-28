@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import "../styles/player-slider.css";
 
 export type BufferedSpan = readonly [startPercent: number, endPercent: number];
@@ -44,6 +45,8 @@ export function PlayerSlider({
   disabled, className = "", onKeyDown, onInteraction, seekFeedback,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const feedbackRef = useRef<HTMLSpanElement>(null);
   const activePointer = useRef<number | null>(null);
   const relativeDrag = useRef<{ ratio: number; value: number; started: number; moved: boolean } | null>(null);
   const [seekPulse, setSeekPulse] = useState(0);
@@ -53,6 +56,34 @@ export function PlayerSlider({
   const shown = drag ?? value;
   const visibleFeedback = timeline && drag === null ? seekFeedback : undefined;
   const feedbackActive = Boolean(visibleFeedback);
+  const feedbackRatio = percent(shown) / 100;
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    const badge = feedbackRef.current;
+    if (!feedbackActive || !rail || !badge) return;
+    const update = () => {
+      const rect = rail.getBoundingClientRect();
+      const style = getComputedStyle(rail);
+      const x = rect.left + rect.width * feedbackRatio;
+      const margin = badge.offsetWidth * .67 + 3;
+      badge.style.setProperty("--player-slider-accent", style.getPropertyValue("--player-slider-accent"));
+      badge.style.setProperty("--watch-film-ink", style.getPropertyValue("--watch-film-ink"));
+      badge.style.left = `${Math.max(margin, Math.min(window.innerWidth - margin, x))}px`;
+      badge.style.top = `${rect.top + rect.height / 2}px`;
+      badge.toggleAttribute("data-positioned", rect.width > 0 && rect.bottom >= 0 && rect.top <= window.innerHeight);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [feedbackActive, feedbackRatio, visibleFeedback?.id]);
+
   const wasFeedback = useRef(false);
   useEffect(() => {
     if (wasFeedback.current && !feedbackActive) setSeekPulse((pulse) => pulse + 1);
@@ -138,7 +169,7 @@ export function PlayerSlider({
         }}
         onPointerCancel={(event) => { if (activePointer.current === event.pointerId) cancel(); }}
         onLostPointerCapture={(event) => { if (activePointer.current === event.pointerId) cancel(); }}>
-      <div className="player-slider__rail" data-seek-track={timeline ? "" : undefined} aria-hidden="true">
+      <div ref={railRef} className="player-slider__rail" data-seek-track={timeline ? "" : undefined} aria-hidden="true">
         <span className="player-slider__paint">
           {buffered?.map(([start, end], index) => <span key={index} className="player-slider__buffer"
             style={{ left: `${start}%`, width: `${end - start}%` }} />)}
@@ -147,11 +178,17 @@ export function PlayerSlider({
           )}
           <span className="player-slider__fill" data-film-progress={timeline ? "" : undefined} style={{ width: `${percent(shown)}%` }} />
         </span>
-        <span key={visibleFeedback ? `seek-${visibleFeedback.id}` : `thumb-${seekPulse}`} className="player-slider__thumb"
-          data-seek-pulse={timeline && (seekPulse > 0 || feedbackActive) ? "" : undefined}
-          data-crab-thumb={timeline && !visibleFeedback || undefined} data-seek-feedback={feedbackActive || undefined}
-          style={{ left: `${percent(shown)}%` }}>{visibleFeedback ? <span className="player-seek-feedback-text">{visibleFeedback.text}</span> : timeline && <SeekCrab />}</span>
+        {!visibleFeedback && <span key={`thumb-${seekPulse}`} className="player-slider__thumb"
+          data-seek-pulse={timeline && seekPulse > 0 ? "" : undefined}
+          data-crab-thumb={timeline || undefined}
+          style={{ left: `${percent(shown)}%` }}>{timeline && <SeekCrab />}</span>}
       </div>
+      {visibleFeedback && createPortal(
+        <span key={visibleFeedback.id} ref={feedbackRef} className="player-seek-feedback-badge" data-seek-feedback="true" aria-hidden="true">
+          <span className="player-seek-feedback-text">{visibleFeedback.text}</span>
+        </span>,
+        document.fullscreenElement ?? document.body,
+      )}
       {peek !== null && timeline && <div className="player-slider__peek" style={{ left: `clamp(1.8rem, ${percent(peek)}%, calc(100% - 1.8rem))` }} aria-hidden="true">
         {format(peek)}
       </div>}

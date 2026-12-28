@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.23]
+
+- Mobile: cố định player phía trên, cho danh sách và bình luận bên dưới cuộn riêng; thu và mở mini player mượt theo cử chỉ kéo, không nháy bộ điều khiển.
+- PC: bổ sung chuyển động mini player qua nút điều khiển và phím I; phản hồi tua hiển thị đúng lớp bên trên video, không bị cắt ở sát mép.
+- Tinh gọn thẻ nguồn phát, bình luận, danh sách tập và bảng cài đặt mobile.
+- Bổ sung theme Tết Dương lịch và Tết Nguyên đán Đinh Mùi 2027 với hiệu ứng trang trí nhẹ; giữ nguyên Giáng sinh và bật/tắt qua một lựa chọn cấu hình.
+
 ## [1.0.22]
 
 - Chuẩn hóa tiến độ xem thành số mili-giây nguyên khi lưu cho cả khách và tài khoản, khắc phục lỗi lưu số thập phân trong lúc phát. Thời điểm video đang phát không bị thay đổi.

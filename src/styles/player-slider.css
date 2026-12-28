@@ -100,18 +100,28 @@
 }
 @keyframes player-crab-claw { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
 
-/* Desktop short-step seek feedback takes the place of the crab on the rail. */
+/* Desktop seek feedback follows the rail center in a layer outside the clipped video. */
 @media (pointer: fine) {
   .player-slider[data-timeline] .player-slider__rail,
   .player-slider[data-timeline] .player-slider__paint { border-radius: 3px; }
-  .player-slider[data-timeline] .player-slider__rail .player-slider__thumb[data-seek-feedback="true"] {
-    display: grid; place-items: center; width: auto; min-width: 42px; height: 25px;
+  .player-seek-feedback-badge {
+    position: fixed; z-index: 63; pointer-events: none; visibility: hidden;
+    display: grid; place-items: center; min-width: 42px; height: 25px;
+    transform: translate(-50%, -50%);
     padding: 0 8px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .22);
-    color: var(--watch-film-ink, #161619); background: var(--player-slider-accent);
+    color: var(--watch-film-ink, #161619); background: var(--player-slider-accent, #ff946d);
     box-shadow: 0 2px 8px rgb(0 0 0 / .35);
+  }
+  .player-seek-feedback-badge[data-positioned] { visibility: visible; }
+  body:has([data-watch-dragging], [data-watch-settling], [data-watch-returning], [data-watch-morph], [data-player-mode="mini"]) .player-seek-feedback-badge {
+    visibility: hidden !important;
   }
   .player-seek-feedback-text {
     white-space: nowrap; font-size: 11px; font-weight: 750; line-height: 1;
     font-variant-numeric: tabular-nums;
   }
+}
+
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .player-seek-feedback-badge { animation: player-seek-bounce 360ms cubic-bezier(.24,.75,.3,1) both; }
 }

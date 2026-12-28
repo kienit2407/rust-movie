@@ -34,7 +34,8 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastContainer } from "./components/StateViews";
 import { BuildVersionNotice } from "./components/BuildVersionNotice";
 import { ChristmasAtmosphere, ChristmasLights } from "./components/ChristmasAtmosphere";
-import { useChristmasTheme } from "./hooks/useChristmasTheme";
+import { useFestivalTheme } from "./hooks/useFestivalTheme";
+import { FestivalAtmosphere, FestivalGarland } from "./components/FestivalAtmosphere";
 import { useWebAutoUpdate } from "./hooks/useWebAutoUpdate";
 import { useDesktopUpdate } from "./hooks/useDesktopUpdate";
 import { DesktopUpdateHeaderAction, DesktopUpdateNotice } from "./components/DesktopUpdateNotice";
@@ -94,15 +95,20 @@ function AppShell() {
     (platform.os === "unknown" && /^Mac/i.test(navigator.platform)));
   const scrollRef = useRef<HTMLElement | null>(null);
   const watchScrollRef = useRef<HTMLElement | null>(null);
+  const pendingWatchMorph = useRef<{ direction: "shrink" | "grow"; bounds: DOMRect; opacity: number } | null>(null);
+  const activeWatchMorph = useRef<{ stop: () => void } | null>(null);
   const historyGestureRef = useRef<ReturnType<typeof createHistoryGesture> | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const christmas = useChristmasTheme();
+  const festival = useFestivalTheme();
+  const christmas = festival === "christmas";
   const desktopUpdate = useDesktopUpdate();
   useEffect(() => {
     const page = document.documentElement;
     page.toggleAttribute("data-christmas-theme", christmas);
-    return () => page.removeAttribute("data-christmas-theme");
-  }, [christmas]);
+    if (festival !== "none") page.dataset.festivalTheme = festival;
+    else page.removeAttribute("data-festival-theme");
+    return () => { page.removeAttribute("data-christmas-theme"); page.removeAttribute("data-festival-theme"); };
+  }, [christmas, festival]);
   // Immersive theater mode: the main navbar steps aside on the watch page.
   const isWatchPage = location.pathname.startsWith("/xem-phim");
   const watchSlug = useMatch("/xem-phim/:slug")?.params.slug;
@@ -125,6 +131,53 @@ function AppShell() {
   const background = layeredWatch ? lastBackground.current?.location ?? ROOT_LOCATION : location;
   const watchLocation = layeredWatch ? location : isWatchPage ? null : miniLocation;
   const mini = Boolean(watchLocation && !layeredWatch);
+  // Capture the live player before navigation; animate the same mounted video
+  // from that rectangle to its new dock or inline position after the commit.
+  const prepareWatchMorph = (direction: "shrink" | "grow") => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.fullscreenElement) return;
+    const layer = watchScrollRef.current;
+    if (direction === "shrink" && layer?.querySelector("[data-watch-settling]")) return;
+    const player = layer?.querySelector<HTMLElement>("[data-layer-player]");
+    const body = layer?.querySelector<HTMLElement>("[data-watch-scroll-body]");
+    if (!player || !body || typeof player.animate !== "function") return;
+    const bounds = player.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    pendingWatchMorph.current = { direction, bounds,
+      opacity: activeWatchMorph.current || layer?.querySelector("[data-watch-dragging]") ? Number(getComputedStyle(body).opacity) : direction === "shrink" ? 1 : 0 };
+  };
+  useLayoutEffect(() => {
+    const pending = pendingWatchMorph.current;
+    if (!pending || (pending.direction === "shrink") !== mini) return;
+    pendingWatchMorph.current = null;
+    activeWatchMorph.current?.stop();
+    const layer = watchScrollRef.current;
+    const player = layer?.querySelector<HTMLElement>("[data-layer-player]");
+    const body = layer?.querySelector<HTMLElement>("[data-watch-scroll-body]");
+    layer?.querySelector("[data-watch-dragging]")?.removeAttribute("data-watch-dragging");
+    if (!layer || !player || !body) return;
+    const { bounds, direction, opacity } = pending;
+    layer.dataset.watchMorph = direction;
+    const next = player.getBoundingClientRect();
+    if (!next.width || !next.height) { layer.removeAttribute("data-watch-morph"); return; }
+    const options = { duration: 380, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" } as const;
+    const scale = Math.min(bounds.width / next.width, bounds.height / next.height);
+    const videoMotion = player.animate([
+      { transformOrigin: "top left", transform: `translate(${bounds.x + (bounds.width - next.width * scale) / 2 - next.x}px, ${bounds.y + (bounds.height - next.height * scale) / 2 - next.y}px) scale(${scale})` },
+      { transformOrigin: "top left", transform: "none" },
+    ], options);
+    const content = mobile ? [body] : [...Array.from(body.children), ...layer.querySelectorAll("[data-watch-header]")];
+    const contentMotion = content.map(element => element.animate([{ opacity }, { opacity: mini ? 0 : 1 }], options));
+    const stop = () => {
+      videoMotion.onfinish = null;
+      layer.removeAttribute("data-watch-morph");
+      videoMotion.cancel();
+      contentMotion.forEach(animation => animation.cancel());
+      if (activeWatchMorph.current?.stop === stop) activeWatchMorph.current = null;
+    };
+    activeWatchMorph.current = { stop };
+    videoMotion.onfinish = stop;
+    return stop;
+  }, [mini, mobile, watchLocation?.pathname]);
   const partyLobby = /^\/xem-chung\/?$/.test(background.pathname);
   const partyRoute = /^\/xem-chung(?:\/|$)/.test(background.pathname);
   const theater = (isWatchPage && !layeredWatch) || (partyRoute && !partyLobby);
@@ -137,6 +190,7 @@ function AppShell() {
     setMiniLocation((current) => current ? { ...current, search } : current);
   }, []);
   const minimizeWatch = () => {
+    prepareWatchMorph("shrink");
     setMiniLocation(location);
     const prior = lastBackground.current;
     const index = window.history.state?.idx;
@@ -283,7 +337,7 @@ function AppShell() {
           >
             <ErrorBoundary region="routes">
               <Suspense fallback={routeFallback}><WatchLayerCovered.Provider value={layeredWatch}><Routes location={background}>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<HomePage festival={festival} />} />
                 <Route path="/kham-pha/:filterType/:slug" element={<ExplorePage />} />
                 <Route path="/tim-kiem" element={<SearchPage />} />
                 <Route path="/phim/:slug" element={<MovieDetailPage />} />
@@ -301,7 +355,7 @@ function AppShell() {
           </motion.div>
         </AnimatePresence>
         {!partyLobby && !background.pathname.startsWith("/xem-chung/") && <div className="pb-24 md:pb-0">
-          <AppFooter christmas={christmas} />
+          <AppFooter christmas={christmas} festival={festival} />
         </div>}
       </main>
       {!layeredWatch && <OverlayScrollbar scrollRef={scrollRef} />}
@@ -313,7 +367,7 @@ function AppShell() {
               mini,
               touch: mobile,
               minimize: minimizeWatch,
-              restore: () => navigate(watchLocation, { state: watchLocation.state }),
+              restore: () => { prepareWatchMorph("grow"); navigate(watchLocation, { state: watchLocation.state }); },
               close: () => setMiniLocation(null),
               updateMiniSearch,
             }} />} />
@@ -325,6 +379,10 @@ function AppShell() {
       {christmas && <>
         <ChristmasAtmosphere theater={theater} />
         {location.pathname === "/" && <ChristmasLights placement="header" />}
+      </>}
+      {(festival === "new_year" || festival === "lunar_new_year") && <>
+        <FestivalAtmosphere festival={festival} theater={theater} />
+        {location.pathname === "/" && <FestivalGarland festival={festival} placement="header" />}
       </>}
       {!theater && <div className="contents" inert={layeredWatch}><MobileBottomNav /></div>}
       <CommandPalette />

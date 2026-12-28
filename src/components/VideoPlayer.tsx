@@ -91,13 +91,14 @@ const SLEEP_OPTIONS = [
   { value: 60, label: "60 phút" },
 ] as const;
 
-const shortcutsFor = (seekSeconds: number): { keys: string; desc: string }[] => [
+const shortcutsFor = (seekSeconds: number, miniAvailable: boolean): { keys: string; desc: string }[] => [
   { keys: "Space / K", desc: "Phát / Tạm dừng" },
   { keys: "Giữ Space", desc: "Tua nhanh 2x" },
   { keys: "← → / J L", desc: `Tua ±${seekSeconds} giây` },
   { keys: "↑ ↓", desc: "Âm lượng" },
   { keys: "M", desc: "Tắt / Bật tiếng" },
   { keys: "F", desc: "Toàn màn hình" },
+  ...(miniAvailable ? [{ keys: "I", desc: "Thu / Mở mini-player" }] : []),
   { keys: "T", desc: "Tắt đèn (Lights Off)" },
   { keys: "N", desc: "Tập tiếp theo" },
   { keys: "0–9", desc: "Nhảy tới 0–90%" },
@@ -140,7 +141,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     episodeNames, currentEpisodeIdx, onSelectEpisode,
     serverNames, currentServerIdx, onSelectServer, sourcePosterUrl,
   } = props;
-  const { settings, updateSettings } = useApp();
+  const { settings, updateSettings, authModalOpen, commandPaletteOpen } = useApp();
   const miniPlayer = Boolean(watchLayer?.mini);
   const mobileHud = Boolean(watchLayer?.touch);
   const mobileExpanded = mobileView !== "inline" && !miniPlayer;
@@ -1023,7 +1024,6 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   const closePlayerSettings = useCallback(() => {
     setSettingsOpen(false);
-    setSettingsPanel("main");
     wrapRef.current?.querySelector<HTMLButtonElement>('[aria-label="Cài đặt"]')?.focus({ preventScroll: true });
   }, []);
 
@@ -1038,6 +1038,18 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       const el = e.target as HTMLElement | null;
       const k = e.key.toLowerCase();
       if (k === "escape") { if (settingsOpen) closePlayerSettings(); if (epDrawerOpen) closeEpisodeDrawer(); setShowKeys(false); return; }
+      if (k === "i" && watchLayer && !mobileHud) {
+        if (e.defaultPrevented || e.repeat || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey ||
+          (el instanceof HTMLElement && el.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) ||
+          authModalOpen || commandPaletteOpen || settingsOpen || epDrawerOpen || showKeys ||
+          document.querySelector('dialog[open], [role="dialog"]:not([hidden])') ||
+          wrapRef.current?.closest("[data-watch-settling], [data-watch-morph]")) return;
+        e.preventDefault();
+        if (watchLayer.mini) watchLayer.restore();
+        else if (fullscreen) void toggleFullscreen().then(watchLayer.minimize);
+        else watchLayer.minimize();
+        return;
+      }
       if (el?.closest("input, textarea, select, button, a, [contenteditable=true]") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (k === " ") {
         e.preventDefault();
@@ -1083,7 +1095,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [togglePlay, seekBy, seekClean, cleanTimeline, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer, mobileHud, pokeUi]);
+  }, [togglePlay, seekBy, seekClean, cleanTimeline, seekSeconds, changeVolume, toggleMute, toggleFullscreen, hasNextEpisode, onNextEpisode, startHold, endHold, showOsd, settingsOpen, closePlayerSettings, epDrawerOpen, closeEpisodeDrawer, mobileHud, pokeUi, watchLayer, fullscreen, authModalOpen, commandPaletteOpen, showKeys]);
 
   const applyLevel = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
@@ -1161,7 +1173,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     swipeRef.current = { x, y, half, active: false, moved: false, letterbox,
       startLevel: half === "left" ? brightness : video?.muted ? 0 : video?.volume ?? 1 };
     if (!letterbox) startHold();
-    pokeUi();
+    // A touch can become a mini-player drag; reveal the HUD only for a tap.
+    if (!watchLayer?.touch || mobileView !== "inline") pokeUi();
   };
 
   const onSurfaceTouchMove = (e: React.TouchEvent) => {
@@ -1173,13 +1186,14 @@ export default function VideoPlayer(props: VideoPlayerProps) {
     if (!gesture.moved && Math.hypot(dx, dy) >= 10) {
       gesture.moved = true;
       gesture.active = Math.abs(dy) > Math.abs(dx);
+      if (gesture.active && dy < 0 && watchLayer?.touch && mobileView === "inline") pokeUi();
       endHold();
       if (tapTimer.current) window.clearTimeout(tapTimer.current);
       tapTimer.current = null;
       lastTapRef.current = 0;
       if (swipeHudTimer.current) window.clearTimeout(swipeHudTimer.current);
     }
-    if (!gesture.active || gesture.letterbox) return;
+    if (!gesture.active || gesture.letterbox || e.currentTarget.closest("[data-watch-dragging]")) return;
     if (dy > 0 && watchLayer?.touch && mobileView === "inline" &&
       (e.currentTarget.closest("[data-watch-layer]")?.scrollTop ?? 0) <= 1) return;
     const delta = -dy / Math.max(120, e.currentTarget.clientHeight * 0.72);
@@ -1216,7 +1230,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
   const onSurfaceTouchEnd = (e: React.TouchEvent) => {
     lastTouchRef.current = Date.now();
-    if (clearTouch()) return;
+    if (clearTouch() || e.currentTarget.closest("[data-watch-returning], [data-watch-settling]")) return;
     const wrap = wrapRef.current;
     if (!wrap) return;
     const now = Date.now();
@@ -1236,7 +1250,8 @@ export default function VideoPlayer(props: VideoPlayerProps) {
       if (tapTimer.current) window.clearTimeout(tapTimer.current);
       tapTimer.current = window.setTimeout(() => {
         tapTimer.current = null;
-        setUiVisible(!playing || touchWasHiddenRef.current);
+        if (!playing || touchWasHiddenRef.current) pokeUi();
+        else setUiVisible(false);
       }, DOUBLE_TAP_MS);
     }
   };
@@ -1298,7 +1313,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   </>;
   const sleepLabel = sleep.kind === "episode" ? "Hết tập này" : sleep.kind === "minutes"
     ? `${sleep.minutes} phút` : "Tắt";
-  const playbackSettings = settingsOpen ? (<>
+  const playbackSettings = settingsOpen || compactHud ? (<>
     {settingsPanel === "main" && <>
       {ambient && settingsRow("ambient", ambient.settings.enabled ? "Bật" : "Tắt")}
       <button type="button" role="switch" aria-label="Bỏ qua quảng cáo video" aria-checked={skipAds}
@@ -1426,7 +1441,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
   const muteButton = <Button size="icon" data-ctrl onClick={toggleMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} className="watch-control">{muted || volume === 0 ? <VolumeX /> : <Volume2 />}</Button>;
   const settingsButton = <Button size="icon" data-ctrl data-player-settings-trigger onClick={() => { setSettingsPanel("main"); setSettingsOpen((v) => !v); setEpDrawerOpen(false); pokeUi(); }} aria-label="Cài đặt" aria-expanded={settingsOpen} aria-haspopup={compactHud ? "dialog" : undefined}
     className="watch-control"><Gear /></Button>;
-  const miniButton = watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" className="watch-control"
+  const miniButton = watchLayer && <Button size="icon" data-ctrl aria-label="Thu nhỏ thành mini player" aria-keyshortcuts={!mobileHud ? "I" : undefined} data-control-tooltip={!mobileHud ? "Thu nhỏ thành mini-player (I)" : undefined} className="watch-control"
     onClick={() => { void changeMobileView("inline"); watchLayer.minimize(); }}><MiniPlayerIcon /></Button>;
   const rotateButton = <Button size="icon" data-ctrl aria-label={mobileView === "landscape" ? "Thoát toàn màn hình" : "Toàn màn hình"}
     className="watch-control" onClick={() => void changeMobileView(mobileView === "landscape" ? "inline" : "landscape")}>
@@ -1543,7 +1558,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
 
         {miniPlayer && watchLayer && (
           <div data-ctrl className="player-mini-controls">
-            <button type="button" aria-label="Mở lại trình xem phim" className="player-mini-open"
+            <button type="button" aria-label="Mở lại trình xem phim" aria-keyshortcuts={!mobileHud ? "I" : undefined} className="player-mini-open"
               onPointerDown={startMiniDrag} onPointerMove={moveMini}
               onPointerUp={(event) => endMiniDrag(event)} onPointerCancel={(event) => endMiniDrag(event, true)}
               onLostPointerCapture={(event) => endMiniDrag(event, true)}
@@ -1702,7 +1717,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
         {/* Main HUD */}
         <AnimatePresence>
           {uiVisible && !miniPlayer && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
+            <motion.div data-player-hud initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between">
               {mobileHud ? (
                 <div className="player-mobile-top" data-player-mobile-tools>
                   {returnToDetails}
@@ -1862,7 +1877,7 @@ export default function VideoPlayer(props: VideoPlayerProps) {
                 <span className="text-xs font-semibold text-white">Phím tắt</span>
                 <Button type="button" onClick={() => setShowKeys(false)} aria-label="Đóng" className="text-white/60 hover:text-white"><X size={14} /></Button>
               </div>
-              {shortcutsFor(seekSeconds).map((s) => (
+              {shortcutsFor(seekSeconds, Boolean(watchLayer && !mobileHud)).map((s) => (
                 <div key={s.keys} className="flex items-center justify-between py-0.5 text-[11px]">
                   <kbd className="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[#e85d3a]">{s.keys}</kbd>
                   <span className="text-white/60">{s.desc}</span>

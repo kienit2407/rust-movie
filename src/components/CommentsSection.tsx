@@ -250,7 +250,7 @@ function CommentEntry({ comment, missing = false, own, savingLike, react, reply,
   </article>;
 }
 
-function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; watchMobile?: boolean }) {
+function MovieThreads({ movieSlug, watchMobile = false, watchInactive = false }: { movieSlug: string; watchMobile?: boolean; watchInactive?: boolean }) {
   const { user, profile, setAuthModalOpen, showToast } = useApp();
   const { t } = useI18n();
   const [roots, setRoots] = useState<CommentPage>();
@@ -296,10 +296,10 @@ function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; w
     requestAnimationFrame(() => previewRef.current?.focus({ preventScroll: true }));
   };
   useEffect(() => {
-    if (!watchMobile) { setSheetOpen(false); restoreScroll.current = null; }
-  }, [watchMobile]);
+    if (!watchMobile || watchInactive) { setSheetOpen(false); restoreScroll.current = null; }
+  }, [watchMobile, watchInactive]);
   useLayoutEffect(() => {
-    if (!watchMobile || !sheetOpen || !portalTarget) return;
+    if (!watchMobile || watchInactive || !sheetOpen || !portalTarget) return;
     const player = portalTarget.querySelector<HTMLElement>(".watch-film-video");
     if (!player) return;
     const measure = () => {
@@ -328,7 +328,7 @@ function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; w
       window.visualViewport?.removeEventListener("resize", measure);
       window.visualViewport?.removeEventListener("scroll", measure);
     };
-  }, [watchMobile, sheetOpen, portalTarget]);
+  }, [watchMobile, watchInactive, sheetOpen, portalTarget]);
   const name = profile?.displayName || user?.displayName || "Bạn";
   const avatar = profile?.avatarUrl || user?.avatarUrl;
 
@@ -556,7 +556,7 @@ function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; w
     </button>
     {portalTarget && createPortal(
       <section id={`${rootId}-sheet`} role="dialog" aria-modal="false" aria-labelledby={rootId}
-        className="film-discussion film-discussion-sheet" hidden={!sheetOpen}
+        className="film-discussion film-discussion-sheet" hidden={!sheetOpen || watchInactive}
         style={{ "--discussion-sheet-top": `${sheetBounds.top}px`, "--discussion-sheet-height": `${sheetBounds.height}px`, "--thread-accent": sheetAccent || undefined } as CSSProperties}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) { event.preventDefault(); closeSheet(); }
@@ -568,7 +568,7 @@ function MovieThreads({ movieSlug, watchMobile = false }: { movieSlug: string; w
   </section>;
 }
 
-export default function CommentsSection({ movieSlug, watchMobile }: { movieSlug: string; watchMobile?: boolean }) {
+export default function CommentsSection({ movieSlug, watchMobile, watchInactive }: { movieSlug: string; watchMobile?: boolean; watchInactive?: boolean }) {
   const { user } = useApp();
-  return <MovieThreads key={`${movieSlug}:${user?.id ?? ""}`} movieSlug={movieSlug} watchMobile={watchMobile} />;
+  return <MovieThreads key={`${movieSlug}:${user?.id ?? ""}`} movieSlug={movieSlug} watchMobile={watchMobile} watchInactive={watchInactive} />;
 }

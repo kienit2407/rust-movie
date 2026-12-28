@@ -12,8 +12,8 @@
 
 .watch-film-theme .watch-episode-panel {
   background: #1c1b20;
-  border-color: color-mix(in srgb, var(--watch-film-rim, #d5c6bf) 29%, #343033);
-  box-shadow: inset 0 1px rgb(255 245 238 / .08);
+  border: 0;
+  box-shadow: none;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

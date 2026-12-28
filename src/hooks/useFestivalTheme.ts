@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../services/supabaseService";
+import { previewFestivalTheme, resolveFestivalTheme, type FestivalTheme } from "../utils/festivalTheme";
 
 const pollIntervalMs = 60_000;
 const minRefreshGapMs = 45_000;
-const localPreview = import.meta.env.VITE_RUSTMOVIE_LOCAL_PREVIEW === "1"
-  && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
-  && new URLSearchParams(window.location.search).get("previewChristmas") === "1";
+const localPreview = previewFestivalTheme(window.location.search,
+  import.meta.env.VITE_RUSTMOVIE_LOCAL_PREVIEW === "1"
+  && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
 
-export function useChristmasTheme() {
-  const [enabled, setEnabled] = useState(localPreview);
+export function useFestivalTheme() {
+  const [theme, setTheme] = useState<FestivalTheme>(localPreview ?? "none");
 
   useEffect(() => {
-    if (!supabase || localPreview) return;
+    if (!supabase || localPreview !== null) return;
     const client = supabase;
     let request: AbortController | undefined;
     let checkedAt = 0;
@@ -25,13 +26,20 @@ export function useChristmasTheme() {
       try {
         const { data, error } = await client
           .from("rustmovie_site_flags")
-          .select("enabled")
-          .eq("key", "christmas_theme")
-          .abortSignal(current.signal)
-          .maybeSingle();
-        if (request === current) setEnabled(!error && data?.enabled === true);
+          .select("key,enabled,value")
+          .in("key", ["festival_theme", "christmas_theme"])
+          .abortSignal(current.signal);
+        if (request !== current) return;
+        if (error && ["42703", "PGRST204"].includes(error.code)) {
+          // Deploying the UI before the additive migration is safe.
+          const legacy = await client.from("rustmovie_site_flags")
+            .select("enabled").eq("key", "christmas_theme").abortSignal(current.signal).maybeSingle();
+          if (request === current) setTheme(!legacy.error && legacy.data?.enabled === true ? "christmas" : "none");
+        } else {
+          setTheme(error ? "none" : resolveFestivalTheme(data ?? []));
+        }
       } catch {
-        if (request === current) setEnabled(false);
+        if (request === current) setTheme("none");
       } finally {
         window.clearTimeout(timeout);
         if (request === current) request = undefined;
@@ -51,5 +59,5 @@ export function useChristmasTheme() {
     };
   }, []);
 
-  return enabled;
+  return theme;
 }
