@@ -1227,7 +1227,7 @@
               <span class="tour-num">04</span>
               <div>
                 <h3>Trải nghiệm di động trên trình duyệt</h3>
-                <p>Kéo từ đầu trang xem để mở rộng video theo chiều dọc. Vuốt dải đen để thu lại. Bấm toàn màn hình để dùng chế độ gốc của trình duyệt; xoay điện thoại nếu cần. Bộ lọc mobile mở từ dưới với từng nhóm giãn và thu mượt.</p>
+                <p>Video cố định phía trên, danh sách tập và bình luận cuộn riêng bên dưới. Kéo video xuống để thu mượt về góc phải dưới. Bấm toàn màn hình để dùng chế độ gốc của trình duyệt; xoay điện thoại nếu cần. Bộ lọc mobile mở từ dưới với từng nhóm giãn và thu mượt.</p>
               </div>
             </button>
 
@@ -1242,9 +1242,9 @@
 
           <div class="tour-viewer" aria-live="polite">
             <img class="tour-slide active" src="./screenshots/home.webp" alt="Trang chủ Rust Movie trên máy tính" />
-            <img class="tour-slide" src="./screenshots/watch.webp" alt="Trình phát HLS Rust Movie" loading="lazy" />
+            <img class="tour-slide" src="./screenshots/watch.webp" alt="Trình phát Rust Movie với video minh họa" loading="lazy" />
             <img class="tour-slide" src="./screenshots/detail.webp" alt="Trang chi tiết phim Rust Movie" loading="lazy" />
-            <img class="tour-slide contain-mobile" src="./screenshots/mobile.webp" alt="Giao diện di động Rust Movie" loading="lazy" />
+            <img class="tour-slide contain-mobile" src="./screenshots/mobile-player.webp" alt="Trình phát cố định trên giao diện di động Rust Movie" loading="lazy" />
             <img class="tour-slide" src="./screenshots/watch-comments.webp" alt="Bình luận bên dưới trình xem phim, ảnh GIF nhỏ và nút Thích đang bật" loading="lazy" />
             <span class="tour-caption" id="tourCaption">Trang chủ máy tính (1440 x 900)</span>
           </div>
@@ -1278,7 +1278,7 @@
         <div class="section-head rise">
           <div class="eyebrow">// TRÌNH PHÁT TRÊN WEB</div>
           <h2 id="player-title" class="section-title">Thu nhỏ phim, vẫn xem tiếp.</h2>
-          <p class="section-desc">Mini player giữ phim chạy ngay trong trang web khi bạn chuyển sang mục khác. Kéo khung sang trái hoặc phải rồi chạm để trở lại trình phát lớn. Tính năng này chỉ có trên web máy tính và điện thoại, không mở cửa sổ PiP riêng. <a href="#ambient">Xem Ambient và menu phát</a>.</p>
+          <p class="section-desc">Trên điện thoại, kéo video xuống: khung phim thu nhỏ theo ngón tay về góc phải dưới, nội dung phía dưới mờ dần. Chạm mini player để mở lớn trở lại. Trên web máy tính, bấm icon mini player hoặc phím <strong>I</strong> để thu hoặc mở mượt. Phim tiếp tục phát trong cùng tab, không mở cửa sổ PiP riêng. <a href="#ambient">Xem Ambient và menu phát</a>.</p>
         </div>
         <div class="spec-grid rise" style="margin-bottom: 36px;">
           <figure class="party-preview ambient-phone">
@@ -1286,14 +1286,18 @@
             <figcaption>Icon lớn, thanh nút gọn và cách slider rõ ràng.</figcaption>
           </figure>
           <figure class="party-preview ambient-phone">
-            <img src="./screenshots/mobile-episodes.webp" width="390" height="844" alt="Danh sách tập mở rộng trên di động, đang chọn tập 81" loading="lazy" />
-            <figcaption>Danh sách tập có thể mở hoặc thu gọn.</figcaption>
+            <img src="./screenshots/mobile-episodes.webp" width="390" height="844" alt="Danh sách tập cuộn riêng dưới video cố định trên điện thoại" loading="lazy" />
+            <figcaption>Video đứng yên, danh sách tập và bình luận cuộn riêng.</figcaption>
           </figure>
           <figure class="party-preview ambient-phone">
-            <img src="./screenshots/mobile-mini-player.webp" width="390" height="844" alt="Mini player trên Trang chủ với danh sách tập được ẩn hoàn toàn" loading="lazy" />
-            <figcaption>Mini player: chỉ còn khung phim, không che nội dung bởi danh sách tập.</figcaption>
+            <img src="./screenshots/mobile-mini-player.webp" width="390" height="844" alt="Mini player thu về góc phải dưới trên Trang chủ" loading="lazy" />
+            <figcaption>Mini player: phim tiếp tục phát, chạm để mở lại.</figcaption>
           </figure>
         </div>
+        <figure class="party-preview rise" style="margin-bottom: 36px;">
+          <img src="./screenshots/desktop-mini-player.webp" width="1440" height="900" alt="Mini player ở góc phải dưới trên web máy tính" loading="lazy" />
+          <figcaption>Web máy tính: nhấn I hoặc icon mini player để thu và mở lại.</figcaption>
+        </figure>
         <div class="section-head rise">
           <div class="eyebrow">// PHIM LẺ VÀ NGUỒN PHÁT</div>
           <h3 class="section-title">Chọn phiên bản, xem ngay.</h3>
@@ -1342,10 +1346,31 @@
             <figcaption>Ambient: có công tắc, ba thanh chỉnh và nút Đặt lại.</figcaption>
           </figure>
           <figure class="party-preview ambient-phone">
-            <img src="./screenshots/player-ambient-mobile.webp" width="390" height="844" alt="Bảng chỉnh Ambient dạng kính mờ trượt lên trên điện thoại" loading="lazy" />
-            <figcaption>Điện thoại: bảng cài đặt mở từ dưới, nền kính mờ.</figcaption>
+            <img src="./screenshots/player-ambient-mobile.webp" width="390" height="844" alt="Bảng chỉnh Ambient trượt mượt từ dưới trên điện thoại" loading="lazy" />
+            <figcaption>Điện thoại: bảng cài đặt trượt lên và xuống mượt.</figcaption>
           </figure>
         </div>
+      </div>
+    </section>
+
+    <section id="le-hoi" class="section" aria-labelledby="festival-title">
+      <div class="container">
+        <div class="section-head rise">
+          <div class="eyebrow">// KHÔNG KHÍ LỄ HỘI</div>
+          <h2 id="festival-title" class="section-title">Đón năm mới cùng Rust Movie.</h2>
+          <p class="section-desc">Giao diện đổi theo mùa lễ hội do quản trị viên lựa chọn: Giáng sinh, Tết Dương lịch, Tết Nguyên đán hoặc giao diện thường. Các hiệu ứng hỗ trợ tùy chọn giảm chuyển động của thiết bị.</p>
+        </div>
+        <div class="party-feature rise">
+          <figure class="party-preview">
+            <img src="./screenshots/festival-new-year.webp" width="1440" height="900" alt="Giao diện Tết Dương lịch 2027 với pháo hoa, vụn pháo và đồng hồ đếm ngược" loading="lazy" />
+            <figcaption>Tết Dương lịch: pháo hoa, vụn pháo rơi và đếm ngược tự ẩn khi bước sang năm mới tại Việt Nam.</figcaption>
+          </figure>
+          <figure class="party-preview">
+            <img src="./screenshots/festival-lunar-new-year.webp" width="1440" height="900" alt="Giao diện Tết Đinh Mùi với mai đào, lồng đèn và linh vật dê" loading="lazy" />
+            <figcaption>Tết Nguyên đán: mai đào, lồng đèn, câu đối đung đưa, linh vật năm Đinh Mùi và lời nhắn về nhà ăn Tết.</figcaption>
+          </figure>
+        </div>
+        <p class="section-desc">Ảnh minh họa chụp từ bản xem thử giao diện lễ hội với danh mục phim mẫu.</p>
       </div>
     </section>
 
@@ -1747,7 +1772,7 @@
         'Trang chủ máy tính (1440 x 900)',
         'Phòng chiếu với video mẫu và thẻ nguồn phát',
         'Trang chi tiết phim và bình luận phân nhánh',
-        'Giao diện di động trên trình duyệt (390 x 844)',
+        'Trình phát điện thoại trên trình duyệt (390 x 844)',
         'Bình luận gọn và phản hồi Thích tức thì',
       ];
       const tourItems = document.querySelectorAll('.tour-item');

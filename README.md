@@ -15,15 +15,15 @@
 
 ## Screenshots
 
-Desktop and mobile web screenshots. The player uses a sample clip, and comments use demo data. See the [changelog](CHANGELOG.md) for what changed.
+Desktop and mobile web screenshots. The player uses sample footage, some catalog entries are illustrative, and comments use demo data. See the [changelog](CHANGELOG.md) for what changed.
 
 | Desktop Home | Top 10 & Discovery |
 | --- | --- |
 | ![Full-width Home with glass navigation and color-tinted category cards](docs/screenshots/home.webp) | ![Ranked Top 10 posters and discovery rows](docs/screenshots/discovery.webp) |
 
-| Movie Detail | Theater Player | Mobile Home |
+| Movie Detail | Desktop Player | Mobile Home |
 | --- | --- | --- |
-| ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Theater player with episode jump, Watch Together, and Share](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
+| ![Movie detail and poster-backed playback sources](docs/screenshots/detail.webp) | ![Desktop player with episode jump, Watch Together, and Share](docs/screenshots/watch.webp) | <img src="docs/screenshots/mobile.webp" width="190" alt="Mobile Home with floating bottom navigation" /> |
 
 | Feature film: direct language editions |
 | --- |
@@ -41,13 +41,19 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 | --- |
 | ![At 1440×500, the complete 16:9 player, controls, and one-line movie title remain visible; the episode list stays alongside](docs/screenshots/desktop-short.webp) |
 
-| Desktop: compact settings | Desktop: Ambient controls | Mobile: blurred settings sheet |
+| Desktop: compact settings | Desktop: Ambient controls | Mobile: animated settings sheet |
 | --- | --- | --- |
-| ![Playback settings menu with a distinct icon for each option](docs/screenshots/player-settings.webp) | ![Ambient glow and its controls on desktop](docs/screenshots/player-ambient.webp) | <img src="docs/screenshots/player-ambient-mobile.webp" width="190" alt="Ambient controls in the blurred mobile settings sheet" /> |
+| ![Playback settings menu with a distinct icon for each option](docs/screenshots/player-settings.webp) | ![Ambient glow and its controls on desktop](docs/screenshots/player-ambient.webp) | <img src="docs/screenshots/player-ambient-mobile.webp" width="190" alt="Ambient controls in the animated mobile settings sheet" /> |
 
-| Mobile: compact playback controls | Mobile: expanded episodes | Mobile: mini player |
+| Mobile: compact playback controls | Mobile: independently scrolling episodes | Mobile: mini player |
 | --- | --- | --- |
-| <img src="docs/screenshots/mobile-player.webp" width="190" alt="Larger playback icons with a slimmer control cluster below the timeline" /> | <img src="docs/screenshots/mobile-episodes.webp" width="190" alt="Expanded episode picker with the current episode selected" /> | <img src="docs/screenshots/mobile-mini-player.webp" width="190" alt="Mini player on Home with the episode list hidden" /> |
+| <img src="docs/screenshots/mobile-player.webp" width="190" alt="Compact playback controls and a fixed video above the scrolling watch details" /> | <img src="docs/screenshots/mobile-episodes.webp" width="190" alt="Episode list scrolls below the fixed video" /> | <img src="docs/screenshots/mobile-mini-player.webp" width="190" alt="Mini player docks at the lower right while browsing" /> |
+
+| Desktop mini player | New Year | Lunar New Year |
+| --- | --- | --- |
+| ![Desktop mini player in the lower-right corner](docs/screenshots/desktop-mini-player.webp) | ![New Year 2027 decorative preview and countdown](docs/screenshots/festival-new-year.webp) | ![Vietnamese Lunar New Year preview with lanterns, blossoms and a goat mascot](docs/screenshots/festival-lunar-new-year.webp) |
+
+Seasonal screenshots use an illustrative catalog in local preview; the active decoration is selected by the site operator.
 
 [Explore the interactive interface tour on the project site.](https://kienit2407.github.io/rust-movie/#tour)
 
@@ -60,15 +66,16 @@ Desktop and mobile web screenshots. The player uses a sample clip, and comments 
 - **Desktop Theater mode** — On macOS, Windows, and supported desktop web layouts, select the **Nhà hát** icon next to Fullscreen to widen the stage while reserving space for the movie title. Sources and episodes stack under the film information, before comments. Select **Nhà hát** again to restore the sidebar without restarting the video. Mobile web does not show this toggle.
 - **Compact comments** — On desktop, comments align with the player and sit close to the playback actions. Smaller GIFs keep the discussion readable. Liking or unliking a comment updates the icon and count immediately; if saving fails, the previous state is restored.
 - **Guest and account libraries** — Guest favorites and watch progress stay on the current device (SQLite on desktop, browser storage on web). When signed in, the library is stored in Supabase by account across devices, without automatically merging guest history. Search history and app settings remain local; Google OAuth, comments and profile customization use Supabase.
-- **Web mini player** — Keep watching while browsing on desktop or mobile. Drag it to either side and tap the video to return to the full player without restarting playback. It stays in the current tab; the watch-page episode list is hidden while minimized, and there is no separate Picture-in-Picture window.
-- **Mobile web player** — Pull down from the top of the watch page to expand in portrait, swipe a black strip to return, or tap the browser's native fullscreen control and rotate the device if needed. Unsupported orientation locking does not rotate the player with CSS. On both desktop and mobile web, Watch Together and Share sit below the video.
+- **Web mini player** — Keep watching while browsing. On mobile, drag the full player down: it shrinks continuously toward the lower-right corner while the content below fades. Tap the mini player to expand smoothly. On desktop web, use the mini-player icon or press `I` to minimize or restore with the same animated transition. Playback continues in the current tab; there is no separate Picture-in-Picture window.
+- **Mobile web player** — The video stays fixed above the independently scrolling film details, episode list and comments. Tap the browser's native fullscreen control and rotate the device if needed. Unsupported orientation locking does not rotate the player with CSS. On both desktop and mobile web, Watch Together and Share sit below the video.
 - **Watch Together** — Create a private room for 2, 3, or 10, share an invitation, choose seats, and chat during synchronized playback.
 - **Ambient lighting** — Open the gear menu and choose **Ambient** to project colors from the edges of a supported video. Adjust intensity, spread, or blur, or use **Đặt lại** to restore the defaults. Ambient replaces, rather than overlays, the poster background; turning it off or using an unsupported source restores the poster. Available on desktop and mobile web.
-- **Compact player settings** — A menu floats above the gear on desktop; mobile uses a blurred bottom sheet. Desktop icon tooltips also appear on keyboard focus.
+- **Compact player settings** — A menu floats above the gear on desktop; mobile uses a smoothly animated bottom sheet. Desktop icon tooltips also appear on keyboard focus.
 - **Feature film editions** — On a standalone movie's detail page, click the subtitle, dubbed, or narrated poster-backed source to play it directly. Standalone films no longer display episode numbers or auto-next controls. For an episodic series the source and episode selection remains unchanged.
 - **Switch sources without losing your place** — Switching language editions of the same feature film, or streams of the same episode, carries over the current playback timestamp when the selected player supports seeking. A shorter edition is bounded by its duration; moving to a different episode starts from the beginning.
 - **Episode endings** — With auto-next on, supported HLS episodes start playing after the four-second countdown without a second Play click. Replay still works with auto-next off.
 - **Faster catalog navigation** — Web pages load their route code on demand; home rails show independently and a short-lived in-memory cache reuses navigation requests. Clear the API cache in Settings. Mobile catalog filters open in a bottom sheet with expandable sections; desktop Search opens an anchored menu without shifting results. Search pagination follows the selected interface language.
+- **Seasonal decorations** — The site operator can switch between Christmas, New Year, Vietnamese Lunar New Year, and the undecorated interface. New Year has animated fireworks, falling confetti and a countdown that disappears at midnight in Vietnam; Lunar New Year has swaying blossoms, lanterns, festive couplets, a 2027 goat mascot and a homecoming banner. Decorations respect reduced-motion preferences.
 - **12 built-in languages** — Vietnamese, English, Chinese, Japanese, Korean, Thai, Indonesian, French, German, Spanish, Russian, Hindi.
 
 ## Download & Installation
@@ -110,6 +117,7 @@ The [project site](https://kienit2407.github.io/rust-movie/#download) shows the 
 | `↑` / `↓` | Volume up / down |
 | `M` | Mute |
 | `F` | Fullscreen |
+| `I` | Minimize / restore the in-page mini player (desktop web) |
 | `T` | Lights-off (theater dim) |
 | `N` | Next episode |
 | `0`–`9` | Jump to 0–90 % of duration |
